@@ -1026,21 +1026,30 @@ void check_companion() {
     Driver slow(fixture());
     for (int i = 0; i < 5; ++i) {
         slow.stroke();
-        expect(!slow.view().heart_burst_ms, "Spaced strokes triggered a burst");
+        expect(!slow.view().heart_burst, "Spaced strokes triggered a burst");
         slow.hold(1'200);
     }
     Driver quick(fixture());
-    for (int i = 0; i < 3; ++i) quick.stroke();
-    expect(quick.view().heart_burst_ms && !quick.view().star_burst_ms, "Quick caresses did not burst alone");
-    quick.hold(820);
-    expect(!quick.view().heart_burst_ms, "Heart burst never ended");
+    quick.stroke();
+    quick.stroke();
+    const auto trail = quick.view().rising_hearts;
+    expect(trail[0] && trail[1] && *trail[0] > *trail[1] && !quick.view().heart_burst,
+           "A new stroke reset the preceding heart");
+    quick.stroke();
+    expect(quick.view().heart_burst == 0 && !quick.view().star_burst_ms, "Quick caresses did not burst alone");
+    quick.hold(1'060);
+    expect(quick.view().heart_burst == 11, "Second hop ended too early");
+    quick.hold(100);
+    expect(!quick.view().heart_burst && quick.view().rising_hearts[2], "Incorrect burst lifetime");
+    quick.hold(220);
+    expect(!quick.view().rising_hearts[2], "Rising heart never cleared");
     Senses shake;
     shake.motion = 82;
     for (int i = 0; i < 3; ++i) {
         quick.hold(320, shake);
         quick.step();
     }
-    expect(quick.view().star_burst_ms && !quick.view().heart_burst_ms, "Quick shakes did not burst alone");
+    expect(quick.view().star_burst_ms && !quick.view().heart_burst, "Quick shakes did not burst alone");
     quick.rest();
     quick.reload();
     expect(!quick.view().star_burst_ms, "Burst leaked across visits");
@@ -1426,7 +1435,7 @@ void touig_scenes() {
     }
     auto v = base;
     v.item = Item::water; v.phase = 4; v.mood = Mood::drink; draw("à la paille", v);
-    v = base; v.mood = Mood::stroke; v.heart_burst_ms = 430; draw("plein de cœurs", v);
+    v = base; v.mood = Mood::stroke; v.heart_burst = 7; draw("plein de cœurs", v);
     v = base; v.mood = Mood::dance; v.star_burst_ms = 430; draw("plein d’étoiles", v);
     v = base; v.mood = Mood::cheer; v.waving = true; draw("tape m’en cinq", v, 12);
     for (const auto growth : {Growth::blossom, Growth::bouquet}) {

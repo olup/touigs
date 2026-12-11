@@ -142,6 +142,8 @@ Light Session::light() const {
 
 void Session::begin_visit(Seconds absence) {
     caresses_ = shakes_ = {};
+    strokes_ = {};
+    next_heart_ = 0;
     wave_at_.reset();
     fireflies_ = 0;
     performed_ = false;
@@ -554,6 +556,7 @@ void Session::tuck() {
     fireflies_ = 0;
     wave_at_.reset();
     caresses_ = shakes_ = {};
+    strokes_ = {};
     sleep_stroke_.reset();
     const auto bedtime = light() == Light::night || light() == Light::evening;
     data_.clock.asleep = true;
@@ -695,6 +698,8 @@ void Session::gesture(const Signals& in) {
             const bool cuddle = awake() && is_calm(data_.moment);
             if (awake()) {
                 data_.cream = 0;
+                strokes_[next_heart_] = tick();
+                next_heart_ = (next_heart_ + 1) % strokes_.size();
                 caresses_.add(tick());
                 visit_day();
             }
@@ -982,11 +987,17 @@ View Session::view() const {
     v.mute_banner = tick() - data_.mute_at < 1'200 && data_.mute_at != 0;
     v.hearts = data_.hearts && mood_age < 1'500;
     v.waving = wave_at_ && tick() - *wave_at_ < 1'500 && free_play();
-    const auto burst_age = [&](const Chain& chain) {
-        return chain.burst && tick() - *chain.burst < 800 ? unsigned(tick() - *chain.burst) + 1 : 0u;
+    const auto heart_step = [&](std::optional<Tick> start, unsigned length) -> std::optional<uint8_t> {
+        if (!start) return {};
+        const auto step = (tick() - *start) / heart_step_ms;
+        if (step >= length) return {};
+        return static_cast<uint8_t>(step);
     };
-    v.heart_burst_ms = burst_age(caresses_);
-    v.star_burst_ms = burst_age(shakes_);
+    for (size_t i = 0; i < strokes_.size(); ++i) {
+        v.rising_hearts[i] = heart_step(strokes_[i], heart_flight_steps);
+    }
+    v.heart_burst = heart_step(caresses_.burst, heart_burst_steps);
+    if (shakes_.burst && tick() - *shakes_.burst < 800) v.star_burst_ms = unsigned(tick() - *shakes_.burst) + 1;
     if (fireflies_ && free_play()) {
         v.replay = Game::none;
         v.firefly_mask = fireflies_;

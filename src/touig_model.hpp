@@ -134,6 +134,11 @@ struct Chain {
     void add(Tick now);
 };
 
+constexpr unsigned heart_step_ms = 100; // Original ten-frame-per-second animation.
+constexpr unsigned heart_flight_steps = 14;
+constexpr unsigned heart_burst_steps = 12;
+constexpr size_t heart_slots = 6;
+
 struct View {
     Growth growth = Growth::sprout;
     Light light = Light::noon;
@@ -180,7 +185,8 @@ struct View {
     bool off = false;
     bool visitor_loop = false;
     bool waving = false;
-    unsigned heart_burst_ms = 0;
+    std::array<std::optional<uint8_t>, heart_slots> rising_hearts{};
+    std::optional<uint8_t> heart_burst;
     unsigned star_burst_ms = 0;
     uint8_t firefly_mask = 0;
     std::array<Point, 3> fireflies{};
@@ -297,6 +303,8 @@ private:
     std::optional<Tick> sleep_stroke_;
     std::optional<Tick> rest_at_;
     Chain caresses_, shakes_;
+    std::array<std::optional<Tick>, heart_slots> strokes_{};
+    size_t next_heart_ = 0;
     std::optional<Tick> wave_at_;
     Tick fireflies_at_ = 0;
     uint8_t fireflies_ = 0;

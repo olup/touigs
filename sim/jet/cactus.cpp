@@ -205,16 +205,44 @@ void sparkle(Frame& f, Point p) {
            {0xf5c4, 0xffb3});
 }
 
-void burst(Frame& f, Point head, unsigned ms, bool hearts) {
+void star_burst(Frame& f, Point head, unsigned ms) {
     if (!ms) return;
     const int radius = 11 + int(ms) / 36;
     for (int i = 0; i < 10; ++i) {
         const int angle = i * 36 + int(ms) / 24;
         const Point p{head.x + Renderer::lookupCosI(angle) * radius / unit,
                       head.y + Renderer::lookupSinI(angle) * radius / unit - int(ms) / 100};
-        if (ms > 630) pixel(f, p.x, p.y, hearts ? blush : honey);
-        else if (hearts) heart(f, p);
+        if (ms > 630) pixel(f, p.x, p.y, honey);
         else sparkle(f, p);
+    }
+}
+
+void petting_heart(Frame& f, int x, int y, bool large) {
+    if (large) {
+        sprite(f, x - 3, y - 2, {".11.11.", "1211111", "1111111", ".11111.", "..111..", "...1..."},
+               {0xec12, 0xff59});
+    } else {
+        sprite(f, x - 2, y - 1, {".1.1.", "11111", ".111.", "..1.."}, {0xec12});
+    }
+}
+
+void petting_hearts(Frame& f, const View& v, int x) {
+    constexpr int tops[] = {23, 20, 20, 18};
+    const int top = tops[static_cast<unsigned>(v.growth)];
+    for (size_t i = 0; i < v.rising_hearts.size(); ++i) {
+        if (!v.rising_hearts[i]) continue;
+        const int age = *v.rising_hearts[i];
+        const int angle = 33 * age + 68 * int(i);
+        petting_heart(f, x - 4 + int(i) * 3 + Renderer::lookupSinI(angle) * 4 / unit,
+                      top + 16 - age * 2, age < 5);
+    }
+    if (!v.heart_burst) return;
+    const int age = *v.heart_burst;
+    for (int dot = 0; dot < 11; ++dot) {
+        const int angle = dot * 360 / 11;
+        const int spread = dot % 3 + 6 + age * 2;
+        petting_heart(f, x + Renderer::lookupCosI(angle) * spread / unit,
+                      top + 15 - age / 2 + Renderer::lookupSinI(angle) * spread / unit, dot % 3 == 0);
     }
 }
 
@@ -552,7 +580,7 @@ void face(Frame& f, const View& v, Point p, unsigned frame, int vertical = 1) {
     const int mouth = small ? 4 : 6;
     const bool statue = v.game == MiniGame::statues;
     const bool laugh = v.mood == Mood::laugh || v.mood == Mood::dance || v.mood == Mood::cheer ||
-                       v.mood == Mood::reunion || v.mood == Mood::eat;
+                       v.mood == Mood::reunion || v.mood == Mood::eat || v.heart_burst;
     const bool sleep_smile = v.mood == Mood::stroke || v.mood == Mood::scratch || v.moment == Moment::sunbathe;
     const bool closed = statue ? v.phase != 1 : (v.asleep || v.mood == Mood::stroke ||
                          v.mood == Mood::blow || v.mood == Mood::yawn || v.mood == Mood::goodbye ||
@@ -785,10 +813,10 @@ void personality(Frame& f, const View& v, unsigned t, Point p) {
             sprite(f, x, p.y - 4 + i * 6, {".......111", "..........1", "1111111111."}, {0xa65c});
         }
     }
-    if (v.heart_burst_ms || v.star_burst_ms) {
-        burst(f, p, v.heart_burst_ms, true);
-        burst(f, p, v.star_burst_ms, false);
-    } else if (v.hearts || v.mood == Mood::stroke || v.trace == Gesture::stroke || v.trace == Gesture::peek) {
+    petting_hearts(f, v, p.x);
+    if (v.star_burst_ms) {
+        star_burst(f, p, v.star_burst_ms);
+    } else if (!v.heart_burst && (v.hearts || v.trace == Gesture::stroke || v.trace == Gesture::peek)) {
         for (int i = 0; i < (v.hearts ? 7 : 3); ++i) {
             const int age = static_cast<int>(v.mood_age / 90);
             const int x = p.x + ((i * 13 + 19) % 49) - 24;
@@ -917,6 +945,10 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     const unsigned beat = v.mood_age / 30;
     int hop = joyful && v.mood_age < 650
         ? Renderer::lookupSinI(static_cast<int>(beat) * 9) * (v.mood == Mood::reunion ? framing.jump : 20) / unit : 0;
+    if (v.heart_burst && !v.asleep) {
+        const int age = *v.heart_burst;
+        hop = Renderer::lookupSinI(age % 6 * 30) * (age < 6 ? 23 : 15) / unit;
+    }
     if (peeking && v.variant == 7 && v.mood_age >= 1'000 && v.mood_age < 1'600) {
         hop = Renderer::lookupSinI(static_cast<int>(v.mood_age - 1'000) * 180 / 600) * framing.jump / unit;
     }
