@@ -724,6 +724,7 @@ void check_life() {
     expect(daily.needs <= 14 && !daily.successive_needs && daily.invitations >= 6 && daily.offered_games == 15,
            "Daily life did not offer all four games, space needs, or offer six invitations");
     expect(!daily.successive_calm, "Two quiet moments occurred in a row");
+    expect(daily.stories >= 3, "A child who visits every day earned fewer than three keepsakes in 28 days");
     for (const auto profile : {Profile::frequent, Profile::rare, Profile::bedtime}) {
         const auto run = life(profile);
         if (!(run.needs && run.invitations && run.surprises && run.calm)) {
@@ -1102,13 +1103,14 @@ void check_rendered_growth() {
         auto record = fixture();
         record.growth = v.growth;
         Driver player(record);
-        player.stroke({40, 11});
-        expect((player.view().mood == Mood::stroke) == (stage == 3), "Caress did not follow the growing top");
+        player.stroke({40, top - 10});
+        expect(player.view().mood != Mood::stroke, "Caress did not follow the growing top");
         player.stroke({40, top + 2});
         expect(player.view().mood == Mood::stroke, "No caress near the rendered top");
         Driver off_body(record);
-        off_body.stroke({40, bottom + 2});
-        off_body.stroke({left - 3, top + 6});
+        // Touches count up to 7 pixels around the plant, the width of a child's fingertip.
+        off_body.stroke({40, bottom + 9});
+        off_body.stroke({left - 10, top + 6});
         expect(off_body.view().mood == Mood::neutral, "Caress outside the rendered plant counted");
     }
 }

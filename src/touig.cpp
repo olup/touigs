@@ -10,6 +10,7 @@ namespace {
 constexpr Seconds new_moment_after = 3 * hour;
 constexpr Tick invitation_time = 12'000;
 constexpr Tick idle_time = 60'000;
+constexpr unsigned keepsake_days = 7;
 
 bool hit(Point p, Point center, int half_width, int half_height) {
     return std::abs(p.x - center.x) <= half_width && std::abs(p.y - center.y) <= half_height;
@@ -145,7 +146,10 @@ void Session::choose_moment(Seconds absence) {
     auto& p = data_.clock;
     const bool hungry = p.request == Condition::hungry || p.needs_at[0] <= time();
     const bool thirsty = p.request == Condition::thirsty || p.needs_at[1] <= time();
-    if (absence > 3 * day) {
+    // A long absence gives a story. So does every seventh shared day, until the shelf is full.
+    const bool earned = data_.memory_count < data_.memories.size() &&
+                        data_.visit_days >= keepsake_days * (data_.memory_count + 1u);
+    if (absence > 3 * day || earned) {
         data_.moment = Moment::story;
         if (data_.memory_count < data_.memories.size()) ++data_.memory_count;
         else std::rotate(data_.memories.begin(), data_.memories.begin() + 1, data_.memories.end());

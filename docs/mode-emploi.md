@@ -123,8 +123,8 @@ visite), **bouquet** (90 jours, 24 jours de visite). Un jour compte quand on a
 répondu à son moment, ou partagé une caresse ou un jeu. Il grandit devant vous,
 pendant une visite.
 
-Après **plus de 3 jours d'absence**, il raconte une histoire et pose un
-**souvenir** sur l'étagère derrière lui : écharpe, fleur dans un dé à coudre,
+Tous les **sept jours partagés**, et après **plus de 3 jours d'absence**, il
+raconte une histoire et pose un **souvenir** sur l'étagère derrière lui : écharpe, fleur dans un dé à coudre,
 guirlande, coquillage, bateau en papier, lanterne. Pendant qu'il raconte,
 touchez l'étagère pour l'admirer.
 

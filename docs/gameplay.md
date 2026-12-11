@@ -43,7 +43,7 @@ Reconnaissance, à partir d'une mesure au moins toutes les 20 ms :
   (constante de temps de 20 s, gelée pendant un jeu). Pencher se mesure par
   rapport à elle.
 - **Caresse.** Un passage vertical d'au moins 5 pixels sur le corps, en plus
-  de 200 ms.
+  de 200 ms. Le corps compte 7 pixels de marge, la largeur d'un bout de doigt.
 - **Chatouille.** Quatre touches en 1,5 s sur le corps.
 - **Secousse.** `motion` au-dessus de 60 pendant 300 ms. Tournis après 2,5 s.
 - **Bercement.** Inclinaison latérale qui alterne entre 15 et 60 d'amplitude,
@@ -78,7 +78,7 @@ L'énergie revient après 3 h.
 Un nouveau moment arrive au réveil, si le précédent date d'au moins 3 h. Entre
 les deux, la visite est libre. Le premier cas vrai l'emporte :
 
-1. Plus de 3 jours d'absence : **une histoire**.
+1. Plus de 3 jours d'absence, ou un septième jour partagé : **une histoire**.
 2. Un besoin est dû et le moment précédent n'en était pas un : **le besoin**.
 3. Une fois sur six : **une surprise**.
 4. Une fois sur quatre, jamais deux fois de suite : **un instant calme**.
@@ -153,8 +153,8 @@ plus grosse, une étoile.
 
 ### Les histoires
 
-Après une longue absence, Mousse a fait quelque chose. Il en garde un
-**souvenir**, posé sur une étagère derrière lui. C'est la collection du jeu,
+Après une longue absence, ou tous les sept jours partagés tant que l'étagère
+n'est pas pleine, Mousse a fait quelque chose. Il en garde un **souvenir**, posé sur une étagère derrière lui. C'est la collection du jeu,
 visible sans menu. L'ordre est tiré au sort, sans doublon : une écharpe tricotée,
 une fleur dans un dé à coudre, une guirlande, un coquillage, un bateau en papier,
 une lanterne. La lanterne reste utilisable la nuit. Une fois les six trouvés,

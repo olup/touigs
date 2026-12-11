@@ -947,6 +947,8 @@ bool on_plant_mesh(Point point, PlantMesh mesh, const PlantPose& pose, const Pro
 } // namespace
 
 bool cactus_contains(const View& v, unsigned frame, Point point) {
+    // Jet fills its trigonometry tables on the first draw; touches may come before.
+    if (Renderer::sin_table[90] == 0) Renderer::initializeTrigTables();
     if (v.hidden || v.off || v.sun || v.bag_item != Item::none || v.game == MiniGame::bubbles) return false;
     if (has_thought(v) && std::abs(point.x - thought_center.x) <= thought_width / 2 &&
                          std::abs(point.y - thought_center.y) <= thought_height / 2) return false;
@@ -961,11 +963,19 @@ bool cactus_contains(const View& v, unsigned frame, Point point) {
     if (v.mood == Mood::peek && v.variant == 3) {
         const auto head = plant_head(v, pose, plant);
         const int x = point.x - head.x, y = point.y - head.y;
-        if (x * x + y * y <= 13 * 13) return true;
+        if (x * x + y * y <= 20 * 20) return true;
     }
-    return on_plant_mesh(point, trunk_mesh, pose, plant) ||
-           (v.growth >= Growth::branch && on_plant_mesh(point, left_mesh, pose, plant)) ||
-           (v.growth >= Growth::blossom && on_plant_mesh(point, right_mesh, pose, plant));
+    // A child's finger is wider than the sprout (about 0.35 mm per pixel), so accept
+    // touches up to 7 pixels around the plant.
+    constexpr Point around[] = {{0, 0}, {-7, 0}, {7, 0}, {0, -7}, {0, 7}, {-5, -5}, {5, -5}, {-5, 5}, {5, 5}};
+    for (const auto offset : around) {
+        const Point p{point.x + offset.x, point.y + offset.y};
+        if (p.y >= rim.y) continue;
+        if (on_plant_mesh(p, trunk_mesh, pose, plant) ||
+            (v.growth >= Growth::branch && on_plant_mesh(p, left_mesh, pose, plant)) ||
+            (v.growth >= Growth::blossom && on_plant_mesh(p, right_mesh, pose, plant))) return true;
+    }
+    return false;
 }
 
 Cactus::Cactus() {
