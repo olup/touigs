@@ -510,19 +510,36 @@ private:
     touig::detail::View view_;
 };
 
-void play_cactus() {
-    const std::unique_ptr<char, decltype(&SDL_free)> directory(SDL_GetPrefPath("Mousse", "Mousse"), SDL_free);
-    require(directory != nullptr, SDL_GetError());
-    const std::filesystem::path folder(directory.get());
-    struct SaveLock {
-        int fd;
-        ~SaveLock() { if (fd >= 0) close(fd); }
-    } lock{open((folder / "cactus.lock").c_str(), O_CREAT | O_RDWR, 0600)};
-    require(lock.fd >= 0, "Impossible d’ouvrir la sauvegarde du cactus");
-    require(flock(lock.fd, LOCK_EX | LOCK_NB) == 0, "Le cactus est déjà ouvert dans un simulateur");
-    const auto path = folder / "cactus.progress";
+std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {
+    using namespace touig::detail;
+    const touig::Clock clock{now, local_seconds()};
+    auto sample = Session(clock, {}).state();
+    sample.growth = static_cast<Growth>(stage);
+    sample.moment = Moment::free;
+    sample.tick = 3'100; // Skip the greeting so the new gestures work immediately.
+    sample.last_input = sample.tick;
+    return std::make_unique<touig::World>(clock, encode(sample));
+}
 
-    auto world = std::make_unique<touig::World>(touig::Clock{0, local_seconds()}, load_cactus(path));
+void play_cactus(bool practice) {
+    struct SaveLock {
+        int fd = -1;
+        ~SaveLock() { if (fd >= 0) close(fd); }
+    } lock;
+    std::filesystem::path path;
+    std::unique_ptr<touig::World> world;
+    if (practice) {
+        world = practice_world(0, 3);
+    } else {
+        const std::unique_ptr<char, decltype(&SDL_free)> directory(SDL_GetPrefPath("Mousse", "Mousse"), SDL_free);
+        require(directory != nullptr, SDL_GetError());
+        const std::filesystem::path folder(directory.get());
+        lock.fd = open((folder / "cactus.lock").c_str(), O_CREAT | O_RDWR, 0600);
+        require(lock.fd >= 0, "Impossible d’ouvrir la sauvegarde du cactus");
+        require(flock(lock.fd, LOCK_EX | LOCK_NB) == 0, "Le cactus est déjà ouvert dans un simulateur");
+        path = folder / "cactus.progress";
+        world = std::make_unique<touig::World>(touig::Clock{0, local_seconds()}, load_cactus(path));
+    }
     Preview preview;
     CactusAudio audio;
     touig::Senses s;
@@ -533,7 +550,8 @@ void play_cactus() {
     constexpr uint32_t sample_every = 15;
     uint32_t last_update = 0 - sample_every;
     bool asleep = false;
-    play_window("Mousse · M sac · S secousse · F souffle · C coucou · K muet",
+    play_window(practice ? "Touigs · Essai sans sauvegarde · 1–4 âge · M sac · F souffle"
+                         : "Touigs · M sac · S secousse · F souffle · C coucou · K muet",
         [&](const SDL_Event& event, uint32_t now) {
             if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
                 s.finger = Point{event.button.x, event.button.y};
@@ -548,6 +566,18 @@ void play_cactus() {
             if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) s.finger.reset();
             if (event.type == SDL_KEYDOWN && !event.key.repeat) {
                 const auto key = event.key.keysym.sym;
+                if (practice && event.key.keysym.scancode >= SDL_SCANCODE_1 &&
+                    event.key.keysym.scancode <= SDL_SCANCODE_4) {
+                    preview.key(SDLK_r);
+                    audio.clear();
+                    s = {};
+                    pending_release.reset();
+                    shake.reset();
+                    blow.reset();
+                    asleep = false;
+                    world = practice_world(now, event.key.keysym.scancode - SDL_SCANCODE_1);
+                    return;
+                }
                 preview.key(key);
                 if (preview.active()) return;
                 if (asleep && (key == SDLK_SPACE || key == SDLK_m)) {
@@ -588,7 +618,7 @@ void play_cactus() {
                 placed = result.set_clock;
                 placed_at = now;
             }
-            if (result.save) save_cactus(path, world->save());
+            if (!practice && result.save) save_cactus(path, world->save());
             if (pending_release) {
                 s.finger.reset();
                 pending_release.reset();
@@ -596,7 +626,7 @@ void play_cactus() {
             s.bag = s.mute = s.rest = false;
             asleep = result.sleep;
         }, 50);
-    save_cactus(path, world->save());
+    if (!practice) save_cactus(path, world->save());
 }
 
 } // namespace
@@ -604,7 +634,7 @@ void play_cactus() {
 int main(int argc, char** argv) {
     try {
         const auto command = argc == 2 ? std::string_view(argv[1]) : std::string_view();
-        if (command == "--cactus") play_cactus();
+        if (command == "--cactus" || command == "--playground") play_cactus(command == "--playground");
         else if (command == "--life") touig_life();
         else if (command == "--scenes-frames") touig_scenes();
         else if (command == "--check") {

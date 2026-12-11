@@ -1,165 +1,22 @@
-# Mousse
+# Touigs
 
-Une petite grenouille à qui rendre visite de temps en temps. Les soins font
-grandir Mousse du stade bébé au stade jeune, puis adulte. Chaque stade change
-sa taille et ses marques. Les animations tournent à 10 images par seconde,
-avec un affichage fixe entre les animations.
+Mousse est un petit animal de poche en forme de cactus. Il boit à la paille,
+a des goûts bien à lui et apprend de nouveaux tours en grandissant. On peut
+s'absenter sans qu'il perde ses progrès.
 
 ## Jouer sur Mac
 
-Il faut un compilateur C++17, SDL2 et SDL2_ttf
-(`brew install sdl2 sdl2_ttf pkgconf` si nécessaire).
+Il faut un compilateur C++17, SDL2, pkg-config et uv. Sur Mac, installez les
+dépendances avec `brew install sdl2 pkgconf uv`. Le premier lancement télécharge
+Jet et le modèle du panda utilisés par le simulateur.
 
-```sh
-make launch
-```
+- `make cactus` lance la partie normale avec sauvegarde.
+- `make playground` ouvre une partie d'essai indépendante, sans lecture ni
+  écriture de la sauvegarde. Les touches de la rangée **1 à 4** relancent
+  l'essai à chaque âge. On commence au bouquet. Essayez **F**, puis touchez
+  les trois lucioles.
 
-La commande ouvre `build/Mousse.app`. Le simulateur peut aussi être lancé depuis
-le terminal avec `make sim`.
-
-| Dans la fenêtre | Sur la Waveshare | Effet |
-|---|---|---|
-| Clic sur Mousse | Pareil au doigt | Jouer, caresser ou réveiller Mousse |
-| Clic sur la goutte | Goutte au doigt | Faire boire Mousse |
-| Clic sur la baie, puis flèche maintenue à la souris ou au clavier | Baie au doigt, puis incliner la carte | Faire rouler la baie vers Mousse |
-| −90° ou +90° (Q ou E) | Tourner la carte à la main | Tourner l’écran et changer le sens de la gravité |
-| À plat | Poser la carte à plat | Remettre l’écran droit |
-| Retourner ou Face en haut (R) | Poser l’écran contre la table ou le retourner | Coucher Mousse après 30 s face en bas |
-| Souffler (F) | | Déclencher une petite rafale dans la mare |
-| Secouer (S) | | Faire bondir Mousse et créer des ronds dans l’eau |
-| Faire dodo ou Réveiller (Espace) | PLUS | Coucher ou réveiller Mousse |
-| Allumer ou Éteindre (P) | PWR | Éteindre ou rallumer |
-| Passer au jour ou à la nuit (N) | | Voir l’autre ambiance en gardant les besoins |
-| Échap | | Sauvegarder et quitter |
-
-Un jour et une nuit durent chacun 1 min 30 de jeu allumé. Le simulateur
-affiche quatre jauges de trois crans. Une baie apaise la faim, la goutte
-apaise la soif, une caresse ou un jeu apaise l’envie de jouer et dormir
-réduit la fatigue. Une jauge pleine propose une interaction. Mousse
-peut toujours jouer, même avec les jauges pleines.
-
-L’écran s’éteint au bout d’une minute sans interaction. À l’extinction ou
-quand on quitte, la mare, les jauges, la croissance et la baie en cours sont
-sauvegardées. L’heure de la mare s’arrête jusqu’au prochain réveil.
-Les commandes du simulateur restent visibles. Souffler et Secouer simulent
-des gestes sur Mac.
-
-Face en bas, Mousse se couche après 30 secondes. Après 30 secondes de plus
-dans cette position, le jouet sauvegarde la partie puis s’éteint sur
-batterie ou entre en veille profonde s’il est branché en USB. Remettre
-l’écran face en haut annule ce décompte. Si Mousse dort déjà, toucher Mousse
-ou appuyer sur PLUS le réveille. Après extinction, utiliser PWR.
-
-Sur Mac, la partie est enregistrée dans
-`~/Library/Application Support/Mousse/Mousse/pond.bin`.
-
-## À concevoir
-
-Les [règles du jeu du cactus](docs/gameplay.md) décrivent la version jouable.
-Le [premier document de conception](docs/design-cactus.md) conserve les idées
-pour l’application et les essais à venir.
-
-- Caler le jour et la nuit sur le lever et le coucher du soleil à Rennes toute
-  l’année. Précalculer les horaires et choisir comment fournir la date et l’heure
-  à la carte au réveil.
-- Explorer une créature plus abstraite pour le personnage final. Chercher
-  une silhouette reconnaissable à petite taille, un visage simple et un
-  mouvement qui lui est propre. La grenouille et la mare servent de cadre
-  au prototype. Comparer le pixel art à une figurine avec quelques angles
-  prérendus ou un petit modèle 3D calculé sur la carte. Vérifier la lisibilité
-  à taille réelle, la cadence et la consommation pendant une courte
-  animation inclinable.
-- Imaginer de petites scènes spontanées. Certains soirs, Mousse peut
-  planter une tente sous les roseaux et regarder les lucioles. Montrer
-  la scène au fil d’une visite du soir, avec assez de souplesse pour la
-  retrouver un autre soir.
-- Offrir des accessoires depuis le sac, comme des lunettes de soleil, un
-  chapeau de fête ou un bandana. Le cactus essaie le cadeau devant l’enfant.
-  L’enfant peut lui remettre un accessoire déjà offert, et le cactus peut
-  aussi le ressortir de lui-même à l’occasion.
-- Laisser l’enfant choisir le décor du cactus et revenir à ses lieux préférés.
-  Imaginer un rebord de fenêtre, une petite serre ou un coin de camping.
-  Chaque lieu pourrait avoir une petite scène à lui, comme des lucioles qui
-  apparaissent le soir au camping.
-- Tester une scène « jouer au docteur » autour d’un petit bobo occasionnel.
-  Par exemple, Mousse a le hoquet. L’enfant l’ausculte, puis l’aide à boire ou
-  à se reposer. La scène peut aussi se résoudre toute seule. Sa progression
-  se met en pause quand le jouet s’éteint.
-- Afficher la quantité restante de l’objet choisi dans le sac et sauvegarder
-  le stock entre les visites. Vérifier sur la carte le bouton PLUS, le
-  glissement vertical et la sélection tactile.
-- Commencer avec des gâteaux, des encas, de l’eau et des médicaments.
-  Donner aux objets des effets différents. Une série de gâteaux peut faire
-  gonfler Mousse façon ballon pour un moment. L’excès d’eau ne le rend pas
-  malade. Un médicament peut soigner un bobo, tandis qu’un excès peut
-  entraîner un malaise passager. Ces effets sont réversibles et suivent la
-  pause du jeu.
-- Tester des stocks limités qui se renouvellent avec le temps de jeu, les
-  trouvailles dans la mare ou les mini-jeux. Garder la baie et l’eau
-  ordinaires accessibles dans la mare quand le sac est vide.
-- Imaginer une invitation occasionnelle à jouer. Le cactus fait rouler un
-  objet vers l’enfant, qui peut le toucher pour lancer une courte partie.
-  Au bout de quelques secondes, le cactus range l’objet et reprend son
-  activité. Une invitation manquée n’a aucun effet sur ses besoins.
-- Comparer des mini-jeux à un geste. Au camping, toucher les lucioles pour
-  les faire clignoter ensemble. Dans la serre, incliner le jouet pour guider
-  une bille entre les pots. Pour un jeu de vol, toucher l’écran pour donner
-  un coup d’aile à une libellule et ramasser une goutte de rosée avant qu’elle
-  se pose. Une courte partie pourrait parfois rapporter un objet pour le sac.
-- Prévoir un mode maintenance Bluetooth LE, activé par un geste volontaire
-  distinct des gestes de jeu. Une combinaison de boutons reste à choisir.
-  Tester une fenêtre de connexion de 30 secondes, prolongée pendant une
-  session avec le Mac. Synchroniser l’horloge lors de la première connexion
-  et lors des suivantes. Étudier l’envoi du firmware par la même liaison et
-  laisser finir une mise à jour avant le retour en veille.
-- Au premier démarrage ou après une coupure complète, retrouver la date et
-  l’heure. Le Mac peut les transmettre en Bluetooth. Autre piste, configurer
-  une fois le Wi-Fi depuis le mode Bluetooth puis garder les paramètres en
-  mémoire. Sur un réseau connu, le jouet pourrait remettre son horloge à
-  l’heure et recevoir ses mises à jour en Wi-Fi. Décider si la mise à l’heure
-  valide seulement le cycle solaire de Rennes ou conditionne le premier accès
-  au jeu après une coupure complète.
-
-## Compiler et charger sur la carte
-
-Cible prévue : **Waveshare ESP32-S3-Touch-LCD-1.54** (SKU 33869 ou 33868).
-La compilation utilise PlatformIO via `uvx` (`brew install uv` si nécessaire).
-
-```sh
-make firmware
-make flash
-```
-
-La commande de chargement remplace le firmware présent sur la carte. Brancher
-la carte avec un câble USB de données. Si le port ne répond pas, maintenir
-BOOT pendant le branchement ou le redémarrage, puis relâcher BOOT et relancer
-`make flash`. Le firmware compilé est
-`.pio/build/waveshare-lcd-154/firmware.bin`.
-
-Le firmware a été compilé. Sur la carte physique, vérifier le repère du
-tactile, le sens des deux axes en inclinant la baie, la détection face en bas
-et le réveil après mise en veille, sur batterie et sur USB.
-
-## Simulateur et firmware
-
-`src/game.cpp` contient les règles, les animations, le format de sauvegarde
-et le dessin. Il reçoit des événements et l'heure écoulée. Les deux exécutables
-mettent à l'échelle la même image RGB565 de 80 × 80 pixels. L'adaptateur Mac
-utilise SDL2. L'adaptateur Waveshare pilote le ST7789, le CST816 et le QMI8658
-sur SPI et I²C. Sur la carte, l'état est sauvegardé en NVS et le rétroéclairage
-est éteint avant la coupure de l'alimentation sur batterie.
-
-`make check` vérifie les gestes, la croissance, les jauges, le cycle,
-la veille et la reprise avec le pilote vidéo de test de SDL. Les sauvegardes
-de la version précédente conservent leurs fleurs et l’état de la couverture.
-
-- [Documentation de la Waveshare ESP32-S3-Touch-LCD-1.54](https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.54)
-- [Composants simulés par Wokwi](https://docs.wokwi.com/getting-started/supported-hardware)
-- [Périphériques pris en charge par QEMU Espressif](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md#supported-features)
-
-## Jouer avec le cactus sur Mac
-
-Lancez `make cactus`. Mousse vous accueille, puis propose un moment par
+Mousse vous accueille, puis propose un moment par
 visite espacée d’au moins trois heures. Touchez sa bulle pour l’aider ou
 jouer. Après une longue absence, regardez le souvenir sur son étagère.
 Le [mode d'emploi](docs/mode-emploi.md) explique comment jouer, sur la boîte
@@ -179,13 +36,13 @@ les quatre mini-jeux.
 
 Dans le sac, balayez l’écran ou touchez les flèches pour changer d’objet.
 Touchez le modèle pour l’utiliser. Penchez la boîte pour faire rouler la
-baie ou verser l’eau. Bercez Mousse avec sa couverture pour le coucher.
+baie ou l’aider à boire à la paille. Bercez Mousse avec sa couverture pour le coucher.
 Le gâteau revient après 24 h, le chapeau arrive avec la première
 branche et la lanterne se gagne sur l’étagère.
 
 Le simulateur prend l’heure locale du Mac pour la lumière et la météo.
 Quand l’heure est inconnue, penchez la boîte pour placer le soleil puis
-gardez-la immobile deux secondes. Mousse conserve l’âge, les jours
+gardez-la immobile deux secondes, ou touchez le symbole voulu. Mousse conserve l’âge, les jours
 partagés et les traces dans `cactus.progress` dans le dossier de données
 Mousse. Les anciennes sauvegardes `cactus-v1`, `v2` et `v3` passent au
 format `cactus-v4` à l’enregistrement. Le simulateur verrouille la partie
@@ -204,10 +61,33 @@ Compilez le simulateur avec `make build/mousse-panda`.
 - `make check-panda` joue les traces synthétiques du cactus, vérifie les
   sauvegardes, mesure la mémoire de `World` et vérifie le rendu du panda.
 - `./build/mousse-panda --life` imprime le calendrier des moments sur 28
-  jours pour quatre rythmes de visite, puis simule un retour après 30 jours.
+  jours, un retour après 30 jours et deux rythmes occasionnels sur 91 jours.
+- `make check-board` teste les entrées, la synthèse audio et les reprises de
+  sauvegarde sur l’ordinateur.
+
 - `./build/mousse-panda --scenes-frames > build/scenes.rgb565 2> build/scenes.txt`
   exporte une image RGB565 little-endian de 80 × 80 pixels par scène.
   Le fichier texte donne les noms dans le même ordre.
+
+## Installer le jeu sur la Waveshare
+
+La cible est la Waveshare ESP32-S3-Touch-LCD-1.54. Commencez par le
+[guide de mise en service](docs/carte.md) pour vérifier les capteurs,
+le son et la veille sur votre exemplaire.
+
+| Commande | Effet |
+|---|---|
+| `make cactus-stub` | Compiler la mire de test |
+| `make cactus-diag` | Compiler le jeu avec mesures de performance |
+| `make cactus-firmware` | Compiler le jeu |
+| `make cactus-flash` | Remplacer le firmware de la carte par le jeu |
+
+Le simulateur et le firmware partagent les règles de `src/touig.cpp` et le
+rendu Jet de `sim/jet/cactus.cpp`. La carte agrandit chaque pixel de l’image
+80 × 80 en un carré de 3 × 3. La cadence et l’autonomie restent à mesurer.
+
+Les commandes `make launch`, `make firmware` et `make flash` concernent le
+[prototype de la grenouille](docs/prototype-grenouille.md).
 
 ## Tester le panda et le SPI dans Wokwi
 

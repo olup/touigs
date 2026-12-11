@@ -1,6 +1,6 @@
 # Mode d'emploi de Mousse
 
-Mousse est un petit cactus qui vit dans la boîte. **La boîte est son pot** :
+Mousse est un petit animal en forme de cactus. **La boîte est son pot** :
 quand on la penche, il penche ; quand on la berce, il s'endort ; quand on
 souffle, ce qui est léger s'envole. Rien ne meurt et rien ne se perd. On peut
 l'oublier une semaine, il aura une histoire à raconter.
@@ -23,7 +23,8 @@ bâille et la boîte se met en veille d'elle-même. Elle garde l'heure.
 Si la boîte a été vraiment éteinte (PWR long, batterie vide), elle ne connaît
 plus l'heure. Mousse montre un ciel avec quatre soleils : matin, midi, soir et
 nuit. **Penchez la boîte** pour amener le soleil au bon endroit, puis **ne
-bougez plus pendant 2 secondes**.
+bougez plus pendant 2 secondes**. On peut aussi toucher directement le
+symbole du matin, du midi, du soir ou de la nuit.
 
 ## Une visite
 
@@ -50,18 +51,23 @@ bougez plus pendant 2 secondes**.
 
 Le micro ne sert qu'à mesurer si l'on souffle. Rien n'est enregistré ni envoyé.
 
+Les caresses rapprochées font éclater des cœurs. Les petites secousses
+rapprochées font éclater des étoiles. Entre deux gestes, l’effet retombe.
+Si on lui laisse un moment tranquille, Mousse peut refaire tout seul une
+danse ou un câlin de la dernière visite.
+
 ## La bulle de pensée
 
 Quand une bulle apparaît à droite, **touchez-la**.
 
-- **Une goutte : il a soif.** Le sac s'ouvre sur l'arrosoir. Rare, c'est un
-  cactus : tous les 4 jours environ.
+- **Une goutte : il a soif.** Le sac s'ouvre sur son gobelet à paille. Il
+  demande à boire tous les quatre jours environ.
 - **Une baie : il a faim.** Le sac s'ouvre sur la baie. Tous les 3 jours environ.
 - **Un objet de jeu : il vous invite.** Le toucher lance le jeu. Après 12 s
   sans réponse, il le range.
 
-Un besoin ignoré attend sans s'aggraver. Après un jeu, une petite icône en bas
-à gauche permet de **rejouer**.
+Un besoin ignoré attend sans s'aggraver. Une icône en bas à gauche permet de
+**rejouer** au dernier des quatre jeux terminé.
 
 ## Les quatre jeux
 
@@ -94,7 +100,7 @@ flèches pour changer d'objet, **touchez l'objet** au centre pour l'utiliser.
 
 | Objet | Comment | Ce qui reste après |
 |---|---|---|
-| **Arrosoir** | Pencher pour verser, redresser pour arrêter. Trop d'eau : il patauge en riant | Terre foncée 6 h |
+| **Gobelet** | Pencher pour le faire boire, redresser pour arrêter. Trop d'eau : il patauge en riant | Terre foncée 6 h |
 | **Baie** | Pencher pour la faire rouler jusqu'à lui | Toutes les trois baies, une graine qui fleurit le lendemain |
 | **Gâteau** | Souffler la bougie (ou toucher). Il gonfle et flotte 20 s | Moustache de crème jusqu'à la prochaine caresse. Revient en 24 h |
 | **Bulles** | Lance le jeu des bulles | |
@@ -123,16 +129,27 @@ visite), **bouquet** (90 jours, 24 jours de visite). Un jour compte quand on a
 répondu à son moment, ou partagé une caresse ou un jeu. Il grandit devant vous,
 pendant une visite.
 
-Tous les **sept jours partagés**, et après **plus de 3 jours d'absence**, il
-raconte une histoire et pose un **souvenir** sur l'étagère derrière lui : écharpe, fleur dans un dé à coudre,
-guirlande, coquillage, bateau en papier, lanterne. Pendant qu'il raconte,
-touchez l'étagère pour l'admirer.
+Quand Mousse a fini de montrer ce qu'il veut, essayez ses nouveaux tours.
+
+- **Première branche** — Touchez sa petite patte à gauche pour un « tape m’en cinq ».
+- **Première fleur** — Soufflez ou touchez la fleur du haut. Une luciole
+  apparaît. Attrapez-la en la touchant.
+- **Bouquet** — Il libère trois lucioles. Si elles s'envolent, vous pouvez
+  recommencer quand vous voulez.
+
+Les jours partagés et les retrouvailles après une absence de plus de trois
+jours peuvent lui donner une histoire à raconter. Il pose alors un **souvenir**
+sur son étagère. Touchez-la pour l'admirer. Même si vous revenez une fois par
+semaine, il proposera aussi des jeux et des câlins.
 
 ## Sur Mac
 
 `make cactus` lance le simulateur. Il prend l'heure du Mac et garde la partie
 dans le dossier de données Mousse. **Espace** dit au revoir, **Espace** ou **M**
 le réveillent, **K** coupe le son.
+
+Pour essayer les tours sans attendre, lancez `make playground`. Les touches de
+la rangée **1 à 4** permettent de choisir son âge. Rien n'est sauvegardé.
 
 Aperçus sans toucher à la partie : **G** fait défiler les stades, **N** la
 lumière, **P** la pluie, **H** la neige, **U** le ciel d'été, **T** faim ou

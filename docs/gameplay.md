@@ -1,7 +1,7 @@
 # Jouer avec Mousse
 
 **La boîte est son pot.** Ce que l'enfant fait à la boîte arrive vraiment au
-cactus. Quand on la penche, l'eau coule. Quand on souffle, la bougie s'éteint.
+cactus. Quand on la penche, il boit à la paille. Quand on souffle, la bougie s'éteint.
 Quand on la berce, il s'endort.
 
 Ce document fixe les règles de la prochaine version. Il remplace
@@ -78,7 +78,10 @@ L'énergie revient après 3 h.
 Un nouveau moment arrive au réveil, si le précédent date d'au moins 3 h. Entre
 les deux, la visite est libre. Le premier cas vrai l'emporte :
 
-1. Plus de 3 jours d'absence, ou un septième jour partagé : **une histoire**.
+1. **Une histoire** quand le nombre de jours partagés atteint sept fois le
+   prochain numéro sur l'étagère. Une absence de plus de trois jours peut
+   aussi en déclencher une. Après le premier souvenir, ce retour laisse
+   passer un autre moment si le précédent était une histoire ou un besoin.
 2. Un besoin est dû et le moment précédent n'en était pas un : **le besoin**.
 3. Une fois sur six : **une surprise**.
 4. Une fois sur quatre, jamais deux fois de suite : **un instant calme**.
@@ -104,8 +107,10 @@ sur batterie efface l'heure. En veille, l'heure continue.
 À la première mise en route ou après une coupure, Mousse demande **où est le
 soleil**. On penche la boîte pour le faire rouler dans le ciel, entre matin,
 midi, soir et nuit, puis on ne bouge plus pendant 2 s. Le jeu prend 8 h, 13 h,
-19 h ou 22 h. L'absence, inconnue, compte pour 8 h. La saison reste celle de la
-dernière date connue.
+19 h ou 22 h. Un toucher sur l’un des quatre symboles suffit aussi. L'absence
+inconnue compte pour 8 h. La carte reprend la date sauvegardée ou celle de
+compilation si elle est plus récente. Les saisons avancent avec cette date
+approximative. Le temps écoulé hors tension reste inconnu.
 
 ## Les moments
 
@@ -113,10 +118,10 @@ dernière date connue.
 
 | Besoin | Rythme | Indice | Réponse |
 |---|---|---|---|
-| **Soif** | 4 jours | Il tire la langue, une bulle montre une goutte | L'arrosoir |
+| **Soif** | 4 jours | Il tire la langue, une bulle montre une goutte | Le gobelet |
 | **Faim** | 3 jours | Il regarde le ventre, une bulle montre une baie | La baie ou le gâteau |
 
-C'est un cactus : il a rarement soif. La fatigue n'est plus un besoin, elle suit
+Il a rarement soif. La fatigue n'est plus un besoin, elle suit
 l'énergie et le soir. La **bulle de pensée** occupe au moins 22 × 18 pixels, car
 un indice de 6 pixels ne mesure que 2 mm sur l'écran. Toucher la bulle ouvre le
 sac sur le bon objet. Un besoin ignoré attend sans s'aggraver.
@@ -171,7 +176,7 @@ Huit objets, chacun avec son geste, son effet et sa trace.
 
 | Objet | Geste | Ce qui se passe | Trace |
 |---|---|---|---|
-| **Arrosoir** | Pencher pour verser, redresser pour arrêter | L'eau coule, il boit. Trop, il patauge et ça le fait rire | Terre foncée pendant 6 h |
+| **Gobelet** | Pencher pour boire, redresser pour arrêter | Il aspire à la paille. Trop, il patauge et ça le fait rire | Terre foncée pendant 6 h |
 | **Baie** | La faire rouler jusqu'à lui | Il la gobe | Toutes les trois baies, il crache une graine qui fleurit le lendemain |
 | **Gâteau** | Souffler la bougie | Il gonfle comme un ballon et flotte selon l'inclinaison pendant 20 s | Moustache de crème jusqu'à la prochaine caresse |
 | **Bulles** | Souffler | Le jeu des bulles | |
@@ -187,7 +192,7 @@ bobo disparaissent.**
 ### Ses goûts
 
 À la naissance, la graine choisit un chouchou et une chose qui le fait grimacer,
-parmi la baie, le gâteau, l'arrosoir, les bulles et la bille. Le chouchou
+parmi la baie, le gâteau, le gobelet, les bulles et la bille. Le chouchou
 déclenche un feu d'artifice de cœurs. L'autre, une grimace comique, puis il
 accepte quand même. Le jeu ne l'explique jamais.
 
@@ -202,6 +207,17 @@ accepte quand même. Le jeu ne l'explique jamais.
 Un jour compte si on a répondu au moment, ou partagé une caresse ou un jeu. Une
 seule fois par jour. Le changement de stade se joue pendant une visite, devant
 l'enfant. Un cactus d'une ancienne sauvegarde garde le stade déjà atteint.
+Dans les jeux, le premier échange de bille, le premier pas de l’escargot,
+un coucou réussi ou une bulle éclatée suffit à compter le jour. L’icône
+pour rejouer mémorise le dernier jeu terminé.
+
+Pendant le temps libre, la première branche devient une patte qui répond au
+« tape m’en cinq ». Toucher la fleur du haut ou souffler fait apparaître
+une luciole à la première fleur, puis trois au bouquet. On peut les toucher
+pendant dix secondes. Elles repartent sans pénalité. Mousse peut aussi imiter
+une fois un geste de la visite précédente, sans bruit ni prolongation de la visite.
+Les caresses et les secousses ont chacune leur propre charge qui retombe avec
+le temps. Les gestes rapprochés déclenchent une explosion de cœurs ou d’étoiles.
 
 ## Les sons
 

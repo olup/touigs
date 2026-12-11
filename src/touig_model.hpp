@@ -126,6 +126,14 @@ struct Record {
     uint8_t hearts = 0;
 };
 
+// A chain of quick gestures, independent of the persistent growth counters.
+struct Chain {
+    Tick last = 0;
+    std::optional<Tick> burst;
+    unsigned charge = 0;
+    void add(Tick now);
+};
+
 struct View {
     Growth growth = Growth::sprout;
     Light light = Light::noon;
@@ -171,6 +179,11 @@ struct View {
     bool hidden = false;
     bool off = false;
     bool visitor_loop = false;
+    bool waving = false;
+    unsigned heart_burst_ms = 0;
+    unsigned star_burst_ms = 0;
+    uint8_t firefly_mask = 0;
+    std::array<Point, 3> fireflies{};
 };
 
 struct Signals {
@@ -259,6 +272,9 @@ private:
     void object(const Signals& input, unsigned dt);
     void touch(const Signals& input);
     void gesture(const Signals& input);
+    void idle_trick();
+    void release_fireflies();
+    bool free_play() const;
     void tuck();
     void wake();
     void farewell(bool now);
@@ -280,6 +296,11 @@ private:
     std::optional<Tick> sun_still_;
     std::optional<Tick> sleep_stroke_;
     std::optional<Tick> rest_at_;
+    Chain caresses_, shakes_;
+    std::optional<Tick> wave_at_;
+    Tick fireflies_at_ = 0;
+    uint8_t fireflies_ = 0;
+    bool performed_ = false;
     Tick last_draw_ = 0;
     unsigned sun_slot_ = 1;
     int tilt_x_ = 0;
@@ -289,7 +310,6 @@ private:
     bool off_ = false;
     bool fresh_ = true;
     bool placing_sun_ = false;
-    bool continuing_clock_ = false;
     bool startup_save_ = false;
 };
 

@@ -24,7 +24,7 @@ constexpr Seconds date = 20'000 * day;
 constexpr Seconds afternoon = date + 18 * hour;
 constexpr const char* names[] = {"libre", "soif", "faim", "bille", "statues", "coucou", "bulles",
                                   "hoquet", "plume", "visite", "histoire", "bronze", "pluie", "feuille", "fredonne"};
-constexpr const char* items[] = {"arrosoir", "baie", "gâteau", "bulles", "bille", "couverture", "chapeau", "lanterne"};
+constexpr const char* items[] = {"gobelet", "baie", "gâteau", "bulles", "bille", "couverture", "chapeau", "lanterne"};
 constexpr const char* memories[] = {"écharpe", "dé à coudre", "guirlande", "coquillage", "bateau", "lanterne"};
 
 void expect(bool passed, const char* message) {
@@ -497,6 +497,7 @@ void check_games() {
             expect(no_mic.view().game == Game::none, "Bubble game required a microphone");
         }
 
+        expect(d.view().replay == game && d.state().visit_days == 1, "Game did not earn its replay or visit");
         Driver abandon(fixture(moment));
         launch(abandon, game);
         if (game == Game::marble) abandon.hold(480);
@@ -516,6 +517,24 @@ void check_games() {
     Driver free(fixture(Moment::statues));
     free.hold(15'020);
     expect(free.view().moment == Moment::free, "Unaccepted invitation lasted beyond twelve visible seconds");
+    auto blank = fixture(Moment::peek);
+    blank.replay = Game::none;
+    Driver bag(blank);
+    bag.offer(Item::marble);
+    bag.bag();
+    expect(!bag.state().visit_days && bag.state().replay == Game::none, "Opening a game counted as playing");
+    bag.offer(Item::bubbles);
+    bag.tap({61, 58});
+    bag.hold(380);
+    bag.tap(bag.view().bubbles[3]);
+    expect(bag.view().replay == Game::bubbles, "Replay still shows the invitation instead of the bag game");
+    bag.rest();
+    bag.reload();
+    bag.tap(replay_center);
+    expect(bag.view().game == Game::none, "An invisible replay responded during the greeting");
+    bag.hold(3'000);
+    bag.tap(replay_center);
+    expect(bag.view().game == Game::bubbles, "Replay did not survive the next visit");
 }
 
 void roll_berry(Driver& d) {
@@ -531,7 +550,7 @@ void check_items() {
     Driver thirsty(fixture(Moment::thirst));
     thirsty.hold(1'000);
     thirsty.tap(thought_center);
-    expect(thirsty.view().bag_item == Item::water, "Thought bubble did not open the watering can");
+    expect(thirsty.view().bag_item == Item::water, "Thought bubble did not open the cup");
     thirsty.tap({40, 40});
     Senses lean;
     lean.tilt_x = 44;
@@ -634,6 +653,16 @@ void check_items() {
     from_bag.tap({12, 66});
     expect(from_bag.view().bag_item == Item::blanket, "A new plant saw locked hat or lantern");
 
+    Driver cancel(fixture());
+    cancel.offer(Item::blanket);
+    cancel.bag();
+    cancel.bag();
+    cancel.reload();
+    expect(!cancel.view().blanket && !cancel.view().asleep, "Blanket stuck after closing the bag");
+    cancel.offer(Item::blanket);
+    cancel.hold(45'020);
+    expect(!cancel.view().blanket && !cancel.view().asleep, "Blanket stuck after timeout");
+
     Driver noon_nap(fixture());
     Senses down;
     down.face_down = true;
@@ -671,7 +700,7 @@ struct Life {
     }
 };
 
-enum class Profile { daily, frequent, rare, bedtime, away };
+enum class Profile { daily, frequent, rare, bedtime, away, weekly, four_days };
 
 Life life(Profile profile) {
     Save saved;
@@ -708,7 +737,8 @@ Life life(Profile profile) {
         visit(30, 18);
         return result;
     }
-    for (int d = 0; d < 28; ++d) {
+    const int interval = profile == Profile::weekly ? 7 : profile == Profile::four_days ? 4 : 1;
+    for (int d = 0; d < (interval > 1 ? 91 : 28); d += interval) {
         if (profile == Profile::rare && d % 3 != 0) continue;
         if (profile == Profile::frequent) {
             visit(d, 8);
@@ -735,6 +765,11 @@ void check_life() {
     }
     const auto away = life(Profile::away);
     expect(away.stories == 1 && away.needs == 0, "A 30-day absence did not tell exactly one story");
+    for (auto profile : {Profile::weekly, Profile::four_days}) {
+        const auto run = life(profile);
+        expect(run.stories && run.needs && run.invitations >= 2 && !run.successive_needs,
+               "Occasional visits lost their variety");
+    }
 }
 
 void check_time_and_saves() {
@@ -827,6 +862,24 @@ void check_time_and_saves() {
         expect(unknown.local && *unknown.local == hour_of_day * hour && !unknown.view().sun &&
                unknown.state().clock.observed_at == 8 * hour, "Sun slot returned the wrong clock or absence");
     }
+
+    // Board with no RTC date or working tilt sensor. A touch alone must suffice.
+    Session first({0, {}, 20'000}, {});
+    Senses tap;
+    tap.finger = Point{30, 24};
+    first.update({20, {}}, tap);
+    const auto picked = first.update({40, {}}, {}).set_clock;
+    expect(picked && *picked == date + 13 * hour && !first.view().sun, "Touch did not select noon");
+    unsigned seasons = 0;
+    Save rolling = first.save();
+    for (int i = 1; i <= 365; ++i) {
+        Session resumed({0, *picked + i * day}, rolling);
+        seasons |= 1u << static_cast<unsigned>(resumed.state().season);
+        expect(resumed.view().weather != Weather::snow || resumed.state().season == Season::winter,
+               "Approximate clock produced snow outside winter");
+        rolling = resumed.save();
+    }
+    expect(seasons == 15, "Approximate calendar did not cycle through all seasons");
 
     auto cold = fixture();
     cold.season = Season::winter;
@@ -934,17 +987,18 @@ void check_growth_and_surprises() {
     Save save;
     std::array<Memory, 6> order{};
     unsigned seen = 0;
-    for (int i = 0; i <= 7; ++i) {
+    int stories = 0;
+    for (int i = 0; i <= 24 && stories < 7; ++i) {
         Driver visitor(afternoon + i * 7 * day, save);
         visitor.hold(3'020);
-        if (i > 0) {
-            expect(visitor.view().moment == Moment::story && visitor.view().memory_count == std::min(i, 6),
-                   "Long absence did not leave one shelf memory");
-            if (i <= 6) {
-                const auto memory = visitor.view().memories[i - 1];
+        if (visitor.view().moment == Moment::story) {
+            ++stories;
+            expect(visitor.view().memory_count == std::min(stories, 6), "Story did not leave one shelf memory");
+            if (stories <= 6) {
+                const auto memory = visitor.view().memories[stories - 1];
                 expect(!(seen & (1u << static_cast<unsigned>(memory))), "Shelf dealt a duplicate memory");
                 seen |= 1u << static_cast<unsigned>(memory);
-                order[i - 1] = memory;
+                order[stories - 1] = memory;
             } else {
                 expect(visitor.view().memories != order, "Full shelf was not rearranged");
             }
@@ -952,6 +1006,8 @@ void check_growth_and_surprises() {
         visitor.rest();
         save = visitor.play->save();
     }
+
+    expect(stories == 7, "Occasional visits never completed the collection");
 
     Driver energy(fixture(Moment::marble));
     launch(energy, Game::marble);
@@ -964,6 +1020,56 @@ void check_growth_and_surprises() {
     energy.local = afternoon + 3 * hour;
     energy.step();
     expect(energy.state().energy == 3, "Three hours did not restore energy");
+}
+
+void check_companion() {
+    Driver slow(fixture());
+    for (int i = 0; i < 5; ++i) {
+        slow.stroke();
+        expect(!slow.view().heart_burst_ms, "Spaced strokes triggered a burst");
+        slow.hold(1'200);
+    }
+    Driver quick(fixture());
+    for (int i = 0; i < 3; ++i) quick.stroke();
+    expect(quick.view().heart_burst_ms && !quick.view().star_burst_ms, "Quick caresses did not burst alone");
+    quick.hold(820);
+    expect(!quick.view().heart_burst_ms, "Heart burst never ended");
+    Senses shake;
+    shake.motion = 82;
+    for (int i = 0; i < 3; ++i) {
+        quick.hold(320, shake);
+        quick.step();
+    }
+    expect(quick.view().star_burst_ms && !quick.view().heart_burst_ms, "Quick shakes did not burst alone");
+    quick.rest();
+    quick.reload();
+    expect(!quick.view().star_burst_ms, "Burst leaked across visits");
+    quick.hold(13'000);
+    expect(quick.state().mood == Mood::dance && quick.state().visit_days == 1, "Missing spontaneous imitation");
+
+    for (auto stage : {Growth::sprout, Growth::branch, Growth::blossom, Growth::bouquet}) {
+        auto r = fixture();
+        r.growth = stage;
+        Driver player(r);
+        const auto targets = mousse::cactus::play_targets(player.view(), player.play->frame());
+        player.tap(targets.paw);
+        expect(player.view().waving == (stage >= Growth::branch), "Wrong age for high five");
+        player.hold(1'800);
+        expect(!player.view().waving, "High five never ended");
+        player.tap(targets.flower);
+        const int mask = stage == Growth::bouquet ? 7 : stage == Growth::blossom ? 1 : 0;
+        expect(player.view().firefly_mask == mask, "Wrong number of fireflies");
+        if (!mask) continue;
+        for (int i = 0; i < 3 && player.view().firefly_mask; ++i) player.tap(player.view().fireflies[i]);
+        expect(!player.view().firefly_mask && player.view().hearts && player.view().mood == Mood::cheer,
+               "Last firefly did not celebrate");
+        Senses puff;
+        puff.breath = 80;
+        player.hold(240, puff);
+        expect(player.view().firefly_mask == mask, "Breath did not release fireflies");
+        player.hold(10'020);
+        expect(!player.view().firefly_mask, "Uncaught fireflies stayed on screen");
+    }
 }
 
 void check_sound() {
@@ -1182,6 +1288,8 @@ void write_scene(Cactus& cactus, const char* name, const View& view, unsigned ti
 } // namespace
 
 void check_touig() {
+    // Exercise the same cold start as --life before any draw initializes Jet.
+    check_life();
     check_rendered_growth();
     check_activity_neutral();
     check_activity_rocking();
@@ -1192,7 +1300,7 @@ void check_touig() {
     check_gestures();
     check_games();
     check_items();
-    check_life();
+    check_companion();
     check_time_and_saves();
     check_growth_and_surprises();
     check_sound();
@@ -1208,7 +1316,8 @@ void check_touig() {
 
 void touig_life() {
     constexpr const char* labels[] = {"1 visite/jour à 18 h", "3 visites/jour", "1 visite tous les 3 jours",
-                                      "Coucher chaque soir", "Retour après 30 jours"};
+                                      "Coucher chaque soir", "Retour après 30 jours",
+                                      "1 visite/semaine sur 91 jours", "1 visite tous les 4 jours sur 91 jours"};
     for (unsigned i = 0; i < std::size(labels); ++i) {
         const auto run = life(static_cast<Profile>(i));
         std::printf("%s | besoins %u, invitations %u, surprises %u, calmes %u, histoires %u | %s\n",
@@ -1315,4 +1424,19 @@ void touig_scenes() {
             write_scene(cactus, (std::string(stages[i]) + ", " + name).c_str(), v, frame);
         });
     }
+    auto v = base;
+    v.item = Item::water; v.phase = 4; v.mood = Mood::drink; draw("à la paille", v);
+    v = base; v.mood = Mood::stroke; v.heart_burst_ms = 430; draw("plein de cœurs", v);
+    v = base; v.mood = Mood::dance; v.star_burst_ms = 430; draw("plein d’étoiles", v);
+    v = base; v.mood = Mood::cheer; v.waving = true; draw("tape m’en cinq", v, 12);
+    for (const auto growth : {Growth::blossom, Growth::bouquet}) {
+        auto r = fixture();
+        r.growth = growth;
+        Driver d(r);
+        d.tap(mousse::cactus::play_targets(d.view(), d.play->frame()).flower);
+        d.hold(1'900);
+        draw(growth == Growth::blossom ? "une luciole" : "trois lucioles", d.view(), d.play->frame());
+    }
+    v = base; v.growth = Growth::bouquet; v.asleep = v.blanket = true; v.light = Light::night;
+    draw("bonne nuit", v);
 }

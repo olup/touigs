@@ -18,6 +18,7 @@ using mousse::Point;
 struct Clock {
     uint32_t ms = 0;                // Monotonic since this start. Wraps after 49 days.
     std::optional<int64_t> local;   // Local wall time in seconds since 1970. Empty when the time is unknown.
+    uint32_t build_day = 0;          // Fallback calendar day since 1970, never used to age the pet.
 };
 
 struct Senses {

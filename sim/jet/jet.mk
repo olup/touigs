@@ -3,7 +3,7 @@ jet_dir := build/jet
 panda_revision := 910146fb1a9e598f9eafd3bf0fa6ef8294d5f693
 panda_url := https://raw.githubusercontent.com/Hidencod/tge-assets/$(panda_revision)/packs/cube-pets/animal-panda.glb
 
-.PHONY: panda panda-demo cactus check-panda
+.PHONY: panda panda-demo cactus playground check-panda
 panda: build/mousse-panda
 	./build/mousse-panda
 
@@ -12,6 +12,9 @@ panda-demo: build/mousse-panda
 
 cactus: build/mousse-panda
 	./build/mousse-panda --cactus
+
+playground: build/mousse-panda
+	./build/mousse-panda --playground
 
 check-panda: build/mousse-panda build/mousse-cactus-memory
 	./build/mousse-panda --check

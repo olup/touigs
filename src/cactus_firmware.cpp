@@ -83,7 +83,7 @@ int peak_motion = 0;
 #endif
 
 touig::Clock clock_at(uint32_t ms) {
-    touig::Clock clock{ms, {}};
+    touig::Clock clock{ms, {}, TOUIG_BUILD_DAY};
     timeval time{};
     if (clock_known && gettimeofday(&time, nullptr) == 0) clock.local = time.tv_sec;
     return clock;
