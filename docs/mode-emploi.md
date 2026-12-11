@@ -1,0 +1,139 @@
+# Mode d'emploi de Mousse
+
+Mousse est un petit cactus qui vit dans la boîte. **La boîte est son pot** :
+quand on la penche, il penche ; quand on la berce, il s'endort ; quand on
+souffle, ce qui est léger s'envole. Rien ne meurt et rien ne se perd. On peut
+l'oublier une semaine, il aura une histoire à raconter.
+
+Les règles détaillées et les seuils sont dans [gameplay.md](gameplay.md).
+
+## La boîte
+
+| Bouton | Appui court | Appui long |
+|---|---|---|
+| **PWR** | Au revoir : il ferme les yeux et l'écran s'éteint. Le soir, il se couche. | 2 s : coupe vraiment l'alimentation |
+| **PLUS** | Ouvre ou referme le sac | |
+| **MINUS** | | Coupe ou remet le son |
+
+**PWR** ou **PLUS** rallument l'écran. Après une minute sans geste, Mousse
+bâille et la boîte se met en veille d'elle-même. Elle garde l'heure.
+
+### Où est le soleil ?
+
+Si la boîte a été vraiment éteinte (PWR long, batterie vide), elle ne connaît
+plus l'heure. Mousse montre un ciel avec quatre soleils : matin, midi, soir et
+nuit. **Penchez la boîte** pour amener le soleil au bon endroit, puis **ne
+bougez plus pendant 2 secondes**.
+
+## Une visite
+
+1. **Il vous accueille.** Un regard si vous venez de passer, un saut le
+   lendemain, un grand bond avec des cœurs après plus d'un jour.
+2. **Il a une chose à vous montrer**, une seule par visite (au plus une toutes
+   les 3 h) : un besoin, une invitation à jouer, une surprise, une histoire ou
+   un instant calme.
+3. **Ensuite, c'est libre** : gestes, sac et jeux.
+4. **Il se fatigue doucement.** Trois jeux par visite, puis il bâille. Il joue
+   encore si on insiste, mais ne propose plus rien. L'énergie revient en 3 h.
+
+## Les gestes
+
+| Geste | Sur la boîte | Sur Mac | Ce qu'il fait |
+|---|---|---|---|
+| **Caresser** | Glisser le doigt de haut en bas sur lui | Glisser à la souris | Il ferme les yeux. Pendant un instant calme : gros câlin |
+| **Chatouiller** | Tapoter 4 fois vite sur lui | 4 clics rapides | Il se tortille de rire |
+| **Pencher** | Incliner la boîte | Flèches | Il glisse, ses yeux suivent, les objets roulent |
+| **Secouer** | Secouer | **S** | Il danse. Longtemps (2,5 s) : le tournis |
+| **Bercer** | Balancer doucement de gauche à droite, environ un aller-retour par seconde | **←** **→** en alternance | 4 balancements : il bâille. 10 : il s'endort |
+| **Souffler** | Souffler sur la boîte, près du micro | **F** | Il plisse les yeux, ce qui est léger s'envole |
+| **Coucou** | Poser l'écran contre la table 1 à 30 s, puis retourner | **C** maintenu, puis relâché | Il réapparaît. Plus de 30 s cachés : il s'endort |
+
+Le micro ne sert qu'à mesurer si l'on souffle. Rien n'est enregistré ni envoyé.
+
+## La bulle de pensée
+
+Quand une bulle apparaît à droite, **touchez-la**.
+
+- **Une goutte : il a soif.** Le sac s'ouvre sur l'arrosoir. Rare, c'est un
+  cactus : tous les 4 jours environ.
+- **Une baie : il a faim.** Le sac s'ouvre sur la baie. Tous les 3 jours environ.
+- **Un objet de jeu : il vous invite.** Le toucher lance le jeu. Après 12 s
+  sans réponse, il le range.
+
+Un besoin ignoré attend sans s'aggraver. Après un jeu, une petite icône en bas
+à gauche permet de **rejouer**.
+
+## Les quatre jeux
+
+**La bille.** Il vous envoie la bille. Penchez la boîte pour la ramener dans le
+cercle devant le pot. Trois échanges et il saute de joie. Si l'enfant a du mal,
+le jeu l'aide : seuls les bons gestes comptent et le bord renvoie la bille.
+
+**Un, deux, trois, cactus !** Yeux fermés, il compte : remuez **doucement** la
+boîte et l'escargot avance. Yeux ouverts : **ne bougez plus**. S'il vous voit
+bouger, il éclate de rire et l'escargot recule. Cinq pas pour gagner.
+
+**Coucou.** Cachez la boîte écran contre la table, puis retournez-la. Il a
+changé : derrière le pot, avec un chapeau, à l'envers, déguisé en fleur… Parfois
+une variante rare.
+
+**Les bulles.** Soufflez (ou touchez l'écran) : des bulles montent. Éclatez-les
+du doigt. La plus grosse contient une étoile et termine le jeu.
+
+## Les surprises
+
+- **Le hoquet.** Il sursaute toutes les 2 s. Pour le guérir : un coucou, de
+  l'eau ou un bercement. Sinon, ça passe seul en une minute.
+- **La plume** se pose sur son nez. Soufflez ! Sinon, il éternue.
+- **Une visite** : abeille, escargot ou coccinelle. Touchez-la, elle fait un tour.
+
+## Le sac
+
+Ouvrez-le avec **PLUS** (ou **M** sur Mac). **Balayez** l'écran ou touchez les
+flèches pour changer d'objet, **touchez l'objet** au centre pour l'utiliser.
+
+| Objet | Comment | Ce qui reste après |
+|---|---|---|
+| **Arrosoir** | Pencher pour verser, redresser pour arrêter. Trop d'eau : il patauge en riant | Terre foncée 6 h |
+| **Baie** | Pencher pour la faire rouler jusqu'à lui | Toutes les trois baies, une graine qui fleurit le lendemain |
+| **Gâteau** | Souffler la bougie (ou toucher). Il gonfle et flotte 20 s | Moustache de crème jusqu'à la prochaine caresse. Revient en 24 h |
+| **Bulles** | Lance le jeu des bulles | |
+| **Bille** | Lance le jeu de la bille | La bille reste près du pot |
+| **Couverture** | Toucher, puis bercer | Il dort encore au retour |
+| **Chapeau** | Toucher pour le mettre ou l'enlever. À partir de la première branche | Il le garde |
+| **Lanterne** | Toucher, la nuit seulement. Gagnée sur l'étagère | Elle reste allumée |
+
+Mousse a **un objet préféré** (pluie de cœurs) et **un qu'il n'aime pas**
+(grimace, puis il accepte). À vous de deviner lesquels.
+
+## La nuit et le sommeil
+
+La lumière suit l'heure : matin, après-midi, soir, nuit. Il y a une météo par
+jour (soleil, pluie, neige selon la saison).
+
+Pour le coucher : couverture puis bercement, ou simplement le bercer, ou PWR le
+soir. Endormi la nuit, il se réveille seul 7 h plus tard ; endormi le jour, il
+fait une sieste de 2 h. **Deux caresses** le réveillent plus tôt.
+
+## Grandir et les souvenirs
+
+Mousse grandit en quatre stades : **pousse**, **première branche** (après
+14 jours et 4 jours de visite), **première fleur** (42 jours, 12 jours de
+visite), **bouquet** (90 jours, 24 jours de visite). Un jour compte quand on a
+répondu à son moment, ou partagé une caresse ou un jeu. Il grandit devant vous,
+pendant une visite.
+
+Après **plus de 3 jours d'absence**, il raconte une histoire et pose un
+**souvenir** sur l'étagère derrière lui : écharpe, fleur dans un dé à coudre,
+guirlande, coquillage, bateau en papier, lanterne. Pendant qu'il raconte,
+touchez l'étagère pour l'admirer.
+
+## Sur Mac
+
+`make cactus` lance le simulateur. Il prend l'heure du Mac et garde la partie
+dans le dossier de données Mousse. **Espace** dit au revoir, **Espace** ou **M**
+le réveillent, **K** coupe le son.
+
+Aperçus sans toucher à la partie : **G** fait défiler les stades, **N** la
+lumière, **P** la pluie, **H** la neige, **U** le ciel d'été, **T** faim ou
+soif, **R** revient au jeu.

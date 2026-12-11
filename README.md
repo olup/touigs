@@ -162,7 +162,8 @@ de la version précédente conservent leurs fleurs et l’état de la couverture
 Lancez `make cactus`. Mousse vous accueille, puis propose un moment par
 visite espacée d’au moins trois heures. Touchez sa bulle pour l’aider ou
 jouer. Après une longue absence, regardez le souvenir sur son étagère.
-Les [règles du jeu](docs/gameplay.md) décrivent les gestes, les objets et
+Le [mode d'emploi](docs/mode-emploi.md) explique comment jouer, sur la boîte
+et sur Mac. Les [règles du jeu](docs/gameplay.md) décrivent les gestes, les objets et
 les quatre mini-jeux.
 
 | Commande | Geste |
