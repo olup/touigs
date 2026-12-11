@@ -8,6 +8,12 @@
 namespace mousse::cactus {
 
 using Seconds = int64_t;
+constexpr Seconds hour = 3600;
+constexpr Seconds day = 24 * hour;
+constexpr Seconds max_game_clock = INT64_MAX - 2 * day;
+
+// Rebase on every valid system reading, even when its delta is rejected.
+bool advance_clock(Seconds now, Seconds& system, Seconds& game);
 
 enum class Growth { sprout, branch, blossom, bouquet };
 constexpr size_t growth_stages = static_cast<size_t>(Growth::bouquet) + 1;

@@ -13,8 +13,9 @@ panda-demo: build/mousse-panda
 cactus: build/mousse-panda
 	./build/mousse-panda --cactus
 
-check-panda: build/mousse-panda
+check-panda: build/mousse-panda build/mousse-cactus-memory
 	./build/mousse-panda --check
+	./build/mousse-cactus-memory
 
 $(jet_dir)/.ready-$(jet_revision):
 	mkdir -p $(jet_dir)
@@ -23,7 +24,8 @@ $(jet_dir)/.ready-$(jet_revision):
 	touch $@
 
 build/JetConfig.hpp: $(jet_dir)/.ready-$(jet_revision) sim/jet/jet.mk
-	sed -E 's/^(#define (HALF_WIDTH_BUFFERS|FIELD_BUFFERS|SORT_TRIANGLES|FAST_Z|DEPTH_ALPHA_BLEND|SCREEN_DOOR_ALPHA)) 1/\1 0/; s/^(#define (Z_BUFFERING|TEXTURE_MAPPING|LIGHTING)) 0/\1 1/' $(jet_dir)/src/JetConfig.example.hpp > $@
+	sed -E 's/^(#define (HALF_WIDTH_BUFFERS|FIELD_BUFFERS|SORT_TRIANGLES|FAST_Z|DEPTH_ALPHA_BLEND|SCREEN_DOOR_ALPHA)) 1/\1 0/; s/^(#define (Z_BUFFERING|TEXTURE_MAPPING|LIGHTING)) 0/\1 1/; s|^// (#define JET_COMPACT_TRIG_TABLE 1)$$|\1|' $(jet_dir)/src/JetConfig.example.hpp > $@.tmp
+	mv $@.tmp $@
 
 build/animal-panda.glb:
 	mkdir -p build
@@ -34,8 +36,15 @@ build/panda_asset.hpp: build/animal-panda.glb sim/jet/pack_panda.py
 	uv run --with pillow==11.3.0 python sim/jet/pack_panda.py $< $@.tmp
 	mv $@.tmp $@
 
-build/mousse-panda: sim/jet/main.cpp sim/jet/cactus.cpp sim/jet/cactus.hpp sim/jet/panda.hpp sim/jet/demo.hpp src/cactus_mechanics.cpp src/cactus_mechanics.hpp src/game.hpp build/panda_asset.hpp build/JetConfig.hpp sim/jet/jet.mk
-	$(CXX) $(CXXFLAGS) -std=c++17 -Isrc -Ibuild -isystem $(jet_dir)/src $$(pkg-config --cflags sdl2) sim/jet/main.cpp sim/jet/cactus.cpp src/cactus_mechanics.cpp $(jet_dir)/src/*.cpp $$(pkg-config --libs sdl2) -o $@
+cactus_sources := src/touig.cpp src/touig_save.cpp src/touig_gestures.cpp src/cactus_mechanics.cpp sim/jet/cactus.cpp
+cactus_headers := src/touig.hpp src/touig_model.hpp src/touig_sound.hpp src/cactus_mechanics.hpp src/game.hpp sim/jet/cactus.hpp
+jet_includes := -std=c++17 -Isrc -Ibuild -isystem $(jet_dir)/src
+
+build/mousse-panda: sim/jet/main.cpp sim/jet/cactus_checks.cpp sim/jet/cactus_checks.hpp sim/jet/panda.hpp sim/jet/demo.hpp $(cactus_sources) $(cactus_headers) build/panda_asset.hpp build/JetConfig.hpp sim/jet/jet.mk
+	$(CXX) $(CXXFLAGS) $(jet_includes) $$(pkg-config --cflags sdl2) sim/jet/main.cpp sim/jet/cactus_checks.cpp $(cactus_sources) $(jet_dir)/src/*.cpp $$(pkg-config --libs sdl2) -o $@
+
+build/mousse-cactus-memory: sim/jet/cactus_memory.cpp $(cactus_sources) $(cactus_headers) build/JetConfig.hpp sim/jet/jet.mk
+	$(CXX) $(CXXFLAGS) $(jet_includes) sim/jet/cactus_memory.cpp $(cactus_sources) $(jet_dir)/src/*.cpp -o $@
 
 .PHONY: panda-wokwi
 panda-wokwi: build/JetConfig.hpp build/panda_asset.hpp

@@ -1,204 +1,340 @@
 #include "cactus.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <initializer_list>
-#include <iterator>
-#include <memory>
 #include <string_view>
 
 namespace mousse::cactus {
 namespace {
 
+using namespace touig::detail;
 using Renderer::Material;
 using Renderer::Object;
+using MiniGame = touig::detail::Game;
 
 constexpr int unit = Renderer::FIXED_POINT_SCALE;
 constexpr int soil_y = -48;
 constexpr int ground_y = 55;
-constexpr unsigned reaction_frames = 18;
-constexpr unsigned wake_frames = 8;
-constexpr unsigned burst_frames = 12;
-constexpr unsigned star_frames = 11;
-constexpr unsigned weather_frames = 180;
-constexpr unsigned breeze_start = 20;
-constexpr unsigned breeze_frames = 28;
+constexpr uint16_t ink = 0x31c8;
+constexpr uint16_t paper = 0xffbd;
+constexpr uint16_t blush = 0xe4f0;
+constexpr uint16_t honey = 0xfed2;
+constexpr uint16_t water_blue = 0x4d39;
+constexpr int camera_pitch = 6;
+constexpr int camera_fov = 50;
+const float focal_length = (size / 2.0f) / std::tan(camera_fov * (float(M_PI) / 360.0f));
 
-struct Landscape {
-    uint16_t sky;
-    uint16_t ground;
-    uint16_t shadow;
-};
-
+struct Landscape { uint16_t sky, ground, shadow; };
 struct RainPalette {
     Landscape landscape;
-    uint16_t cloud;
-    uint16_t puddle;
-    uint16_t drizzle;
-    uint16_t drop;
-    uint16_t ripple;
+    uint16_t cloud, puddle, drizzle, drop, ripple;
 };
-
 struct SnowPalette {
     Landscape landscape;
-    uint16_t drift;
-    uint16_t flake;
-    uint16_t close_flake;
+    uint16_t drift, flake, close_flake;
 };
 
-constexpr Landscape day_clear{0xf79b, 0xef19, 0xde35};
-constexpr Landscape night_clear{0x31c9, 0x426b, 0x31a9};
-constexpr Landscape day_summer{0xff59, 0xeed6, 0xd5f2};
-constexpr Landscape day_clouds{0xcf1c, 0xe6f8, 0xce14};
+constexpr Landscape morning{0xf6d8, 0xef19, 0xde35};
+constexpr Landscape noon{0xdedc, 0xef19, 0xd615};
+constexpr Landscape evening{0xe5d8, 0xde16, 0xbcf1};
+constexpr Landscape night{0x31c9, 0x426b, 0x31a9};
 constexpr RainPalette day_rain{{0xd71b, 0xc678, 0x9d95}, 0xb639, 0x9596, 0x9db7, 0x6cd5, 0xdf9d};
 constexpr RainPalette night_rain{{0x21c9, 0x326b, 0x2188}, 0x322b, 0x3aed, 0x432f, 0x5c94, 0x9e39};
 constexpr SnowPalette day_snow{{0xae1a, 0xe79e, 0xbebc}, 0xd71e, 0xf7df, 0xffff};
 constexpr SnowPalette night_snow{{0x320c, 0x9559, 0x6415}, 0x7cd8, 0xa5fb, 0xdf9f};
 
 const Landscape& landscape(const View& view) {
-    switch (view.weather) {
-        case Weather::rain: return (view.night ? night_rain : day_rain).landscape;
-        case Weather::snow: return (view.night ? night_snow : day_snow).landscape;
-        case Weather::partly_cloudy: return view.night ? night_clear : day_clouds;
-        default: return view.night ? night_clear : view.summer ? day_summer : day_clear;
+    const bool dark = view.light == Light::night;
+    if (view.weather == Weather::rain) return (dark ? night_rain : day_rain).landscape;
+    if (view.weather == Weather::snow) return (dark ? night_snow : day_snow).landscape;
+    switch (view.light) {
+        case Light::morning: return morning;
+        case Light::noon: return noon;
+        case Light::evening: return evening;
+        case Light::night: return night;
     }
+    return noon;
 }
 
-struct Framing {
-    int height;
-    int distance;
-    int effect_top;
+struct RingShape {
+    int y, x, rx, rz;
 };
-
-constexpr Framing stage_framing[growth_stages] = {{15, 355, 23}, {38, 402, 20},
-                                                 {74, 456, 20}, {86, 505, 18}};
-
-struct BagItem {
-    Action action;
-    std::u32string_view label;
-    std::optional<Consumable> stock = {};
-};
-
-constexpr BagItem bag_items[] = {{Action::berry, U"BAIE"}, {Action::water, U"EAU"},
-                                 {Action::cake, U"GÂTEAU", Consumable::cake},
-                                 {Action::soda, U"SODA", Consumable::soda}, {Action::heal, U"PANSEMENT"},
-                                 {Action::blanket, U"COUVERTURE"}, {Action::bubbles, U"BULLES", Consumable::bubbles},
-                                 {Action::hat, U"CHAPEAU"}};
-
-auto bag_item(Action action) {
-    return std::find_if(std::begin(bag_items), std::end(bag_items),
-                        [action](const BagItem& choice) { return choice.action == action; });
-}
-constexpr Point bag_center{40, 32};
-constexpr int bag_half_width = 27;
-constexpr int bag_half_height = 24;
-constexpr int bag_label_y = 61;
-constexpr uint16_t bag_background = 0xeed6;
 
 struct Ring {
-    int y;
-    int x;
-    int rx;
-    int rz;
+    int y, x, rx, rz;
     Material& material;
     int z = 0;
 };
 
-void shell(Object& object, std::initializer_list<Ring> profile, int sides = 12) {
+Vector3 ring_vertex(RingShape ring, int angle, int z = 0) {
+    return {ring.x + ring.rx * Renderer::lookupCosI(angle) / unit,
+            ring.y, z + ring.rz * Renderer::lookupSinI(angle) / unit};
+}
+
+void shell(Object& object, std::initializer_list<Ring> profile, int sides = 10) {
+    object.vertices.reserve(object.vertices.size() + profile.size() * sides);
+    object.triangles.reserve(object.triangles.size() + (profile.size() - 1) * sides * 2);
     auto base = static_cast<uint16_t>(object.vertices.size());
     for (const auto& ring : profile) {
         for (int side = 0; side < sides; ++side) {
-            const int angle = side * 360 / sides;
-            object.addVertex({{ring.x + ring.rx * Renderer::lookupCosI(angle) / unit,
-                               ring.y, ring.z + ring.rz * Renderer::lookupSinI(angle) / unit}});
+            object.addVertex({ring_vertex({ring.y, ring.x, ring.rx, ring.rz}, side * 360 / sides, ring.z)});
         }
     }
-
     auto ring = profile.begin();
     for (size_t row = 1; row < profile.size(); ++row, ++ring, base += sides) {
         for (int side = 0; side < sides; ++side) {
             const auto next = (side + 1) % sides;
-            object.addFace(base + side, base + next, base + next + sides, base + side + sides,
-                           &ring->material);
+            object.addFace(base + side, base + next, base + next + sides, base + side + sides, &ring->material);
         }
     }
 }
 
-void oval(Object& object, int x, int y, int z, int rx, int ry, Material& material) {
-    constexpr int sides = 8;
-    const auto base = static_cast<uint16_t>(object.vertices.size());
-    for (int side = 0; side < sides; ++side) {
-        const int angle = side * 360 / sides;
-        object.addVertex({{x + rx * Renderer::lookupCosI(angle) / unit,
-                           y + ry * Renderer::lookupSinI(angle) / unit, z}});
-    }
-    for (int side = 1; side < sides - 1; ++side) {
-        object.addTriangle(base, base + side + 1, base + side, &material);
-    }
+struct PlantMesh {
+    const RingShape* rings;
+    int count, sides;
+};
+
+constexpr RingShape trunk_rings[] = {{150, 0, 1, 1}, {140, 0, 31, 24}, {116, 0, 47, 35},
+                                     {74, 0, 53, 38}, {23, 0, 45, 31}, {0, 0, 34, 26}};
+constexpr RingShape left_rings[] = {{113, -63, 1, 1}, {105, -64, 17, 15}, {83, -62, 24, 19},
+                                    {63, -51, 25, 16}, {43, -30, 11, 12}};
+constexpr RingShape right_rings[] = {{88, 65, 1, 1}, {80, 65, 17, 15}, {61, 60, 25, 19},
+                                     {45, 50, 23, 17}, {29, 33, 11, 11}};
+constexpr PlantMesh trunk_mesh{trunk_rings, std::size(trunk_rings), 12};
+constexpr PlantMesh left_mesh{left_rings, std::size(left_rings), 8};
+constexpr PlantMesh right_mesh{right_rings, std::size(right_rings), 8};
+
+Vector3 plant_scale(Vector3 vertex, int width, int height) {
+    return {vertex.x * width / 100, vertex.y * height / 150, vertex.z * width / 100};
 }
 
-void add_to(Renderer::Scene& scene, Object& object) {
+void shape_plant(Object& object, PlantMesh mesh, Material& material, int width, int height) {
+    const bool build = object.vertices.empty();
+    if (build) {
+        object.vertices.resize(mesh.count * mesh.sides);
+        object.triangles.reserve((mesh.count - 1) * mesh.sides * 2);
+    }
+    for (int row = 0; row < mesh.count; ++row) {
+        const int base = row * mesh.sides;
+        for (int side = 0; side < mesh.sides; ++side) {
+            object.vertices[base + side].position =
+                plant_scale(ring_vertex(mesh.rings[row], side * 360 / mesh.sides), width, height);
+            if (build && row + 1 < mesh.count) {
+                const int next = (side + 1) % mesh.sides;
+                object.addFace(base + side, base + next, base + next + mesh.sides, base + side + mesh.sides, &material);
+            }
+        }
+    }
     object.computeFlatNormals();
     object.calculateBoundingBox();
-    scene.addObject(&object);
 }
 
-void box(Object& object, Vector3 center, Vector3 dimensions, Material& material) {
-    const std::unique_ptr<Object> part(Primitives::createCube(dimensions.x, dimensions.y, dimensions.z, &material));
+void box(Object& object, int x, int y, int z, int w, int h, int d, Material& material) {
     const auto offset = static_cast<uint16_t>(object.vertices.size());
-    for (auto vertex : part->vertices) {
-        vertex.position = vertex.position + center;
-        object.addVertex(vertex);
+    for (const int front : {-1, 1}) {
+        for (const Point p : {Point{-1, -1}, Point{1, -1}, Point{1, 1}, Point{-1, 1}}) {
+            object.addVertex({{x + p.x * w / 2, y + p.y * h / 2, z + front * d / 2}});
+        }
     }
-    for (const auto& face : part->triangles) {
-        object.addTriangle(offset + face.v1, offset + face.v2, offset + face.v3, face.material);
-    }
+    constexpr uint16_t faces[][4] = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4},
+                                     {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}};
+    for (const auto& f : faces) object.addFace(offset + f[0], offset + f[1], offset + f[2], offset + f[3], &material);
+}
+
+void prepare(Object& object) {
+    object.computeFlatNormals();
+    object.calculateBoundingBox();
 }
 
 void pixel(Frame& frame, int x, int y, uint16_t color) {
     if (x >= 0 && x < size && y >= 0 && y < size) frame[y * size + x] = color;
 }
 
-void sprite(Frame& frame, int left, int top, std::initializer_list<std::string_view> rows,
-            std::array<uint16_t, 3> palette) {
-    for (const auto row : rows) {
-        for (size_t x = 0; x < row.size(); ++x) {
-            if (row[x] == '.') continue;
-            pixel(frame, left + static_cast<int>(x), top, palette[row[x] - '1']);
-        }
-        ++top;
+void rect(Frame& frame, int x, int y, int w, int h, uint16_t color) {
+    for (int dy = std::max(0, y); dy < std::min(size, y + h); ++dy) {
+        const int left = std::clamp(x, 0, size);
+        const int right = std::clamp(x + w, 0, size);
+        std::fill(frame.begin() + dy * size + left, frame.begin() + dy * size + right, color);
     }
 }
 
-void item(Frame& frame, Action action, int x, int y) {
-    const int left = x - 3;
-    const int top = y - 3;
-    switch (action) {
-        case Action::berry:
-            sprite(frame, left, top, {"...3...", "..33...", ".1121..", "112111.", "111111.", ".1111..", "..11..."},
-                   {0xc30c, 0xf6b8, 0x660d});
+void line(Frame& frame, Point a, Point b, uint16_t color) {
+    const int dx = std::abs(b.x - a.x);
+    const int dy = std::abs(b.y - a.y);
+    const int steps = std::max(dx, dy);
+    if (!steps) {
+        pixel(frame, a.x, a.y, color);
+        return;
+    }
+    for (int i = 0; i <= steps; ++i) {
+        pixel(frame, a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps, color);
+    }
+}
+
+void disk(Frame& frame, Point p, int rx, int ry, uint16_t color) {
+    for (int y = -ry; y <= ry; ++y) {
+        for (int x = -rx; x <= rx; ++x) {
+            if (x * x * ry * ry + y * y * rx * rx <= rx * rx * ry * ry) pixel(frame, p.x + x, p.y + y, color);
+        }
+    }
+}
+
+void sprite(Frame& frame, int x, int y, std::initializer_list<std::string_view> rows,
+            std::array<uint16_t, 4> palette, int scale = 1) {
+    for (const auto row : rows) {
+        for (size_t col = 0; col < row.size(); ++col) {
+            if (row[col] == '.') continue;
+            rect(frame, x + static_cast<int>(col) * scale, y, scale, scale, palette[row[col] - '1']);
+        }
+        y += scale;
+    }
+}
+
+void star(Frame& f, Point p, uint16_t color = honey) {
+    sprite(f, p.x - 2, p.y - 2, {"..1..", "..1..", "11111", "..1..", "..1.."}, {color});
+}
+
+void heart(Frame& f, Point p, int scale = 1) {
+    sprite(f, p.x - 2 * scale, p.y - 2 * scale, {".1.1.", "12111", "11111", ".111.", "..1.."},
+           {0xdaf0, 0xfdb8}, scale);
+}
+
+void moon(Frame& f, Point p, int scale = 1) {
+    sprite(f, p.x - 3 * scale, p.y - 3 * scale,
+           {"..11...", ".11....", "11.....", "11.....", "111...1", ".11111.", "..111.."}, {honey}, scale);
+}
+
+void flower(Frame& f, Point p, int r, uint16_t petal) {
+    for (int i = 0; i < 5; ++i) {
+        const auto angle = 72 * i + 18;
+        disk(f, {p.x + Renderer::lookupCosI(angle) * r / unit, p.y + Renderer::lookupSinI(angle) * r / unit},
+             r, r, petal);
+    }
+    disk(f, p, r, r, honey);
+    pixel(f, p.x - 1, p.y - 1, paper);
+}
+
+void marble(Frame& f, Point p, int r) {
+    disk(f, p, r, r, 0x53b5);
+    disk(f, {p.x - 1, p.y - 1}, r - 1, r - 1, 0x8df8);
+    line(f, {p.x - r + 1, p.y}, {p.x + r - 1, p.y + 2}, 0xccfb);
+    pixel(f, p.x - 1, p.y - 2, paper);
+}
+
+void snail(Frame& f, Point p, bool scared, int scale = 1) {
+    const int x = p.x - 4 * scale;
+    const int y = p.y - 3 * scale;
+    if (scared) {
+        sprite(f, x, y, {"..111....", ".12221...", "1223221..", "1231221..", "1222221..", ".11111..."},
+               {0x9450, 0xdb10, honey}, scale);
+    } else {
+        sprite(f, x, y, {"..111..4.", ".122214.4", "122322444", "123124441", "122224444", ".4444444."},
+               {0x9450, 0xdb10, honey, 0x6c92}, scale);
+    }
+}
+
+void insect(Frame& f, Point p, unsigned kind, unsigned frame) {
+    if (kind == 1) {
+        snail(f, p, false);
+        return;
+    }
+    if (kind == 0) {
+        const int flap = static_cast<int>(frame % 2);
+        disk(f, {p.x - 3, p.y - 3 - flap}, 3, 2, paper);
+        disk(f, {p.x + 2, p.y - 3 + flap}, 3, 2, paper);
+        sprite(f, p.x - 4, p.y - 1, {".12123..", "1121233.", ".12123..", "...1...."}, {honey, 0x8bc5, ink});
+    } else {
+        sprite(f, p.x - 4, p.y - 3, {"..111....", ".122211..", "12232211.", "1232221..", ".122311..",
+                                      "..111...."}, {ink, 0xe38e, blush});
+    }
+}
+
+void drop(Frame& f, Point p, int scale = 1) {
+    sprite(f, p.x - 3 * scale, p.y - 3 * scale,
+           {"...1...", "...1...", "..121..", ".12231.", ".12331.", ".13331.", "..111.."},
+           {0x3c58, 0xb71e, 0x759c}, scale);
+}
+
+void bubble(Frame& f, Point p, int r, bool prize) {
+    for (int y = -r; y <= r; ++y) {
+        for (int x = -r; x <= r; ++x) {
+            const int d = x * x + y * y;
+            if (d <= r * r && d >= (r - 2) * (r - 2)) {
+                pixel(f, p.x + x, p.y + y, x + y < 0 ? uint16_t{0x76bd} : uint16_t{0xacfa});
+            }
+        }
+    }
+    rect(f, p.x - r / 2, p.y - r / 2, 2, 2, paper);
+    if (prize) star(f, p);
+}
+
+void item_sprite(Frame& f, Item item, Point p, int scale = 1, bool lit = true) {
+    const int x = p.x - 4 * scale;
+    const int y = p.y - 4 * scale;
+    switch (item) {
+        case Item::water:
+            sprite(f, x, y, {".......1.", "......12.", "....11.2.", ".11.2222.", "1..1232..",
+                              "1..1222..", ".112222..", "..1111..."}, {0x39b6, 0x551b, 0x9edf}, scale);
             break;
-        case Action::cake:
-            sprite(frame, left, top, {"...3...", "..121..", ".11111.", "1121211", ".22222.", ".23232.", "..222.."},
-                   {0xed14, 0xb388, 0xff8d});
+        case Item::berry:
+            sprite(f, x, y, {"....33...", "...33....", "..11211..", ".1121111.", ".1121111.",
+                              "..11111..", "...111...", "....1...."}, {0xc30c, 0xf6b8, 0x660d}, scale);
             break;
-        case Action::soda:
-            sprite(frame, left, top, {"....33.", "...3...", ".11111.", ".21211.", "..222..", "..212..", "..222.."},
-                   {0xff5d, 0x44da, 0xa616});
+        case Item::cake:
+            sprite(f, x, y, {lit ? "....3...." : ".........", lit ? "...33...." : ".........",
+                              "....4....", "..11111..", ".1313131.", ".2222222.", "..11111..", "..22222.."},
+                   {0xed14, 0xab05, honey, 0x8b19}, scale);
             break;
-        case Action::water:
-            sprite(frame, left, top, {"...1...", "...1...", "..121..", ".12231.", ".12331.", ".13331.", "..111.."},
-                   {0x3c58, 0xb71e, 0x759c});
+        case Item::bubbles:
+            sprite(f, x, y, {"..111....", "..111.33.", ".22222.3.", ".23332...", ".23232...",
+                              ".23332...", ".22222...", "..222...."}, {0xcaf5, 0x5c39, 0xbbdf}, scale);
             break;
-        case Action::sleep:
-            sprite(frame, left, top, {"..11...", ".11....", "11.....", "11.....", "111...1", ".11111.", "..111.."},
-                   {0xeed0});
+        case Item::marble: marble(f, p, 4 * scale); break;
+        case Item::blanket:
+            sprite(f, x, y, {".2222222.", "211311112", "211111312", "222222222", "213111112",
+                              "211113112", ".2222222.", ".1.1.1.1."}, {0x659b, 0x4b94, 0xc6ff}, scale);
             break;
-        case Action::heal:
-            sprite(frame, left, top, {"..111..", "..121..", "1112111", "1222221", "1112111", "..121..", "..111.."},
-                   {0xef1b, 0xe50e});
+        case Item::hat:
+            sprite(f, x, y, {"..3......", "..31.....", "..111....", "..1211...", ".111211..",
+                              ".1111111.", "222222222", "........."}, {0xe28e, 0xf5b2, paper}, scale);
             break;
-        default: break;
+        case Item::lantern:
+            sprite(f, x, y, {"...111...", "..1...1..", "..11111..", ".1122211.", ".1233321.",
+                              ".1233321.", ".1122211.", "..11111.."}, {0x9b66, 0xe4ce, lit ? honey : uint16_t{0xaf1b}}, scale);
+            break;
+        case Item::none: break;
+    }
+}
+
+void memory_sprite(Frame& f, Memory item, Point p, int scale = 1) {
+    const int x = p.x - 5 * scale;
+    const int y = p.y - 5 * scale;
+    switch (item) {
+        case Memory::scarf:
+            sprite(f, x, y, {"..111111..", ".12222221.", ".12....21.", ".12222221.", "..1112321.",
+                              "...12321..", "..1322121.", "..1221.131", ".1321..111", ".1.1...1.1"},
+                   {0x3953, 0x7d7e, 0xdebf}, scale);
+            break;
+        case Memory::thimble:
+            sprite(f, x, y, {".....2....", "...22222..", "....232...", ".....3....", "...3.3....",
+                              "....33....", "...11111..", "...14141..", "...11111..", "....111..."},
+                   {0x9dd8, 0xe453, 0x6490, 0xc71b}, scale);
+            break;
+        case Memory::garland:
+            sprite(f, x, y, {"1........1", "111....111", ".21211212.", ".22233222.", "..2.333.2.",
+                              ".....3...."}, {0x8550, 0xdb12, honey}, scale);
+            break;
+        case Memory::shell:
+            sprite(f, x, y, {"...1111...", "..122321..", ".13232321.", ".12323221.", ".13232321.",
+                              "..123321..", "...1111..."}, {0xbc72, 0xf639, 0xdecf}, scale);
+            break;
+        case Memory::boat:
+            sprite(f, x, y, {"....1.....", "....11....", "...1211...", "...12211..", "..122221..",
+                              "1111111111", ".23323332.", "..222222..", "...1111..."}, {0x95b6, paper, 0xbebd}, scale);
+            break;
+        case Memory::lantern: item_sprite(f, Item::lantern, p, scale); break;
     }
 }
 
@@ -341,766 +477,801 @@ void draw_breeze(Frame& frame, const Landscape& colors, int age, bool night) {
     }
 }
 
-void decorations(Frame& frame, const View& view, unsigned tick) {
-    const auto& colors = landscape(view);
-    const auto [sky, ground, shadow] = colors;
+void horizon(Frame& f, const View& v, unsigned frame, int shadow_x) {
+    const auto [sky, ground, shadow] = landscape(v);
+    const bool dark = v.light == Light::night;
     for (int y = ground_y; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
-            auto& out = frame[y * size + x];
+            auto& out = f[y * size + x];
             if (out != sky) continue;
-            const int dx = x - 41;
-            const int dy = y - (view.growth >= Growth::blossom ? 69 : 65);
-            out = dx * dx + dy * dy * 16 < 18 * 18 ? shadow : ground;
+            const int dx = x - shadow_x;
+            const int dy = y - 70;
+            out = dx * dx + dy * dy * 25 < 19 * 19 ? shadow : ground;
         }
     }
-    if (view.weather == Weather::rain) {
-        draw_rain(frame, view.night ? night_rain : day_rain, tick);
-    } else if (view.weather == Weather::snow) {
-        draw_snow(frame, view.night ? night_snow : day_snow, tick);
-    } else if (view.night) {
-        item(frame, Action::sleep, 67, 12);
-        pixel(frame, 12, 14, 0xe6b3);
-        pixel(frame, 23, 8, 0xe6b3);
-        pixel(frame, 56, 18, 0xe6b3);
+    if (v.weather == Weather::rain) draw_rain(f, dark ? night_rain : day_rain, frame);
+    else if (v.weather == Weather::snow) draw_snow(f, dark ? night_snow : day_snow, frame);
+    else if (v.weather == Weather::partly_cloudy) draw_clouds(f, sky, dark, frame);
+
+    if (v.memory_count) {
+        constexpr int slots[] = {7, 17, 27, 53, 63, 73};
+        rect(f, 4, 14, 72, 2, dark ? 0x7b10 : 0xb48e);
+        rect(f, 7, 16, 2, 3, dark ? 0x630e : 0xa40d);
+        rect(f, 71, 16, 2, 3, dark ? 0x630e : 0xa40d);
+        for (size_t i = 0; i < v.memory_count; ++i) {
+            memory_sprite(f, v.memories[i], {slots[i], 9});
+        }
+        if (v.moment == Moment::story) {
+            const int x = slots[v.memory_count - 1];
+            star(f, {x, 3});
+            star(f, {std::min(x + 5, 76), 7}, paper);
+        }
+    } else if (v.weather != Weather::snow && v.weather != Weather::rain) {
+        if (dark) {
+            moon(f, {68, 11});
+            for (const Point p : {Point{12, 13}, Point{22, 7}, Point{57, 14}}) pixel(f, p.x, p.y, honey);
+        } else {
+            const Point p = v.light == Light::morning ? Point{12, 16} :
+                            v.light == Light::evening ? Point{68, 22} : Point{69, 10};
+            disk(f, p, 5, 5, 0xee0c);
+            disk(f, {p.x - 1, p.y - 1}, 4, 4, honey);
+        }
+    }
+}
+
+void eye(Frame& f, Point p, bool closed, bool happy, int gaze) {
+    if (closed) {
+        if (happy) sprite(f, p.x - 2, p.y - 1, {".111.", "1...1"}, {ink});
+        else sprite(f, p.x - 2, p.y - 1, {"1...1", ".111."}, {ink});
     } else {
-        sprite(frame, 65, 9, {"..111..", ".12221.", "1222221", "1222221", "1222221", ".12221.", "..111.."},
-               {view.summer ? uint16_t{0xf62c} : uint16_t{0xf6d0}, 0xff16});
-    }
-    if (view.weather == Weather::partly_cloudy) draw_clouds(frame, sky, view.night, tick);
-    if (view.breeze) draw_breeze(frame, colors, *view.breeze, view.night);
-}
-
-void draw_label(Frame& frame, std::u32string_view name) {
-    struct Glyph { char32_t letter; std::array<uint8_t, 5> rows; int width = 3; };
-    constexpr Glyph glyphs[] = {
-        {U'A', {2, 5, 7, 5, 5}}, {U'Â', {2, 5, 7, 5, 5}}, {U'B', {6, 5, 6, 5, 6}},
-        {U'C', {3, 4, 4, 4, 3}}, {U'D', {6, 5, 5, 5, 6}}, {U'H', {5, 5, 7, 5, 5}},
-        {U'E', {7, 4, 6, 4, 7}}, {U'G', {3, 4, 5, 5, 3}}, {U'M', {17, 27, 21, 17, 17}, 5},
-        {U'I', {7, 2, 2, 2, 7}}, {U'L', {4, 4, 4, 4, 7}}, {U'R', {6, 5, 6, 5, 5}},
-        {U'N', {9, 13, 11, 9, 9}, 4}, {U'O', {2, 5, 5, 5, 2}}, {U'P', {6, 5, 6, 4, 4}},
-        {U'S', {3, 4, 2, 1, 6}}, {U'T', {7, 2, 2, 2, 2}}, {U'U', {5, 5, 5, 5, 7}}, {U'V', {5, 5, 5, 5, 2}},
-    };
-    constexpr uint16_t ink = 0x29a8;
-    constexpr int scale = 2;
-    const auto get_glyph = [&](char32_t letter) {
-        return std::find_if(std::begin(glyphs), std::end(glyphs),
-                            [letter](const Glyph& g) { return g.letter == letter; });
-    };
-    int width = 0;
-    for (const auto letter : name) {
-        const auto glyph = get_glyph(letter);
-        if (glyph != std::end(glyphs)) width += glyph->width * scale + 1;
-    }
-    int left = (size - width + 1) / 2;
-    for (const auto letter : name) {
-        const auto glyph = get_glyph(letter);
-        if (glyph == std::end(glyphs)) continue;
-        for (int row = 0; row < 5; ++row) {
-            for (int col = 0; col < glyph->width; ++col) {
-                if (!(glyph->rows[row] & (1 << (glyph->width - 1 - col)))) continue;
-                const int x = left + col * scale;
-                const int y = bag_label_y + row * scale;
-                pixel(frame, x, y, ink);
-                pixel(frame, x + 1, y, ink);
-                pixel(frame, x, y + 1, ink);
-                pixel(frame, x + 1, y + 1, ink);
-            }
-        }
-        if (letter == U'Â') sprite(frame, left + 1, bag_label_y - 4, {".11.", "1..1"}, {ink});
-        left += glyph->width * scale + 1;
+        disk(f, {p.x + gaze, p.y}, 2, 3, ink);
+        pixel(f, p.x + gaze - 1, p.y - 1, paper);
     }
 }
 
-void draw_bag_backdrop(Frame& frame) {
-    for (int y = -bag_half_height; y <= bag_half_height; ++y) {
-        for (int x = -bag_half_width; x <= bag_half_width; ++x) {
-            const int shape = x * x * bag_half_height * bag_half_height +
-                              y * y * bag_half_width * bag_half_width;
-            if (shape <= bag_half_width * bag_half_width * bag_half_height * bag_half_height) {
-                auto& color = frame[(bag_center.y + y) * size + bag_center.x + x];
-                if (color == bag_background) color = 0xf79c;
-            }
-        }
+void face(Frame& f, const View& v, Point p, unsigned frame, int vertical = 1) {
+    const bool small = v.growth == Growth::sprout;
+    const int width = small ? 4 : 5;
+    const int mouth = small ? 4 : 6;
+    const bool statue = v.game == MiniGame::statues;
+    const bool laugh = v.mood == Mood::laugh || v.mood == Mood::dance || v.mood == Mood::cheer ||
+                       v.mood == Mood::reunion || v.mood == Mood::eat;
+    const bool sleep_smile = v.mood == Mood::stroke || v.mood == Mood::scratch || v.moment == Moment::sunbathe;
+    const bool closed = (v.asleep || (statue && v.phase == 0) || v.mood == Mood::stroke ||
+                         v.mood == Mood::blow || v.mood == Mood::yawn || v.mood == Mood::goodbye ||
+                         laugh || (v.moment == Moment::sunbathe && frame % 28 < 15) || frame % 83 == 72);
+    int gaze = v.tilt_x / 25;
+    if (v.moment == Moment::hunger) gaze = 2;
+    if (v.moment == Moment::leaf) gaze = static_cast<int>(frame / 6 % 5) - 2;
+    if (v.mood == Mood::glance) gaze = frame % 22 < 11 ? -1 : 1;
+    gaze = std::clamp(gaze, small ? -1 : -2, small ? 1 : 2);
+    for (const int side : {-1, 1}) {
+        const Point center{p.x + side * width, p.y};
+        disk(f, {center.x + side * 2, center.y + vertical * (mouth - 1)}, small ? 2 : 3, 1, blush);
+        eye(f, center, closed || (v.mood == Mood::grimace && side == 1), laugh || sleep_smile, gaze);
     }
-}
-
-void heart(Frame& frame, int x, int y, bool large) {
-    if (large) {
-        sprite(frame, x - 3, y - 2, {".11.11.", "1211111", "1111111", ".11111.", "..111..", "...1..."},
-               {0xec12, 0xff59});
+    if (v.mood == Mood::yawn || v.mood == Mood::hiccup || laugh || v.mood == Mood::sneeze) {
+        disk(f, {p.x, p.y + vertical * mouth}, laugh ? 3 : 2, small ? 2 : 3, ink);
+        if (laugh) rect(f, p.x - 1, p.y + vertical * (mouth + 1), 3, 1, blush);
+    } else if (v.moment == Moment::thirst && !v.asleep) {
+        sprite(f, p.x - 2, p.y + mouth - 1, {"11111", ".222.", "..2.."}, {ink, 0xed14});
+    } else if (v.mood == Mood::grimace) {
+        sprite(f, p.x - 3, p.y + vertical * mouth - 1, {"..111..", "11...11"}, {ink});
+    } else if (vertical < 0) {
+        sprite(f, p.x - 2, p.y - mouth, {".111.", "1...1"}, {ink});
     } else {
-        sprite(frame, x - 2, y - 1, {".1.1.", "11111", ".111.", "..1.."}, {0xec12});
+        sprite(f, p.x - 2, p.y + mouth - 1, {"1...1", ".111."}, {ink});
+    }
+    if (v.cream) {
+        sprite(f, p.x - 5, p.y + vertical * (mouth - 1) - 1, {".11...11.", "1111.1111", "..11111.."}, {paper});
     }
 }
 
-void sparkle(Frame& frame, int x, int y, uint16_t color) {
-    sprite(frame, x - 1, y - 1, {".1.", "111", ".1."}, {color});
+void peek_icon(Frame& f, Point p, unsigned frame, int scale) {
+    const bool covered = frame / 12 % 2 == 0;
+    sprite(f, p.x - 4 * scale, p.y - 4 * scale,
+           {"..11111..", ".1122211.", "112222211", covered ? "133222331" : "124222421",
+            covered ? "133222331" : "124222421", covered ? "132242231" : "122242221",
+            ".1222221.", "333333333", ".3333333."},
+           {0x3c8b, 0x7e12, 0x9eb5, ink}, scale);
+    rect(f, p.x - 4 * scale, p.y + 3 * scale, 9 * scale, scale, 0xe50d);
+    rect(f, p.x - 3 * scale, p.y + 4 * scale, 7 * scale, scale, 0xab86);
 }
 
-constexpr uint16_t amber = 0xe50c;
-constexpr uint16_t gold = 0xff70;
-
-void rising_stars(Frame& frame, int age, int top) {
-    for (const int side : {-1, 1}) {
-        const int x = 40 + side * (17 + age / 2);
-        const int y = top + 15 + side * 2 - age * 2;
-        if (age < 5) {
-            sprite(frame, x - 2, y - 2, {"..1..", "..1..", "11211", "..1..", "..1.."}, {amber, gold});
-        } else if (age < 9) sparkle(frame, x, y, amber);
-        else pixel(frame, x, y, 0xef16);
+void turning_box(Frame& f, Point p, unsigned frame) {
+    const bool flipped = frame / 12 % 2;
+    const int x = p.x - 8, y = p.y - 8;
+    if (flipped) {
+        sprite(f, x, y + 3, {"......1.....1...", "....11111111111.", "...122222222231.",
+                            "..1222222222331.", ".11111111111331.", ".1333333333131..",
+                            ".133333333311...", ".13333333331....", ".11111111111...."},
+               {ink, 0xe6bc, 0xc61a});
+    } else {
+        sprite(f, x, y + 3, {"....11111111111.", "...122222222231.", "..1222222222331.",
+                            ".11111111111331.", ".1344444333131..", ".134444433311...",
+                            ".13333333331....", ".11111111111....", "..1.......1....."},
+               {ink, 0xe6bc, 0xc61a, 0x64b2});
     }
+    sprite(f, x + 10, y - 3, {"111....", "..111..", "....11.", "....111", ".....1."}, {0x8bc5});
 }
 
-void star_burst(Frame& frame, int age, int top) {
-    for (const int side : {-1, 1}) {
-        for (int ray = 0; ray < 5; ++ray) {
-            const int radius = 3 + age + ray % 2 * age / 2;
-            const int angle = ray * 72 + side * 18;
-            const int x = 40 + side * 17 + Renderer::lookupCosI(angle) * radius / unit;
-            const int y = top + 7 + side * 2 + Renderer::lookupSinI(angle) * radius / unit;
-            if (age < 5) sparkle(frame, x, y, ray % 2 ? amber : gold);
-            else pixel(frame, x, y, age < 8 ? gold : uint16_t{0xef16});
-        }
-    }
-}
-
-void wind_effect(Frame& frame, int age, int top, bool night) {
-    const uint16_t color = night ? 0xbebc : 0x7db7;
-    for (int curl = 0; curl < 3; ++curl) {
-        const int travel = age - 2 * curl;
-        if (travel < 0 || travel >= 13) continue;
-        const int x = 5 + travel * 5 - 2 * curl;
-        const int y = top + 11 + curl * 6 - travel / 3;
-        sprite(frame, x, y, {"......1111..", "..........1.", "1111111111..", "........11.."}, {color});
-    }
-}
-
-void bubble_effect(Frame& frame, int age, int top) {
-    for (int bubble = 0; bubble < 5; ++bubble) {
-        const int lift = age - 2 * bubble;
-        if (lift < 0 || lift > 12) continue;
-        const int x = 25 + bubble * 8 + Renderer::lookupSinI(26 * lift) * 4 / unit;
-        const int y = top + 23 - lift * 2 - bubble;
-        if (lift < 10) {
-            sprite(frame, x - 2, y - 2, {".111.", "12..1", "1...1", "1..31", ".111."},
-                   {0x749b, 0xffff, 0xecf5});
-        } else sparkle(frame, x, y, 0x8edf);
-    }
-}
-
-void gift_effect(Frame& frame, Action action, int age, int top) {
-    const int mouth_y = top + 12;
-    if (age < 7) {
-        item(frame, action, 62 - age * 3, mouth_y - (action == Action::water ? 13 : age % 3));
-        return;
-    }
-
-    const int step = age - 7;
-    switch (action) {
-        case Action::berry:
-        case Action::cake:
-            for (const int offset : {-1, 0, 1}) {
-                const int x = 43 + offset * (step + 3);
-                const int y = mouth_y - 4 - step / 2 + offset * offset * 3;
-                pixel(frame, x, y, action == Action::berry ? 0xc30c : 0xb388);
-                if (step < 5) pixel(frame, x + 1, y, action == Action::berry ? 0xf6b8 : 0xff8d);
-            }
-            if (step >= 4) heart(frame, 49, top + 12 - step, false);
-            break;
-        case Action::soda:
-        case Action::water:
-            for (unsigned drop = 0; drop < 3; ++drop) {
-                const int x = 42 + (static_cast<int>(drop) - 1) * (step + 4);
-                const int y = mouth_y - step - static_cast<int>(drop) * 4;
-                if (action == Action::soda) {
-                    sprite(frame, x, y, {".1.", "121", ".1."}, {0x44da, 0xff5d});
-                } else {
-                    pixel(frame, x, y + step * 2, 0x647b);
-                    pixel(frame, x + 1, y + step * 2, 0x8e7d);
-                }
-            }
-            break;
-        case Action::heal:
-            sparkle(frame, 48 + step, top + 12 - step, 0xe50e);
-            sparkle(frame, 35 - step, top + 18 - step / 2, 0xf6d0);
-            if (step >= 4) heart(frame, 46, top + 8 - step, false);
+void thought(Frame& f, const View& v, unsigned frame) {
+    const bool need = is_need(v.moment);
+    if (!need && !is_invitation(v.moment)) return;
+    const auto [x, y] = thought_center;
+    const int w = thought_width;
+    const int h = thought_height;
+    rect(f, x - w / 2 + 2, y - h / 2, w - 4, h, 0xb574);
+    rect(f, x - w / 2, y - h / 2 + 2, w, h - 4, 0xb574);
+    rect(f, x - w / 2 + 2, y - h / 2 + 1, w - 4, h - 2, paper);
+    rect(f, x - w / 2 + 1, y - h / 2 + 3, w - 2, h - 6, paper);
+    disk(f, {x - 11, y + 12}, 2, 2, paper);
+    pixel(f, x - 15, y + 14, paper);
+    switch (v.moment) {
+        case Moment::thirst: drop(f, {x, y}, 2); break;
+        case Moment::hunger: item_sprite(f, Item::berry, {x, y}, 2); break;
+        case Moment::marble: marble(f, {x, y}, 7); break;
+        case Moment::statues: snail(f, {x, y}, false, 2); break;
+        case Moment::peek: peek_icon(f, {x, y}, frame, 2); break;
+        case Moment::bubbles:
+            bubble(f, {x + 4, y - 3}, 6, false);
+            bubble(f, {x - 5, y + 4}, 4, false);
             break;
         default: break;
     }
-}
-
-void condition_hint(Frame& frame, Condition condition, int top, unsigned tick) {
-    if (tick % 36 >= 17) return;
-    constexpr int x = 70;
-    const int y = top + 4 - static_cast<int>((tick % 36) / 5);
-    switch (condition) {
-        case Condition::hungry: item(frame, Action::berry, x, y); break;
-        case Condition::thirsty: item(frame, Action::water, x, y); break;
-        case Condition::tired: item(frame, Action::sleep, x, y); break;
-        case Condition::sick: item(frame, Action::heal, x, y); break;
-        default: break;
+    if (!need) {
+        const int time = static_cast<int>(v.scene_age > 3'000 ? v.scene_age - 3'000 : 0);
+        const int width = std::max(0, 18 - time * 18 / 12'000);
+        rect(f, x - 9, y + 9, width, 1, frame % 20 < 10 ? uint16_t{0x7cf2} : uint16_t{0x9d94});
     }
 }
 
-void effects(Frame& frame, const View& view, unsigned tick) {
-    const int top = stage_framing[static_cast<size_t>(view.growth)].effect_top;
-    for (size_t i = 0; i < view.hearts.size(); ++i) {
-        if (!view.hearts[i]) continue;
-        const auto age = static_cast<int>(*view.hearts[i]);
-        const int angle = 33 * age + 68 * static_cast<int>(i);
-        heart(frame, 36 + static_cast<int>(i) * 3 + Renderer::lookupSinI(angle) * 4 / unit,
-              top + 16 - age * 2, age < 5);
+void marble_target(Frame& f, const View& v) {
+    const int side = marble_side(v.step);
+    const auto [x, y] = marble_goal;
+    for (int dy = -marble_goal_half_height; dy <= marble_goal_half_height; ++dy) {
+        const int outer = marble_goal_half_width + 5 - dy * dy / 3;
+        const int inner = std::abs(dy) == marble_goal_half_height ? 1 : outer - 2;
+        line(f, {x - 2 * side, y + dy}, {x + side * inner, y + dy}, 0xf6d1);
+        line(f, {x + side * inner, y + dy}, {x + side * outer, y + dy}, 0xb3a7);
     }
-    if (view.heart_burst) {
-        const auto age = static_cast<int>(*view.heart_burst);
-        for (int dot = 0; dot < 11; ++dot) {
-            const int angle = dot * 360 / 11;
-            const int spread = (dot % 3) + 6 + age * 2;
-            heart(frame, 40 + Renderer::lookupCosI(angle) * spread / unit,
-                  top + 15 - age / 2 + Renderer::lookupSinI(angle) * spread / unit, dot % 3 == 0);
+}
+
+void rolling_marble(Frame& f, Point p) {
+    disk(f, {p.x, p.y + 3}, 4, 1, 0xacae);
+    marble(f, p, 4);
+}
+
+void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom) {
+    if (v.game == MiniGame::marble) {
+        for (int i = 0; i < 3; ++i) disk(f, {13 + i * 5, 76}, 1, 1, i < v.step ? 0x9345 : 0xbcb0);
+        if (v.piece.y >= 69) rolling_marble(f, v.piece);
+    }
+    if (v.game == MiniGame::statues) {
+        const int y = 70;
+        for (int step = 0; step < 6; ++step) {
+            line(f, {11 + step * 11, y + 3}, {15 + step * 11, y + 3}, 0x8c4c);
+        }
+        const int dx = v.phase == 0 && v.scene_age % 600 < 420 ? 1 : 0;
+        snail(f, {13 + v.step * 11 + dx, y}, v.phase == 2, 1);
+        line(f, {71, y + 5}, {71, y - 12}, 0x7290);
+        sprite(f, 72, y - 12, {"12121", "21212", "12121", "21212"}, {paper, 0x686b});
+        if (v.phase == 0) {
+            const unsigned beats = std::min(v.scene_age / 500, 3u);
+            for (unsigned beat = 0; beat <= beats; ++beat) {
+                disk(f, {59 + static_cast<int>(beat) * 5, 39}, 1, 1, 0x8aaf);
+            }
         }
     }
-    for (const auto age : view.stars) {
-        if (age) rising_stars(frame, *age, top);
+    if (v.game == MiniGame::peek) {
+        turning_box(f, {66, 42}, t);
     }
-    if (view.star_burst) star_burst(frame, *view.star_burst, top);
-    if (view.rest != Rest::awake) {
-        const unsigned waves = 3 - view.wake_step / 3;
-        for (unsigned wave = 0; wave < waves; ++wave) {
-            const int phase = (tick + wave * 6) % 18;
-            sprite(frame, 48 + phase / 2, top + 4 - phase, {"111", ".1.", "111"},
-                   {view.night ? uint16_t{0xbf3e} : uint16_t{0x66b2}});
+    if (v.game == MiniGame::bubbles) {
+        if (!v.bubble_mask) {
+            item_sprite(f, Item::bubbles, {63, 63}, 2);
+            if (t % 20 < 12) bubble(f, {68, 47}, 5, false);
+        }
+        for (size_t i = 0; i < v.bubbles.size(); ++i) {
+            if (v.bubble_mask & (1u << i)) bubble(f, v.bubbles[i], i == 3 ? 9 : 5 + static_cast<int>(i), i == 3);
         }
     }
-    if (view.reaction) {
-        const auto [action, age] = *view.reaction;
-        switch (action) {
-            case Action::shake: break;
-            case Action::blow: wind_effect(frame, age, top, view.night); break;
-            case Action::bubbles: bubble_effect(frame, age, top); break;
-            case Action::hat: sparkle(frame, 51, top - static_cast<int>(age) / 2, gold); break;
-            default: gift_effect(frame, action, age, top); break;
+    if (v.item == Item::water) {
+        const int x = 56 + std::clamp(v.tilt_x / 25, -3, 3);
+        sprite(f, x, 47, {".1.......", ".21......", ".2.11....", ".2222.11.", "..2321..1",
+                          "..2221..1", "..222211.", "...1111.."}, {0x39b6, 0x551b, 0x9edf}, 2);
+        if (v.phase >= 3) {
+            for (int i = 0; i < 6; ++i) {
+                const int age = static_cast<int>((t + i * 2) % 12);
+                pixel(f, x + 3 - age * 2, 48 + age * age / 12, water_blue);
+                pixel(f, x + 4 - age * 2, 48 + age * age / 12, 0x9edf);
+            }
         }
-    } else if (view.rest == Rest::awake) {
-        condition_hint(frame, view.condition, top, tick);
+        if (v.phase == 5) {
+            for (const Point p : {Point{14, 69}, Point{62, 70}, Point{57, 74}}) {
+                disk(f, p, 7, 2, 0x8df8);
+                pixel(f, p.x + static_cast<int>(t % 5) - 2, p.y, paper);
+            }
+        }
     }
+    if (v.item == Item::berry) item_sprite(f, Item::berry, v.piece);
+    if (v.item == Item::cake) {
+        item_sprite(f, Item::cake, {63, 60}, 2, v.phase == 0);
+        if (!v.phase && t % 6 < 3) star(f, {66, 49});
+        if (v.phase) line(f, pot_bottom, {pot_bottom.x - 2, pot_bottom.y + 7}, 0xb48e);
+    }
+    if (v.replay != MiniGame::none && v.game == MiniGame::none && v.item == Item::none) {
+        const Point p = replay_center;
+        disk(f, p, 8, 7, 0xff5b);
+        switch (v.replay) {
+            case MiniGame::marble: marble(f, p, 4); break;
+            case MiniGame::statues: snail(f, p, false); break;
+            case MiniGame::peek: peek_icon(f, p, t, 1); break;
+            case MiniGame::bubbles: bubble(f, p, 5, false); break;
+            case MiniGame::none: break;
+        }
+    }
+}
+
+void personality(Frame& f, const View& v, unsigned t, Point p) {
+    if (v.moment == Moment::story && v.memory_count) {
+        const Point prize{64, 37};
+        disk(f, prize, 13, 12, 0xff5b);
+        memory_sprite(f, v.memories[v.memory_count - 1], {prize.x, prize.y + 2}, 2);
+        star(f, {73, 27});
+    }
+    if (v.moment == Moment::feather) {
+        sprite(f, p.x + 3, p.y + 1, {".....11", "...1121", "..1121.", ".1121..", "1121...", ".11...."},
+               {paper, 0xb4bd});
+    }
+    if (v.moment == Moment::visitor) {
+        const auto angle = static_cast<int>(v.scene_age / 6 % 360);
+        const Point pet = v.visitor_loop ? Point{40 + Renderer::lookupCosI(angle) * 25 / unit,
+                                                 50 + Renderer::lookupSinI(angle) * 12 / unit}
+                                         : Point{13 + static_cast<int>(t % 9) / 3, 61 - static_cast<int>(t % 4) / 2};
+        insect(f, pet, v.visitor_kind, t);
+    }
+    if (v.moment == Moment::leaf) {
+        draw_breeze(f, landscape(v), t % 22, v.light == Light::night);
+        const int x = 51 + static_cast<int>(t % 23);
+        const int y = 33 + Renderer::lookupSinI(static_cast<int>(t % 24) * 15) * 5 / unit;
+        sprite(f, x, y, {".112.", "11122", ".122.", "2...."}, {0x9be9, 0x760a});
+    }
+    if (v.moment == Moment::sunbathe) {
+        for (int i = 0; i < 3; ++i) star(f, {16 + i * 5, 32 + static_cast<int>((t + i) % 5)}, honey);
+    }
+    if (v.moment == Moment::rainwatch) {
+        disk(f, {61, 64}, 9, 2, 0x8e39);
+        pixel(f, 57 + static_cast<int>(t % 9), 64, paper);
+    }
+    if (v.moment == Moment::humming || v.mood == Mood::hum) {
+        const int y = p.y - 3 - static_cast<int>(t % 10);
+        sprite(f, 60, y, {"..111", "..1.1", "..1.1", "111.1", "11.11"}, {0x7c5b});
+    }
+    if (v.mood == Mood::dizzy || v.mood == Mood::hiccup) {
+        for (int i = 0; i < 3; ++i) {
+            const int angle = i * 120 + static_cast<int>(t % 24) * 15;
+            star(f, {p.x + Renderer::lookupCosI(angle) * 17 / unit,
+                     p.y - 13 + Renderer::lookupSinI(angle) * 4 / unit}, 0xf3cb);
+        }
+    }
+    if (v.mood == Mood::goodbye) {
+        const int y = p.y + 6 - static_cast<int>(t % 6);
+        line(f, {p.x - 10, p.y + 9}, {p.x - 20, y}, 0x65af);
+        disk(f, {p.x - 20, y - 1}, 3, 4, 0x75ed);
+        line(f, {p.x - 25, y - 1}, {p.x - 25, y + 3}, 0xa616);
+    }
+    if (v.mood == Mood::blow || v.trace == Gesture::blow || v.mood == Mood::sneeze) {
+        for (int i = 0; i < 3; ++i) {
+            const int x = static_cast<int>((t * 3 + i * 21) % 89) - 10;
+            sprite(f, x, p.y - 4 + i * 6, {".......111", "..........1", "1111111111."}, {0xa65c});
+        }
+    }
+    if (v.hearts || v.mood == Mood::stroke || v.trace == Gesture::stroke || v.trace == Gesture::peek) {
+        for (int i = 0; i < (v.hearts ? 7 : 3); ++i) {
+            const int age = static_cast<int>(v.mood_age / 90);
+            const int x = p.x + ((i * 13 + 19) % 49) - 24;
+            const int y = p.y - 8 - (age + i * 6) % 19;
+            heart(f, {std::clamp(x, 3, 76), std::clamp(y, 3, 76)});
+        }
+    } else if (v.trace == Gesture::shake || v.trace == Gesture::dizzy || v.trace == Gesture::tickle ||
+               v.trace == Gesture::tilt || v.trace == Gesture::rock) {
+        star(f, {p.x - 16, p.y - 9});
+        star(f, {p.x + 17, p.y - 11});
+    }
+    if (v.asleep) {
+        const int lean = std::clamp(v.tilt_x / 8, -8, 8);
+        for (int i = 0; i < 2; ++i) {
+            const int phase = static_cast<int>((t + i * 9) % 18);
+            sprite(f, p.x + 10 + phase / 3 + lean, p.y - phase - 3,
+                   {"111", ".1.", "111"}, {v.light == Light::night ? uint16_t{0xc6ff} : uint16_t{0x6495}});
+        }
+    }
+}
+
+void sun_picker(Frame& f, const View& v) {
+    f.fill(0x3a71);
+    for (int i = 0; i < 4; ++i) {
+        const Point p{11 + 19 * i, i == 1 || i == 2 ? 24 : 34};
+        const bool current = i == v.sun_slot;
+        disk(f, p, 9, 9, current ? uint16_t{0xff3a} : uint16_t{0x52d3});
+        disk(f, p, 7, 7, i == 3 ? uint16_t{0x31c9} : static_cast<uint16_t>(0x986c + i * 0x0905));
+        if (i == 3) moon(f, p);
+        else {
+            disk(f, {p.x, p.y + (i == 1 ? -1 : 2)}, 4, 4, honey);
+            if (i != 1) line(f, {p.x - 5, p.y + 3}, {p.x + 5, p.y + 3}, 0x926b);
+        }
+    }
+    const Point p{11 + 19 * v.sun_slot, v.sun_slot == 1 || v.sun_slot == 2 ? 37 : 47};
+    sprite(f, p.x - 2, p.y, {"..1..", ".111.", "11111"}, {paper});
+    const int roll = v.tilt_x / 18;
+    line(f, {23, 57 - roll}, {57, 57 + roll}, 0x9898);
+    line(f, {23, 58 - roll}, {57, 58 + roll}, paper);
+    disk(f, {40 + v.tilt_x / 8, 53}, 3, 3, honey);
+    rect(f, 21, 67, 38, 4, 0x6316);
+    rect(f, 21, 67, static_cast<int>(38 * v.sun_progress / 2'000), 4, honey);
+}
+
+struct Pose {
+    Vector3 position;
+    Vector3 rotation;
+};
+
+struct PlantPose {
+    Pose pot, plant;
+    Vector3 camera;
+    int width, height;
+    bool floaty, hiding, upside_down;
+};
+
+struct Rotation {
+    float sine, cosine;
+
+    explicit Rotation(int angle)
+        : sine(Renderer::lookupSinI(angle) / float(unit)), cosine(Renderer::lookupCosI(angle) / float(unit)) {}
+
+    void apply(float& a, float& b) const {
+        const float previous = a;
+        a = a * cosine - b * sine;
+        b = previous * sine + b * cosine;
+    }
+};
+
+class Projection {
+public:
+    Projection(const PlantPose& plant, const Pose& pose)
+        : offset_(pose.position - plant.camera), yaw_(pose.rotation.y), pitch_(pose.rotation.x), roll_(pose.rotation.z) {}
+
+    Point operator()(Vector3 v) const {
+        float x = v.x, y = v.y, z = v.z;
+        pitch_.apply(y, z);
+        yaw_.apply(z, x);
+        roll_.apply(x, y);
+        x += offset_.x;
+        y += offset_.y;
+        z += offset_.z;
+        camera_pitch_.apply(y, z);
+        const float scale = focal_length / static_cast<int>(z);
+        return {size / 2 + static_cast<int>(static_cast<int>(x) * scale),
+                size / 2 - static_cast<int>(static_cast<int>(y) * scale)};
+    }
+
+private:
+    Vector3 offset_;
+    Rotation yaw_, pitch_, roll_;
+    Rotation camera_pitch_{-camera_pitch};
+};
+
+const Vector3 crown_point{0, 147, -5};
+
+bool wears_hat(const View& view) {
+    return view.hat || (view.mood == Mood::peek && view.variant == 1);
+}
+
+PlantPose plant_pose(const View& v, unsigned frame) {
+    const auto stage = static_cast<unsigned>(v.growth);
+    struct Framing { int height, width, distance, camera_y, jump, rise; };
+    constexpr Framing stages[] = {{80, 84, 350, 17, 35, 46}, {115, 100, 356, 17, 35, 42},
+                                  {150, 103, 366, 25, 29, 33}, {182, 107, 376, 25, 21, 23}};
+    const auto& framing = stages[stage];
+    const bool thought_visible = has_thought(v);
+    const bool floaty = v.item == Item::cake && v.phase != 0;
+    const bool peeking = v.mood == Mood::peek;
+    const bool upside_down = peeking && v.variant == 2;
+    const bool hiding = peeking && (v.variant == 0 || (v.variant == 7 && v.mood_age < 1'000));
+    const bool joyful = v.mood == Mood::reunion || v.mood == Mood::cheer || v.mood == Mood::growth ||
+                         v.mood == Mood::smile || v.mood == Mood::hiccup || v.mood == Mood::sneeze;
+    const unsigned beat = v.mood_age / 30;
+    int hop = joyful && v.mood_age < 650
+        ? Renderer::lookupSinI(static_cast<int>(beat) * 9) * (v.mood == Mood::reunion ? framing.jump : 20) / unit : 0;
+    if (peeking && v.variant == 7 && v.mood_age >= 1'000 && v.mood_age < 1'600) {
+        hop = Renderer::lookupSinI(static_cast<int>(v.mood_age - 1'000) * 180 / 600) * framing.jump / unit;
+    }
+    if (floaty) hop = framing.rise + Renderer::lookupSinI(static_cast<int>(frame % 72) * 5) * 7 / unit - v.tilt_y / 18;
+    const bool playful = v.mood == Mood::laugh || v.mood == Mood::dance || v.mood == Mood::dizzy;
+    const unsigned idle_time = v.tired ? frame / 2 : frame;
+    const int idle = Renderer::lookupSinI(static_cast<int>(idle_time % 72) * 5) * 2 / unit;
+    const int rock = -v.tilt_x / (thought_visible || v.memory_count ? 12 : 8) + idle +
+        (playful ? Renderer::lookupSinI(static_cast<int>(frame % 8) * 45) * 8 / unit : 0);
+    const int x = v.tilt_x / (floaty ? 4 : thought_visible || v.memory_count ? 10 : 5) - (thought_visible ? 29 : 0);
+    const int swell = v.mood == Mood::growth ? static_cast<int>(std::min(v.mood_age, 600u)) / 25 - 24 : 0;
+    const int height = framing.height + swell - (floaty ? 8 : 0);
+    PlantPose pose{{{x, floaty ? 0 : hop, 0}, {0, 0, -v.tilt_x / 13}},
+                   {{x, soil_y - (v.asleep ? 8 : 4) + hop + (upside_down ? height : 0), 0},
+                    {v.tilt_y / 11 - (v.asleep || v.tired ? 9 : 0), 6 + v.tilt_x / 7, upside_down ? 180 : rock}},
+                   {0, framing.camera_y + (v.memory_count ? 19 : 0), -framing.distance},
+                   framing.width + (floaty ? 22 : 0), height, floaty, hiding, upside_down};
+    if (!hiding && !upside_down) {
+        const Projection project(pose, pose.plant);
+        const auto tip = project(plant_scale(crown_point, pose.width, pose.height));
+        const int clearance = wears_hat(v) ? 7 : stage >= 2 ? 5 : 2;
+        const int lower = std::max(0, clearance - tip.y) * 5;
+        if (floaty) pose.plant.position.y -= lower;
+        else pose.camera.y += lower;
+    }
+    return pose;
+}
+
+Point plant_head(const View& v, const PlantPose& pose, const Projection& project) {
+    return project(plant_scale({0, v.growth == Growth::sprout ? 89 : 92, -38}, pose.width, pose.height));
+}
+
+bool in_triangle(Point p, Point a, Point b, Point c) {
+    const auto cross = [](Point a, Point b, Point c) {
+        return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    };
+    const int winding = cross(a, b, c);
+    if (!winding) return false;
+    const int ab = cross(a, b, p), bc = cross(b, c, p), ca = cross(c, a, p);
+    return winding > 0 ? ab >= 0 && bc >= 0 && ca >= 0 : ab <= 0 && bc <= 0 && ca <= 0;
+}
+
+bool on_plant_mesh(Point point, PlantMesh mesh, const PlantPose& pose, const Projection& project) {
+    std::array<Point, 12> previous{}, current{};
+    for (int row = 0; row < mesh.count; ++row) {
+        for (int side = 0; side < mesh.sides; ++side) {
+            current[side] = project(plant_scale(ring_vertex(mesh.rings[row], side * 360 / mesh.sides),
+                                                pose.width, pose.height));
+        }
+        if (row) {
+            for (int side = 0; side < mesh.sides; ++side) {
+                const int next = (side + 1) % mesh.sides;
+                if (in_triangle(point, previous[side], previous[next], current[next]) ||
+                    in_triangle(point, current[next], current[side], previous[side])) return true;
+            }
+        }
+        previous = current;
+    }
+    return false;
 }
 
 } // namespace
 
+bool cactus_contains(const View& v, unsigned frame, Point point) {
+    if (v.hidden || v.off || v.sun || v.bag_item != Item::none || v.game == MiniGame::bubbles) return false;
+    if (has_thought(v) && std::abs(point.x - thought_center.x) <= thought_width / 2 &&
+                         std::abs(point.y - thought_center.y) <= thought_height / 2) return false;
+    const auto pose = plant_pose(v, frame);
+    const Projection pot(pose, pose.pot);
+    const auto rim = pot({0, soil_y, -59});
+    if (point.y >= rim.y) return false;
+    if (pose.hiding) {
+        return v.variant == 0 && std::abs(point.x - rim.x) <= 9 && point.y >= rim.y - 8;
+    }
+    const Projection plant(pose, pose.plant);
+    if (v.mood == Mood::peek && v.variant == 3) {
+        const auto head = plant_head(v, pose, plant);
+        const int x = point.x - head.x, y = point.y - head.y;
+        if (x * x + y * y <= 13 * 13) return true;
+    }
+    return on_plant_mesh(point, trunk_mesh, pose, plant) ||
+           (v.growth >= Growth::branch && on_plant_mesh(point, left_mesh, pose, plant)) ||
+           (v.growth >= Growth::blossom && on_plant_mesh(point, right_mesh, pose, plant));
+}
+
 Cactus::Cactus() {
-    camera_.setRotation(6, 0, 0);
-    camera_.setFOV(50, size);
-    camera_.nearPlane = 16;
-    camera_.farPlane = 2'000;
     scene_.setCamera(&camera_);
-    scene_.setBackcolor(day_clear.sky);
-    scene_.setClearBuffer(true);
     scene_.setDirectionalLight(&sun_);
     scene_.setAmbientLight(&ambient_);
-    build_bag_models();
-
-    shell(pot_, {{soil_y + 2, 0, 1, 1, soil_},
-                 {soil_y + 2, 0, 76, 58, rim_},
-                 {soil_y + 7, 0, 82, 63, rim_},
-                 {soil_y, 0, 89, 69, rim_},
-                 {soil_y - 19, 0, 86, 66, rim_},
-                 {soil_y - 24, 0, 78, 60, clay_},
-                 {soil_y - 78, 0, 64, 47, clay_},
-                 {soil_y - 84, 0, 55, 39, clay_}});
-    add_to(scene_, pot_);
-
-    constexpr int heights[] = {105, 161, 206, 228};
-    constexpr int widths[] = {51, 60, 67, 86};
-    for (size_t stage = 0; stage < plants_.size(); ++stage) {
-        auto& plant = plants_[stage];
-        const int h = heights[stage];
-        const int w = widths[stage];
-        const int d = 3 * w / 4;
-        shell(plant.stem, {{h, 0, 1, 1, stem_},
-                           {h - 8, 0, w * 3 / 5, d * 3 / 5, stem_},
-                           {h - 28, 0, w * 9 / 10, d * 9 / 10, stem_},
-                           {h / 2, 0, w, d, stem_},
-                           {16, 0, w * 4 / 5, d * 4 / 5, stem_},
-                           {0, 0, w * 2 / 3, d * 2 / 3, stem_}});
-        if (stage >= 1) {
-            shell(plant.stem, {{h - 24, -w - 20, 1, 1, bud_},
-                               {h - 31, -w - 20, 17, 15, bud_},
-                               {h - 51, -w - 18, 23, 18, bud_},
-                               {h - 68, -w - 13, 23, 18, bud_},
-                               {h - 80, -w + 7, 16, 13, bud_}}, 8);
-        }
-        if (stage >= 2) {
-            shell(plant.stem, {{h - 57, w + 23, 1, 1, bud_},
-                               {h - 64, w + 23, 16, 15, bud_},
-                               {h - 83, w + 19, 23, 18, bud_},
-                               {h - 101, w + 13, 23, 18, bud_},
-                               {h - 112, w - 9, 18, 13, bud_}}, 8);
-            const auto flower = [&](int x, int y, int z, int radius) {
-                for (int petal = 0; petal < 5; ++petal) {
-                    const int angle = 90 + petal * 72;
-                    oval(plant.stem, x + Renderer::lookupCosI(angle) * radius / unit,
-                         y + Renderer::lookupSinI(angle) * radius / unit, z,
-                         radius * 3 / 4, radius * 3 / 4, petal_);
-                }
-                oval(plant.stem, x, y, z - 3, radius * 3 / 5, radius * 3 / 5, center_);
-            };
-            flower(w / 3, h - 4, -d - 4, 17);
-            if (stage == 3) {
-                flower(-w - 21, h - 25, -24, 13);
-                flower(w + 24, h - 57, -24, 12);
-            }
-        }
-
-        const int eye_y = h * 5 / 8;
-        const int eye_z = -d;
-        for (const int side : {-1, 1}) {
-            const int eye_x = side * w * 37 / 100;
-            oval(plant.eyes, eye_x, eye_y, eye_z, 8, 10, eye_);
-            oval(plant.eyes, eye_x - 2, eye_y + 3, eye_z - 2, 2, 2, shine_);
-            oval(plant.closed_eyes, eye_x, eye_y - 1, eye_z - 5, 9, 3, eye_);
-            oval(plant.happy_face, eye_x, eye_y + 1, eye_z, 8, 4, eye_);
-            oval(plant.tired_face, eye_x, eye_y - 2, eye_z - 9, 10, 4, eye_);
-            oval(plant.sick_face, eye_x, eye_y + (side < 0 ? 1 : -2), eye_z - 4,
-                 7, side < 0 ? 6 : 3, eye_);
-            oval(plant.stem, side * w * 57 / 100, eye_y - 14, eye_z + 4, 9, 4, blush_);
-            oval(plant.stem, side * w * 59 / 100, eye_y + 29, eye_z + 6, 3, 4, speck_);
-        }
-        oval(plant.eyes, 0, eye_y - 12, eye_z - 2, 4, 3, eye_);
-        oval(plant.closed_eyes, 0, eye_y - 14, eye_z - 2, 3, 3, eye_);
-        oval(plant.happy_face, 0, eye_y - 13, eye_z - 2, 7, 6, eye_);
-        oval(plant.tired_face, 0, eye_y - 16, eye_z - 4, 4, 5, eye_);
-        oval(plant.sick_face, 0, eye_y - 16, eye_z - 4, 6, 3, eye_);
-        add_to(scene_, plant.stem);
-        add_to(scene_, plant.eyes);
-        add_to(scene_, plant.closed_eyes);
-        add_to(scene_, plant.happy_face);
-        add_to(scene_, plant.tired_face);
-        add_to(scene_, plant.sick_face);
+    scene_.setClearBuffer(true);
+    shell(pot_, {{soil_y + 2, 0, 1, 1, soil_}, {soil_y + 2, 0, 76, 58, rim_},
+                 {soil_y + 7, 0, 82, 63, rim_}, {soil_y, 0, 89, 69, rim_},
+                 {soil_y - 19, 0, 86, 66, rim_}, {soil_y - 24, 0, 78, 60, clay_},
+                 {soil_y - 78, 0, 64, 47, clay_}, {soil_y - 84, 0, 55, 39, clay_}}, 12);
+    shape_plant(trunk_, trunk_mesh, stem_, 100, 150);
+    shape_plant(left_, left_mesh, bud_, 100, 150);
+    shape_plant(right_, right_mesh, bud_, 100, 150);
+    prepare(pot_);
+    for (auto* object : {&pot_, &trunk_, &left_, &right_, &item_}) {
+        scene_.addObject(object);
     }
+    constexpr size_t bag_faces = 160;
+    const auto queue_bound = std::max(bag_faces, pot_.triangles.size());
+    item_.vertices.reserve(90);
+    item_.triangles.reserve(queue_bound);
+    // Prime the queue with its worst case. Each pass submits only one opaque
+    // mesh and all authored vertices stay between the camera's clip planes.
+    item_.addVertex({{-25, -25, 0}});
+    item_.addVertex({{25, -25, 0}});
+    item_.addVertex({{0, 25, 0}});
+    item_.triangles.resize(queue_bound, {0, 1, 2, &body_});
+    item_.cullingMode = Renderer::CullingMode::NO_CULLING;
+    prepare(item_);
+    for (auto* object : {&pot_, &trunk_, &left_, &right_}) object->enabled = false;
+    camera_.setPosition(0, 0, -350);
+    camera_.setFOV(camera_fov, size);
+    camera_.nearPlane = 16;
+    camera_.farPlane = 2'000;
+    scene_.prepareFrame();
+    item_.cullingMode = Renderer::CullingMode::CULL_BACKFACES;
+    item_.vertices.clear();
+    item_.triangles.clear();
+    // Also prime the shared transform buffer with the largest mesh.
+    draw(View{}, 0);
 }
 
-void Cactus::build_bag_models() {
-    static_assert(std::size(bag_items) == std::tuple_size_v<decltype(bag_models_)>);
-    bag_camera_.setPosition(0, 0, -404);
-    bag_camera_.setFOV(40, size);
-    bag_camera_.nearPlane = 16;
-    bag_camera_.farPlane = 2'000;
-    bag_scene_.setCamera(&bag_camera_);
-    bag_scene_.setBackcolor(bag_background);
-    bag_scene_.setDirectionalLight(&bag_light_);
-    bag_scene_.setAmbientLight(&bag_ambient_);
+void Cactus::model(Item kind) {
+    if (modeled_ == kind) return;
+    modeled_ = kind;
+    item_.vertices.clear();
+    item_.triangles.clear();
+    switch (kind) {
+        case Item::berry:
+            body_.color = 0xd32f;
+            trim_.color = 0xf536;
+            detail_.color = 0x758c;
+            shell(item_, {{34, 0, 2, 2, trim_}, {29, 0, 32, 30, trim_}, {10, 0, 43, 37, body_},
+                          {-16, 0, 35, 29, body_}, {-45, 0, 6, 6, body_}}, 10);
+            box(item_, 0, 38, 0, 8, 26, 8, detail_);
+            box(item_, 15, 44, 1, 31, 8, 16, detail_);
+            break;
+        case Item::water:
+            body_.color = 0x349b;
+            trim_.color = 0x8e9f;
+            detail_.color = 0xb71e;
+            shell(item_, {{23, -8, 1, 1, trim_}, {23, -8, 33, 29, body_}, {14, -8, 37, 33, body_},
+                          {-25, -8, 37, 33, trim_}, {-37, -8, 29, 24, body_}}, 8);
+            shell(item_, {{38, 50, 11, 10, detail_}, {31, 48, 10, 9, trim_},
+                          {-10, 17, 10, 10, trim_}}, 6);
+            box(item_, -52, -2, 0, 8, 35, 10, trim_);
+            box(item_, -41, 15, 0, 24, 8, 10, trim_);
+            box(item_, -41, -21, 0, 24, 8, 10, trim_);
+            break;
+        case Item::cake:
+            body_.color = 0xbc2a;
+            trim_.color = 0xf639;
+            detail_.color = 0xf6ad;
+            shell(item_, {{10, 0, 1, 1, trim_}, {10, 0, 42, 40, trim_}, {0, 0, 46, 44, trim_},
+                          {-13, 0, 43, 41, body_}, {-44, 0, 32, 30, body_}}, 10);
+            box(item_, 0, 24, 1, 9, 30, 9, trim_);
+            shell(item_, {{62, 1, 1, 1, detail_}, {47, 0, 9, 8, detail_}, {39, 0, 1, 1, detail_}}, 6);
+            break;
+        case Item::bubbles:
+            body_.color = 0x759d;
+            trim_.color = 0xf3b5;
+            detail_.color = 0xb71f;
+            shell(item_, {{52, 0, 1, 1, trim_}, {52, 0, 29, 23, trim_}, {31, 0, 29, 23, detail_},
+                          {22, 0, 38, 30, body_}, {-42, 0, 38, 30, body_}, {-46, 0, 32, 25, body_}}, 8);
+            box(item_, 0, -6, -29, 43, 33, 3, detail_);
+            break;
+        case Item::marble:
+            body_.color = 0x64fc;
+            trim_.color = 0xb45b;
+            detail_.color = 0xa6bf;
+            shell(item_, {{48, 0, 1, 1, detail_}, {39, 0, 27, 27, detail_}, {24, 0, 42, 42, body_},
+                          {3, 0, 48, 48, trim_}, {-7, 0, 47, 47, body_}, {-35, 0, 33, 33, body_},
+                          {-47, 0, 1, 1, body_}}, 12);
+            break;
+        case Item::blanket:
+            body_.color = 0x659b;
+            trim_.color = 0x4b94;
+            detail_.color = 0xc6ff;
+            box(item_, 0, 0, 0, 99, 71, 21, body_);
+            for (const int y : {-28, 4, 28}) box(item_, 0, y, 0, 101, 9, 25, trim_);
+            for (int x = -37; x <= 38; x += 15) box(item_, x, -38, 0, 7, 11, 8, detail_);
+            break;
+        case Item::hat:
+            body_.color = 0xeaaf;
+            trim_.color = 0xfe55;
+            detail_.color = 0xffbb;
+            shell(item_, {{59, -14, 1, 1, detail_}, {46, -13, 10, 10, body_},
+                          {10, -5, 25, 21, body_}, {-27, 0, 41, 34, trim_},
+                          {-38, 0, 43, 36, body_}, {-39, 0, 1, 1, body_}}, 10);
+            break;
+        case Item::lantern:
+            body_.color = 0xa32a;
+            trim_.color = 0xe50e;
+            detail_.color = 0xfed2;
+            shell(item_, {{38, 0, 2, 2, trim_}, {29, 0, 37, 34, body_}, {19, 0, 34, 32, detail_},
+                          {-23, 0, 29, 25, body_}, {-34, 0, 37, 33, trim_},
+                          {-44, 0, 29, 28, body_}}, 8);
+            box(item_, 0, 48, 0, 24, 5, 6, body_);
+            box(item_, -10, 41, 0, 5, 15, 6, body_);
+            box(item_, 10, 41, 0, 5, 15, 6, body_);
+            break;
+        case Item::none: break;
+    }
+    prepare(item_);
+}
 
-    auto& berry = bag_models_[0];
-    berry.body.color = 0xd32f;
-    berry.trim.color = 0xed14;
-    berry.detail.color = 0x762c;
-    shell(berry.mesh, {{33, 0, 5, 5, berry.trim}, {29, 0, 29, 26, berry.trim},
-                       {12, 0, 44, 37, berry.body}, {-14, 0, 37, 31, berry.body},
-                       {-43, 0, 8, 7, berry.trim}, {-45, 0, 1, 1, berry.trim}});
-    box(berry.mesh, {0, 35, 0}, {8, 25, 8}, berry.detail);
-    oval(berry.mesh, 16, 43, -4, 17, 7, berry.detail);
-
-    auto& cake = bag_models_[2];
-    cake.body.color = 0xc36a;
-    cake.trim.color = 0xfc76;
-    cake.detail.color = 0xe9cd;
-    shell(cake.mesh, {{-5, 0, 1, 1, cake.body}, {-5, 0, 43, 42, cake.body},
-                      {-14, 0, 41, 40, cake.body}, {-51, 0, 30, 30, cake.body},
-                      {-56, 0, 1, 1, cake.body}}, 10);
-    shell(cake.mesh, {{55, -7, 1, 1, cake.trim}, {37, -4, 23, 24, cake.trim},
-                      {17, 0, 36, 36, cake.trim}, {1, 0, 48, 47, cake.trim},
-                      {-10, 0, 42, 41, cake.trim}, {-12, 0, 1, 1, cake.trim}}, 10);
-    shell(cake.mesh, {{61, 8, 1, 1, cake.detail, -11}, {55, 8, 10, 10, cake.detail, -11},
-                      {45, 8, 12, 12, cake.detail, -11}, {37, 8, 1, 1, cake.detail, -11}}, 8);
-
-    auto& soda = bag_models_[3];
-    soda.body.color = 0x4599;
-    soda.trim.color = 0xd75c;
-    soda.detail.color = 0xf34f;
-    shell(soda.mesh, {{40, 0, 1, 1, soda.trim}, {40, 0, 36, 35, soda.trim},
-                      {32, 0, 38, 37, soda.body}, {18, 0, 37, 36, soda.body},
-                      {-48, 0, 31, 31, soda.trim}, {-53, 0, 29, 29, soda.trim},
-                      {-54, 0, 1, 1, soda.trim}});
-    shell(soda.mesh, {{65, 17, 4, 4, soda.detail, -3}, {63, 17, 6, 6, soda.detail, -3},
-                      {38, 9, 6, 6, soda.detail, -4}}, 8);
-    oval(soda.mesh, -4, -4, -36, 15, 16, soda.trim);
-    oval(soda.mesh, 1, -3, -38, 5, 10, soda.detail);
-
-    auto& water = bag_models_[1];
-    water.body.color = 0x349b;
-    water.trim.color = 0x76bf;
-    water.detail.color = 0xc75f;
-    shell(water.mesh, {{65, 13, 1, 1, water.trim}, {43, 8, 12, 11, water.trim},
-                       {17, 2, 24, 21, water.body}, {-9, 0, 41, 35, water.body},
-                       {-32, 0, 40, 34, water.body}, {-50, 0, 26, 22, water.body},
-                       {-57, 0, 1, 1, water.body}}, 10);
-    oval(water.mesh, -12, -9, -34, 7, 11, water.detail);
-
-    auto& bandage = bag_models_[4];
-    bandage.body.color = 0xde10;
-    bandage.trim.color = 0xff7b;
-    bandage.detail.color = 0xb48b;
-    shell(bandage.mesh, {{25, 0, 46, 1, bandage.body}, {20, 0, 54, 11, bandage.body},
-                        {-20, 0, 54, 11, bandage.body}, {-25, 0, 46, 1, bandage.body}}, 20);
-    for (const int side : {-1, 1}) {
-        box(bandage.mesh, {0, 0, side * 11}, {36, 34, 8}, bandage.trim);
-        for (const int x : {-37, 37}) {
-            for (const int y : {-8, 8}) {
-                box(bandage.mesh, {x, y, side * 8}, {6, 5, 4}, bandage.detail);
+void Cactus::draw_bag(const View& v) {
+    model(v.bag_item);
+    for (auto* o : {&pot_, &trunk_, &left_, &right_}) o->enabled = false;
+    item_.enabled = true;
+    const bool ready = v.bag_item != Item::cake || v.cake_ready;
+    constexpr uint16_t background = 0xeed6;
+    scene_.setBackcolor(background);
+    scene_.setClearBuffer(true);
+    sun_.color = {255, 246, 232};
+    sun_.intensity = ready ? 170 : 72;
+    ambient_.color = {172, 168, 175};
+    camera_.setPosition(0, 0, -330);
+    camera_.setRotation(0, 0, 0);
+    camera_.setFOV(40, size);
+    camera_.nearPlane = 16;
+    camera_.farPlane = 2'000;
+    const int yaw = 10 + Renderer::lookupSinI(static_cast<int>(v.bag_age) * 360 / 80) * 40 / unit;
+    item_.setRotation(11, yaw, v.bag_item == Item::blanket ? -12 : 0);
+    item_.setPosition(0, 13, 0);
+    scene_.render();
+    for (int y = 9; y <= 64; ++y) {
+        for (int x = 10; x <= 70; ++x) {
+            if (frame_[y * size + x] == background && (x - 40) * (x - 40) + (y - 36) * (y - 36) < 27 * 27) {
+                frame_[y * size + x] = 0xf79c;
             }
         }
     }
-
-    auto& blanket = bag_models_[5];
-    blanket.body.color = 0x4cfa;
-    blanket.trim.color = 0x9efe;
-    blanket.detail.color = 0xffff;
-    box(blanket.mesh, {0, 0, 0}, {85, 67, 25}, blanket.body);
-    box(blanket.mesh, {0, 10, 12}, {84, 11, 5}, blanket.trim);
-    box(blanket.mesh, {0, -17, 12}, {84, 11, 5}, blanket.trim);
-    box(blanket.mesh, {0, 32, 0}, {85, 10, 27}, blanket.detail);
-
-    auto& bubbles = bag_models_[6];
-    bubbles.body.color = 0x7d7e;
-    bubbles.trim.color = 0xf3b5;
-    bubbles.detail.color = 0xea8f;
-    shell(bubbles.mesh, {{48, 0, 30, 25, bubbles.trim}, {32, 0, 31, 26, bubbles.detail},
-                         {28, 0, 35, 29, bubbles.body}, {-42, 0, 35, 29, bubbles.body},
-                         {-48, 0, 28, 23, bubbles.body}, {-48, 0, 1, 1, bubbles.body}});
-    oval(bubbles.mesh, -10, -5, -27, 8, 8, bubbles.trim);
-    oval(bubbles.mesh, 9, 8, -27, 11, 11, bubbles.trim);
-
-    auto& hat = bag_models_[7];
-    hat.body.color = 0xeaaf;
-    hat.trim.color = 0xfe55;
-    hat.detail.color = 0xffbb;
-    shell(hat.mesh, {{55, -12, 2, 2, hat.trim}, {31, -8, 13, 11, hat.body},
-                     {-4, -3, 25, 21, hat.body}, {-25, 0, 42, 34, hat.trim},
-                     {-34, 0, 43, 35, hat.trim}, {-35, 0, 1, 1, hat.trim}}, 12);
-    oval(hat.mesh, -12, 52, -2, 10, 10, hat.detail);
-
-    for (auto& model : bag_models_) {
-        model.mesh.setPosition(0, 29, 0);
-        add_to(bag_scene_, model.mesh);
+    if (!v.asleep) {
+        disk(frame_, {12, 66}, 8, 8, paper);
+        disk(frame_, {67, 66}, 8, 8, paper);
+        sprite(frame_, 9, 63, {"..11", ".11.", "11..", ".11.", "..11"}, {0x6b6d});
+        sprite(frame_, 66, 63, {"11..", ".11.", "..11", ".11.", "11.."}, {0x6b6d});
     }
+    disk(frame_, {40, 67}, 6, 5, ready ? uint16_t{0x8d92} : uint16_t{0xbd14});
+    if (ready) sprite(frame_, 37, 65, {"....11", "1..11.", "1111..", ".11..."}, {paper});
+    else moon(frame_, {40, 67});
 }
 
-void Cactus::draw_bag(Action contents, unsigned age, std::optional<bool> stock) {
-    const auto selected = bag_item(contents);
-    const auto slot = static_cast<size_t>(selected - std::begin(bag_items));
-    for (size_t i = 0; i < bag_models_.size(); ++i) {
-        bag_models_[i].mesh.enabled = i == slot;
-    }
-    if (selected != std::end(bag_items)) {
-        constexpr unsigned turn_frames = 80;
-        const int phase = (age % turn_frames) * 360 / turn_frames;
-        const int sway = Renderer::lookupSinI(phase);
-        const bool bandage = contents == Action::heal;
-        const int yaw = bandage ? 34 * sway / unit : 16 + phase;
-        const int pitch = 13 + sway * 5 / unit;
-        bag_models_[slot].mesh.setRotation(pitch, yaw, bandage ? -18 : 0);
-    }
-    bag_scene_.render();
-    draw_bag_backdrop(frame_);
-    if (selected != std::end(bag_items)) draw_label(frame_, selected->label);
-    if (stock) {
-        if (*stock) sprite(frame_, 68, 10, {".1.", "11.", ".1.", ".1.", "111"}, {0x29a8});
-        else sprite(frame_, 68, 10, {".1.", "1.1", "1.1", "1.1", ".1."}, {0x8410});
-    }
-}
-
-const Frame& Cactus::draw(const View& view, unsigned frame) {
-    if (view.bag_item) {
-        draw_bag(*view.bag_item, view.bag_age, view.bag_stock);
+const Frame& Cactus::draw(const View& v, unsigned frame) {
+    if (v.off || v.hidden) {
+        frame_.fill(0);
         return frame_;
     }
-    const unsigned phase = frame % 36;
-    const bool resting = view.rest != Rest::awake;
-    const int droop = resting ? static_cast<int>(wake_frames - view.wake_step) : 0;
-    const bool tired = view.condition == Condition::tired;
-    const bool sick = view.condition == Condition::sick;
-    const bool laughing = view.reaction && view.reaction->action == Action::shake;
-    const bool blowing = view.reaction && view.reaction->action == Action::blow;
-    const int reaction_age = view.reaction ? static_cast<int>(view.reaction->age) : -1;
-    const bool happy = !resting && (laughing || (!blowing && reaction_age >= 6) || view.heart_burst);
-    const bool blink = resting || (blowing && reaction_age < 7) || (!happy && (phase == 28 || phase == 29));
-    int rock = Renderer::lookupSinI(phase * 10) * (resting || tired ? 1 : 3) / unit;
-    if (laughing) rock = Renderer::lookupSinI(reaction_age * 112) * 7 / unit;
-    if (blowing && reaction_age < 10) rock -= Renderer::lookupSinI(reaction_age * 18) * 12 / unit;
-    if (view.breeze && !blowing && !laughing && !resting) {
-        rock -= Renderer::lookupSinI(*view.breeze * 180 / (breeze_frames - 1)) * 6 / unit;
+    if (v.sun) {
+        sun_picker(frame_, v);
+        return frame_;
     }
-    const int jump_age = view.heart_burst ? static_cast<int>(*view.heart_burst)
-                                   : (laughing || blowing ? -1 : reaction_age - 7);
-    const int hop = !resting && jump_age >= 0 && jump_age < 12
-                        ? Renderer::lookupSinI(jump_age % 6 * 30) * (jump_age < 6 ? 23 : 15) / unit
-                        : 0;
-    int nod = 0;
-    if (resting) {
-        nod = -13 * droop / static_cast<int>(wake_frames);
-    } else if (!happy) {
-        switch (view.condition) {
-            case Condition::tired: nod = -10 + Renderer::lookupSinI(phase * 10) * 5 / unit; break;
-            case Condition::sick: nod = -6; break;
-            case Condition::hungry: nod = Renderer::lookupSinI(phase * 20) * 4 / unit; break;
-            default: break;
-        }
+    if (v.bag_item != Item::none) {
+        draw_bag(v);
+        return frame_;
     }
-    const int turn = view.condition == Condition::thirsty && !resting && !happy ? 12 : 0;
-    const auto current_stage = static_cast<size_t>(view.growth);
-    const auto& framing = stage_framing[current_stage];
-    camera_.setPosition(0, framing.height, -framing.distance);
-    scene_.setBackcolor(landscape(view).sky);
-    sun_.intensity = view.night ? 100 : view.weather == Weather::rain ? 126 : 156;
-    ambient_.color = view.night ? Renderer::Color{134, 141, 163} : Renderer::Color{176, 179, 176};
-    stem_.color = sick ? 0x858f : 0x6df0;
-    pot_.setPosition(0, hop, 0);
-    for (size_t i = 0; i < plants_.size(); ++i) {
-        auto& plant = plants_[i];
-        const bool current = i == current_stage;
-        const auto* face = &plant.eyes;
-        if (blink) face = &plant.closed_eyes;
-        else if (happy) face = &plant.happy_face;
-        else if (tired) face = &plant.tired_face;
-        else if (sick) face = &plant.sick_face;
-        for (auto* object : {&plant.stem, &plant.eyes, &plant.closed_eyes, &plant.happy_face,
-                             &plant.tired_face, &plant.sick_face}) {
-            object->enabled = current && (object == &plant.stem || object == face);
-            if (!object->enabled) continue;
-            object->setPosition(0, soil_y - 4 - 6 * droop / static_cast<int>(wake_frames) + hop, 0);
-            object->setRotation(nod, 6 + rock + turn, rock);
-        }
+    const auto stage = static_cast<unsigned>(v.growth);
+    const auto pose = plant_pose(v, frame);
+    const bool peeking = v.mood == Mood::peek;
+    const bool night_time = v.light == Light::night;
+    camera_.setRotation(camera_pitch, 0, 0);
+    camera_.setFOV(camera_fov, size);
+    camera_.setPosition(pose.camera);
+    sun_.color = v.lantern ? Renderer::Color{255, 202, 117} : Renderer::Color{255, 246, 227};
+    sun_.intensity = night_time ? v.lantern ? 151 : 89 : v.weather == Weather::rain ? 126 : 156;
+    ambient_.color = night_time ? Renderer::Color{131, 140, 164} : Renderer::Color{176, 179, 176};
+    soil_.color = v.wet ? 0x5a46 : 0x8b29;
+    pot_.setPosition(pose.pot.position);
+    pot_.setRotation(pose.pot.rotation);
+    if (plant_width_ != pose.width || plant_height_ != pose.height) {
+        plant_width_ = pose.width;
+        plant_height_ = pose.height;
+        shape_plant(trunk_, trunk_mesh, stem_, pose.width, pose.height);
+        shape_plant(left_, left_mesh, bud_, pose.width, pose.height);
+        shape_plant(right_, right_mesh, bud_, pose.width, pose.height);
     }
-
+    for (auto* object : {&trunk_, &left_, &right_}) {
+        object->setRotation(pose.plant.rotation);
+        object->setPosition(pose.plant.position);
+    }
+    for (auto* object : {&pot_, &trunk_, &left_, &right_, &item_}) object->enabled = false;
+    scene_.setBackcolor(landscape(v).sky);
+    scene_.setClearBuffer(true);
     scene_.render();
-    decorations(frame_, view, frame);
-    if (view.wearing_hat) {
-        sprite(frame_, 31 + rock / 3, framing.effect_top - 13 - hop / 5,
-               {"..3.......", "..31......", "..111.....", "..1211....", "..11111...",
-                ".1112211..", ".11111111.", "2222222222"}, {0xeaaf, 0xfe55, 0xffbb});
+    horizon(frame_, v, frame, 40 + pose.pot.position.x / 6);
+    if (v.game == MiniGame::marble) {
+        marble_target(frame_, v);
+        if (v.piece.y < 69) rolling_marble(frame_, v.piece);
     }
-    if (resting) {
-        sprite(frame_, 30, 44 + static_cast<int>(view.wake_step) / 2,
-               {".222222222222222222.", "21111111111111111112", "21113111113111131112",
-                "21111111111111111112", ".211113111113111112.", "..2222222222222222.."},
-               {0x4cfa, 0x9efe, 0xf7df});
+
+    // One mesh per pass keeps the triangle queue small. The depth buffer
+    // stays in place so the pot and plant still occlude one another.
+    scene_.setClearBuffer(false);
+    pot_.enabled = true;
+    scene_.render();
+    pot_.enabled = false;
+    if (!pose.hiding) {
+        trunk_.enabled = true;
+        scene_.render();
+        trunk_.enabled = false;
+        if (stage >= 1) {
+            left_.enabled = true;
+            scene_.render();
+            left_.enabled = false;
+        }
+        if (stage >= 2) {
+            right_.enabled = true;
+            scene_.render();
+            right_.enabled = false;
+        }
     }
-    effects(frame_, view, frame);
+    const Projection project(pose, pose.plant);
+    const Projection pot(pose, pose.pot);
+    const auto head = plant_head(v, pose, project);
+    const auto plant_point = [&](Vector3 point) {
+        return project(plant_scale(point, pose.width, pose.height));
+    };
+    if (!pose.hiding) {
+        face(frame_, v, head, frame, pose.upside_down ? -1 : 1);
+        const auto crown = plant_point(crown_point);
+        const bool hat = wears_hat(v) && !pose.upside_down;
+        if (stage >= 2 && !pose.upside_down) {
+            const auto blossom = plant_point({hat ? 33 : 20, hat ? 122 : 145, -16});
+            flower(frame_, {blossom.x, blossom.y + 1}, 3, 0xed14);
+        }
+        if (stage == 3) {
+            flower(frame_, plant_point({-63, 107, -10}), 2, 0xe436);
+            flower(frame_, plant_point({65, 81, -12}), 2, 0xde5b);
+        }
+        if (hat) item_sprite(frame_, Item::hat, {crown.x, crown.y - 1}, 1);
+        if (peeking && v.variant == 3) {
+            for (int i = 0; i < 7; ++i) {
+                const int angle = i * 360 / 7;
+                disk(frame_, {head.x + Renderer::lookupCosI(angle) * 11 / unit,
+                              head.y + Renderer::lookupSinI(angle) * 12 / unit}, 4, 4, 0xf4d8);
+            }
+            disk(frame_, head, 9, 9, honey);
+            eye(frame_, {head.x - 4, head.y}, false, false, 0);
+            eye(frame_, {head.x + 4, head.y}, false, false, 0);
+        }
+    } else if (v.variant == 0) {
+        const auto rim = pot({0, soil_y, -59});
+        const auto peek = Point{rim.x, rim.y - 5};
+        disk(frame_, {peek.x, peek.y + 1}, 10, 5, 0x7df0);
+        eye(frame_, {peek.x - 4, peek.y}, false, false, 0);
+        eye(frame_, {peek.x + 4, peek.y}, false, false, 0);
+    }
+    if (v.blanket) {
+        const int dy = v.mood == Mood::blow ? static_cast<int>(frame % 3) : 0;
+        const auto hem = pot({0, soil_y - 24, -61});
+        sprite(frame_, hem.x - 11, hem.y - 4 + dy,
+               {".222222222222222222222.", "21111111111111111111112", "21131113111311131113112",
+                "21111111111111111111112", "21113111131111311113112", ".222222222222222222222.",
+                "..1.1.1.1.1.1.1.1.1.1.."}, {0x659b, 0x4b94, 0xc6ff});
+    }
+    if (v.flower || v.seed) {
+        const Point p{19, 65};
+        if (v.flower) {
+            line(frame_, {p.x, 70}, p, 0x6550);
+            flower(frame_, p, 2, 0xf4b7);
+        } else disk(frame_, p, 2, 1, 0x7a87);
+    }
+    if (v.lantern) {
+        disk(frame_, {65, 62}, 11, 9, 0xa552);
+        item_sprite(frame_, Item::lantern, {65, 62}, 2);
+        for (int i = 0; i < 2; ++i) {
+            const int phase = static_cast<int>(frame % 90) * 4 + i * 180;
+            star(frame_, {63 + Renderer::lookupCosI(phase) * 11 / unit,
+                          49 + Renderer::lookupSinI(phase) * 6 / unit}, honey);
+        }
+    }
+    if (v.marble && v.game != MiniGame::marble) marble(frame_, {54, 72}, 3);
+    personality(frame_, v, frame, head);
+    const auto base = pose.floaty ? plant_point({0, 0, -26}) : Point{};
+    gameplay(frame_, v, frame, base);
+    if (has_thought(v)) thought(frame_, v, frame);
+    if (v.mute_banner) {
+        rect(frame_, 29, 3, 22, 11, 0x526d);
+        sprite(frame_, 34, 6, {"..11..", ".111..", "1111..", ".111..", "..11.."}, {paper});
+        if (v.muted) line(frame_, {39, 5}, {44, 11}, blush);
+        else sprite(frame_, 40, 5, {"1..", ".1.", "..1", ".1.", "1.."}, {paper});
+    }
+    if (!v.asleep && v.light == Light::evening && (v.tired || v.mood == Mood::yawn)) moon(frame_, {67, 12});
     return frame_;
-}
-
-void Playback::toggle_bag(unsigned frame) {
-    bag_open_ = !bag_open_;
-    bag_changed_at_ = frame;
-}
-
-size_t Playback::visible_items() const {
-    return std::size(bag_items) - (preview_growth_.value_or(mechanics_.growth()) == Growth::sprout ? 1 : 0);
-}
-
-void Playback::bag_gesture(Point from, Point to, unsigned frame) {
-    if (!bag_open_) return;
-    const int dy = to.y - from.y;
-    const int dx = to.x - from.x;
-    if (std::abs(dy) >= 6 && std::abs(dy) > std::abs(dx)) {
-        const auto count = visible_items();
-        bag_index_ = (bag_index_ + (dy < 0 ? 1 : count - 1)) % count;
-        bag_changed_at_ = frame;
-    } else if (std::abs(dy) < 5 && std::abs(dx) < 5 &&
-               std::abs(to.x - bag_center.x) <= bag_half_width &&
-               to.y >= bag_center.y - bag_half_height && to.y < bag_label_y + 10) {
-        const auto& item = bag_items[bag_index_];
-        if (item.stock && !preview_condition_ && !mechanics_.available(*item.stock)) return;
-        bag_open_ = false;
-        act(item.action, frame);
-    }
-}
-
-Playback::Playback(Seconds now, std::optional<CactusProgress> saved) : mechanics_(now, saved) {
-    if (mechanics_.asleep()) rest_ = Rest::asleep;
-}
-
-void Playback::clear_preview() {
-    preview_growth_.reset();
-    preview_hat_.reset();
-    bag_index_ = std::min(bag_index_, visible_items() - 1);
-    preview_condition_.reset();
-    weather_override_.reset();
-    summer_preview_at_.reset();
-}
-
-std::optional<Season> Playback::scene_season() const {
-    return summer_preview_at_ ? std::optional{Season::summer} : season_;
-}
-
-unsigned Playback::weather_frame(unsigned frame) const {
-    return summer_preview_at_ ? frame - *summer_preview_at_ + weather_frames - 25 : frame;
-}
-
-Weather Playback::weather_at(unsigned frame) const {
-    return weather_override_.value_or(seasonal_weather(weather_frame(frame) / weather_frames, scene_season()));
-}
-
-void Playback::care(Condition need) {
-    if (!preview_condition_) {
-        mechanics_.satisfy(need);
-    } else if (*preview_condition_ == need) {
-        preview_condition_.reset();
-    }
-}
-
-bool Playback::GestureCharge::add(unsigned frame) {
-    constexpr unsigned burst_threshold = 39;
-    constexpr unsigned charge_per_gesture = 17;
-    constexpr unsigned decay_per_frame = 2;
-    const auto lost = std::min(frame - updated_at, burst_threshold) * decay_per_frame;
-    value = value - std::min(value, lost) + charge_per_gesture;
-    updated_at = frame;
-    if (value < burst_threshold) return false;
-    value = 0;
-    return true;
-}
-
-void Playback::stroke(unsigned frame) {
-    const bool recent_stroke = last_stroke_ && frame - *last_stroke_ < 15;
-    last_stroke_ = frame;
-    strokes_[heart_index_] = frame;
-    heart_index_ = (heart_index_ + 1) % strokes_.size();
-    if (rest_ == Rest::asleep && recent_stroke) {
-        rest_ = Rest::waking;
-        waking_at_ = frame;
-        mechanics_.set_asleep(false);
-    }
-    if (heart_charge_.add(frame)) heart_burst_ = frame;
-}
-
-void Playback::shake(unsigned frame) {
-    if (star_charge_.add(frame)) {
-        star_burst_ = frame;
-        shakes_.fill(std::nullopt);
-        return;
-    }
-    shakes_[star_index_] = frame;
-    star_index_ = (star_index_ + 1) % shakes_.size();
-}
-
-void Playback::act(Action action, unsigned frame) {
-    if (rest_ == Rest::waking && frame - waking_at_ >= wake_frames) rest_ = Rest::awake;
-    switch (action) {
-        case Action::stroke:
-            stroke(frame);
-            return;
-        case Action::sleep:
-        case Action::blanket:
-            rest_ = Rest::asleep;
-            last_stroke_.reset();
-            heart_charge_ = {};
-            star_charge_ = {};
-            star_burst_.reset();
-            shakes_.fill(std::nullopt);
-            mechanics_.set_asleep(true);
-            if (preview_condition_ == Condition::tired) preview_condition_.reset();
-            reaction_.reset();
-            return;
-        case Action::grow: {
-            const auto stage = preview_growth_.value_or(mechanics_.growth());
-            preview_growth_ = static_cast<Growth>((static_cast<unsigned>(stage) + 1) % growth_stages);
-            bag_index_ = std::min(bag_index_, visible_items() - 1);
-            return;
-        }
-        case Action::night:
-            night_ = !night_.value_or(frame / 450 % 2 == 1);
-            return;
-        case Action::rain:
-        case Action::snow: {
-            const auto weather = action == Action::rain ? Weather::rain : Weather::snow;
-            weather_override_ = weather_at(frame) == weather ? Weather::clear : weather;
-            return;
-        }
-        case Action::summer:
-            summer_preview_at_ = frame;
-            weather_override_.reset();
-            return;
-        case Action::bruise:
-            preview_condition_ = Condition::sick;
-            reaction_.reset();
-            return;
-        case Action::next_condition: {
-            const auto current = preview_condition_.value_or(Condition::well);
-            const auto next = static_cast<Condition>((static_cast<unsigned>(current) + 1) %
-                                                     static_cast<unsigned>(Condition::count));
-            preview_condition_ = next == Condition::well ? std::nullopt : std::optional{next};
-            reaction_.reset();
-            return;
-        }
-        case Action::heal:
-            if (preview_condition_ != Condition::sick) return;
-            preview_condition_.reset();
-            break;
-        case Action::berry:
-        case Action::cake:
-        case Action::soda:
-        case Action::water:
-        case Action::bubbles: {
-            if (rest_ != Rest::awake) return;
-            const auto stock = bag_item(action)->stock;
-            if (stock && !preview_condition_ && !mechanics_.consume(*stock)) return;
-            if (action == Action::berry || action == Action::cake) care(Condition::hungry);
-            if (action == Action::water || action == Action::soda) care(Condition::thirsty);
-            break;
-        }
-        case Action::hat:
-            if (visible_items() != std::size(bag_items)) return;
-            if (preview_growth_) preview_hat_ = !preview_hat_.value_or(mechanics_.wearing_hat());
-            else mechanics_.toggle_hat();
-            break;
-        case Action::shake:
-            if (rest_ != Rest::awake) return;
-            shake(frame);
-            break;
-        case Action::blow:
-            if (rest_ != Rest::awake) return;
-            break;
-    }
-    reaction_ = Event{action, frame};
-}
-
-View Playback::view(unsigned frame) const {
-    View view;
-    view.growth = preview_growth_.value_or(mechanics_.growth());
-    view.wearing_hat = view.growth != Growth::sprout && preview_hat_.value_or(mechanics_.wearing_hat());
-    view.rest = rest_ == Rest::waking && frame - waking_at_ >= wake_frames ? Rest::awake : rest_;
-    if (view.rest == Rest::waking) view.wake_step = frame - waking_at_;
-    view.night = night_.value_or(frame / 450 % 2 == 1);
-    view.summer = scene_season() == Season::summer;
-    view.weather = weather_at(frame);
-    const auto local_frame = weather_frame(frame);
-    const auto period = local_frame / weather_frames % 8;
-    const auto phase = local_frame % weather_frames;
-    if (view.summer && (view.weather == Weather::clear || view.weather == Weather::partly_cloudy) &&
-        (period == 1 || period == 4) && phase >= breeze_start && phase < breeze_start + breeze_frames) {
-        view.breeze = phase - breeze_start;
-    }
-    view.condition = preview_condition_.value_or(mechanics_.condition());
-    if (bag_open_) {
-        const auto& item = bag_items[bag_index_];
-        view.bag_item = item.action;
-        if (item.stock) view.bag_stock = preview_condition_ || mechanics_.available(*item.stock);
-        view.bag_age = frame - bag_changed_at_;
-    }
-    if (reaction_ && frame - reaction_->at < reaction_frames) {
-        view.reaction = Reaction{reaction_->action, frame - reaction_->at};
-    }
-    for (size_t i = 0; i < strokes_.size(); ++i) {
-        if (strokes_[i] && frame - *strokes_[i] < 14) view.hearts[i] = frame - *strokes_[i];
-    }
-    for (size_t i = 0; i < shakes_.size(); ++i) {
-        if (shakes_[i] && frame - *shakes_[i] < star_frames) view.stars[i] = frame - *shakes_[i];
-    }
-    if (heart_burst_ && frame - *heart_burst_ < burst_frames) view.heart_burst = frame - *heart_burst_;
-    if (star_burst_ && frame - *star_burst_ < burst_frames) view.star_burst = frame - *star_burst_;
-    return view;
 }
 
 } // namespace mousse::cactus

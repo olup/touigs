@@ -8,3 +8,7 @@ jet_source = build / "jet" / "src"
 env.Append(CPPPATH=[str(build), str(jet_source), str(project / "sim" / "jet"),
                    str(project / "src")])
 env.BuildSources("$BUILD_DIR/jet", str(jet_source))
+
+if env.subst('$PIOENV').startswith('cactus'):
+    env.BuildSources('$BUILD_DIR/cactus_renderer', str(project / 'sim' / 'jet'),
+                     src_filter=['+<cactus.cpp>'])

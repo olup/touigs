@@ -1,0 +1,313 @@
+#pragma once
+
+#include "cactus_mechanics.hpp"
+#include "touig.hpp"
+
+#include <array>
+
+namespace touig::detail {
+
+using mousse::cactus::CactusProgress;
+using mousse::cactus::Condition;
+using mousse::cactus::Growth;
+using mousse::cactus::Seconds;
+using mousse::cactus::Season;
+using mousse::cactus::Weather;
+using mousse::cactus::day;
+using mousse::cactus::hour;
+
+using Tick = uint64_t;
+
+enum class Light : uint8_t { morning, noon, evening, night };
+enum class Game : uint8_t { marble, statues, peek, bubbles, none };
+enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, none };
+enum class Moment : uint8_t {
+    free, thirst, hunger, marble, statues, peek, bubbles, hiccup, feather, visitor, story,
+    sunbathe, rainwatch, leaf, humming
+};
+enum class Memory : uint8_t { scarf, thimble, garland, shell, boat, lantern };
+enum class Mood : uint8_t {
+    neutral, glance, smile, reunion, stroke, laugh, dance, dizzy, blow, peek, yawn, wake,
+    grumble, scratch, drink, eat, grimace, cheer, hiccup, sneeze, growth, goodbye, hum
+};
+enum class Gesture : uint8_t { none, tilt, stroke, tickle, shake, dizzy, rock, blow, peek, long_hide };
+
+constexpr std::array<Item, 5> tasted{Item::berry, Item::cake, Item::water, Item::bubbles, Item::marble};
+constexpr std::array<Point, 4> bubble_origins{{{14, 50}, {65, 63}, {52, 60}, {19, 62}}};
+constexpr Point thought_center{67, 37};
+constexpr int thought_width = 24;
+constexpr int thought_height = 22;
+constexpr Point replay_center{12, 64};
+constexpr int marble_scale = 256;
+constexpr Point marble_goal{40, 72};
+constexpr int marble_goal_half_width = 5;
+constexpr int marble_goal_half_height = 4;
+constexpr int marble_side(unsigned exchange) { return exchange % 2 ? -1 : 1; }
+
+struct Bubble {
+    Tick born = 0;
+    uint8_t popped = 0;
+};
+
+struct Activity {
+    Game game = Game::none;
+    Item item = Item::none;
+    Tick started = 0;
+    Tick phase_at = 0;
+    Tick duration = 0;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t vx = 0;
+    int32_t vy = 0;
+    uint16_t charge = 0;
+    uint8_t step = 0;
+    uint8_t phase = 0;
+    std::array<Bubble, 4> bubbles{};
+};
+
+struct Record {
+    CactusProgress clock{};
+    Tick tick = 0;
+    Seconds last_visit = 0;
+    Seconds last_moment = 0;
+    Seconds energy_at = 0;
+    Seconds wet_until = 0;
+    Seconds seed_at = 0;
+    Seconds wake_at = 0;
+    Seconds last_visit_day = -1;
+    Seconds local_day = 0;
+    uint32_t day_phase = 0;
+    uint32_t rng = 0x7be849d3;
+    uint16_t visit_days = 0;
+    Growth growth = Growth::sprout;
+    Moment moment = Moment::free;
+    Moment previous = Moment::free;
+    Tick visit_started = 0;
+    Tick moment_started = 0;
+    Tick last_input = 0;
+    Tick greeting = 0;
+    Tick bag_at = 0;
+    Tick mood_at = 0;
+    Tick mute_at = 0;
+    Tick goodbye_at = 0;
+    Tick visitor_at = 0;
+    Mood mood = Mood::neutral;
+    Gesture trace = Gesture::none;
+    Gesture keepsake = Gesture::none;
+    Game replay = Game::none;
+    Item bag_item = Item::none;
+    std::array<Game, 4> invitations{Game::marble, Game::statues, Game::peek, Game::bubbles};
+    std::array<Memory, 6> memories{Memory::scarf, Memory::thimble, Memory::garland, Memory::shell,
+                                  Memory::boat, Memory::lantern};
+    Activity activity{};
+    Season season = Season::spring;
+    Weather weather = Weather::clear;
+    uint8_t energy = 3;
+    uint8_t invitation_cursor = 4;
+    uint8_t memory_count = 0;
+    uint8_t berry_count = 0;
+    uint8_t favorite = 0;
+    uint8_t disliked = 1;
+    uint8_t surprise_in = 0;
+    uint8_t calm_in = 0;
+    uint8_t variant = 0;
+    uint8_t visitor_kind = 0;
+    uint8_t mute = 0;
+    uint8_t cream = 0;
+    uint8_t marble = 0;
+    uint8_t blanket = 0;
+    uint8_t lantern = 0;
+    uint8_t visit = 0;
+    uint8_t has_moment = 0;
+    uint8_t has_date = 0;
+    uint8_t approximate = 0;
+    uint8_t flower = 0;
+    uint8_t ended = 0;
+    uint8_t hearts = 0;
+};
+
+struct View {
+    Growth growth = Growth::sprout;
+    Light light = Light::noon;
+    Weather weather = Weather::clear;
+    Moment moment = Moment::free;
+    Mood mood = Mood::neutral;
+    Gesture trace = Gesture::none;
+    Game game = Game::none;
+    Game replay = Game::none;
+    Item item = Item::none;
+    Item bag_item = Item::none;
+    std::array<Memory, 6> memories{};
+    std::array<Point, 4> bubbles{};
+    uint8_t memory_count = 0;
+    uint8_t bubble_mask = 0;
+    uint8_t step = 0;
+    uint8_t phase = 0;
+    uint8_t variant = 0;
+    uint8_t visitor_kind = 0;
+    uint8_t sun_slot = 0;
+    unsigned mood_age = 0;
+    unsigned scene_age = 0;
+    unsigned bag_age = 0;
+    unsigned sun_progress = 0;
+    int tilt_x = 0;
+    int tilt_y = 0;
+    Point piece{};
+    bool asleep = false;
+    bool tired = false;
+    bool hat = false;
+    bool wet = false;
+    bool cream = false;
+    bool marble = false;
+    bool blanket = false;
+    bool lantern = false;
+    bool flower = false;
+    bool seed = false;
+    bool cake_ready = true;
+    bool sun = false;
+    bool muted = false;
+    bool mute_banner = false;
+    bool hearts = false;
+    bool hidden = false;
+    bool off = false;
+    bool visitor_loop = false;
+};
+
+struct Signals {
+    int x = 0;
+    int y = 0;
+    bool activity = false;
+    bool moving = false;
+    bool stroke = false;
+    bool tickle = false;
+    bool press = false;
+    bool release = false;
+    bool tap = false;
+    Point from{};
+    Point to{};
+    bool shake = false;
+    bool dizzy = false;
+    bool blow = false;
+    bool peek = false;
+    bool long_hide = false;
+    bool rock = false;
+    bool tilt_ready = false;
+    unsigned rocks = 0;
+};
+
+class Gestures {
+public:
+    enum class Context { idle, activity, blanket };
+
+    void begin_activity();
+    Signals sample(Tick t, unsigned dt, const Senses& senses, Context context, bool touching_body);
+
+private:
+    void center();
+    void reset_rocking();
+
+    std::optional<Tick> shake_at_, blow_at_, hide_at_, rock_at_;
+    std::optional<Point> finger_;
+    Point start_{}, previous_{};
+    Tick finger_at_ = 0;
+    Tick first_tap_ = 0;
+    unsigned taps_ = 0;
+    unsigned rocks_ = 0;
+    unsigned quiet_ms_ = 0;
+    Point neutral_{}, quiet_start_{}, quiet_mean_{};
+    bool calibrating_ = true;
+    bool locked_ = false;
+    int rock_side_ = 0;
+    int old_x_ = 0;
+    int old_y_ = 0;
+    int furthest_ = 0;
+    int stroke_y_ = 0;
+    Tick stroke_at_ = 0;
+    bool body_ = false;
+    bool moved_ = false;
+    bool caressed_ = false;
+    bool shaking_ = false;
+    bool dizzy_ = false;
+    bool blowing_ = false;
+    bool tucked_ = false;
+};
+
+class Session {
+public:
+    Session(Clock now, const Save& saved);
+    Response update(Clock now, const Senses& senses);
+    View view() const;
+    Save save() const;
+    const Record& state() const { return data_; }
+    unsigned frame() const { return static_cast<unsigned>((data_.tick / 50) % 8'640'000); }
+
+private:
+    uint32_t random();
+    void begin_visit(Seconds absence);
+    void choose_moment(Seconds absence);
+    void visit_day();
+    void progress();
+    void satisfy(Condition need);
+    void react(Mood mood, Sound sound = Sound::none, bool hearts = false);
+    void center_activity();
+    void change_activity(Game game);
+    void use(Item item);
+    void taste(Item item, Mood mood, Sound sound);
+    void finish_game();
+    void decline();
+    void game(const Signals& input, const Senses& senses, unsigned dt);
+    void object(const Signals& input, unsigned dt);
+    void touch(const Signals& input);
+    void gesture(const Signals& input);
+    void tuck();
+    void wake();
+    void farewell(bool now);
+    void weather(Seconds local);
+    void place_sun(const Signals& input, const Senses& senses);
+    bool item_visible(Item item) const;
+    void browse(int direction);
+    bool awake() const { return !data_.clock.asleep; }
+    Light light() const;
+    Seconds time() const { return data_.clock.observed_at; }
+    Tick tick() const { return data_.tick; }
+
+    Record data_;
+    Gestures gestures_;
+    Response response_{};
+    uint32_t ms_ = 0;
+    unsigned carry_ms_ = 0;
+    std::optional<Seconds> local_;
+    std::optional<Tick> sun_still_;
+    std::optional<Tick> sleep_stroke_;
+    std::optional<Tick> rest_at_;
+    Tick last_draw_ = 0;
+    unsigned sun_slot_ = 1;
+    int tilt_x_ = 0;
+    int tilt_y_ = 0;
+    bool hidden_ = false;
+    bool activity_press_ = false;
+    bool off_ = false;
+    bool fresh_ = true;
+    bool placing_sun_ = false;
+    bool continuing_clock_ = false;
+    bool startup_save_ = false;
+};
+
+Save encode(const Record& record);
+std::optional<Record> decode(const Save& bytes);
+
+constexpr bool is_need(Moment m) { return m == Moment::thirst || m == Moment::hunger; }
+constexpr bool is_invitation(Moment m) { return m >= Moment::marble && m <= Moment::bubbles; }
+constexpr bool has_thought(const View& v) {
+    return (is_need(v.moment) || is_invitation(v.moment)) && v.item == Item::none && v.game == Game::none;
+}
+constexpr bool is_calm(Moment m) { return m >= Moment::sunbathe; }
+constexpr Game offered(Moment m) { return static_cast<Game>(static_cast<int>(m) - static_cast<int>(Moment::marble)); }
+constexpr Point bubble_position(unsigned index, Tick age) {
+    const auto p = bubble_origins[index];
+    const int drift = static_cast<int>((age / 100 + index * 6) % 24);
+    const int y = p.y - static_cast<int>(age / 60);
+    return {p.x + (drift < 12 ? drift : 24 - drift) - 6, y < 11 ? 11 : y};
+}
+
+} // namespace touig::detail

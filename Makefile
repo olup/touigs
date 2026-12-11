@@ -29,3 +29,25 @@ check: build/mousse-sim
 	SDL_VIDEODRIVER=dummy ./build/mousse-sim --check
 
 include sim/jet/jet.mk
+
+.PHONY: cactus-firmware cactus-flash cactus-diag cactus-monitor cactus-stub
+cactus-firmware: build/JetConfig.hpp
+	$(PIO) run -e cactus
+cactus-flash: build/JetConfig.hpp
+	$(PIO) run -e cactus -t upload
+cactus-diag: build/JetConfig.hpp
+	$(PIO) run -e cactus-diag
+cactus-stub:
+	$(PIO) run -e cactus-stub
+cactus-monitor:
+	$(PIO) device monitor -b 115200
+
+board_tests := $(patsubst src/board/tests/%.cpp,build/board-tests/%,$(wildcard src/board/tests/*.cpp))
+
+.PHONY: check-board
+check-board: $(board_tests)
+	@set -e; for test in $(board_tests); do "$$test"; done
+
+build/board-tests/%: src/board/tests/%.cpp $(wildcard src/board/*.hpp) src/touig.hpp src/touig_sound.hpp src/game.hpp
+	mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -std=c++17 -Isrc $< -o $@

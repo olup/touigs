@@ -55,9 +55,9 @@ Sur Mac, la partie est enregistrée dans
 
 ## À concevoir
 
-Les [règles de soin et d’évolution du cactus](docs/design-cactus.md) décrivent
-la prochaine version à tester, avec les indices à l’écran et les informations
-que l’application pourrait afficher.
+Les [règles du jeu du cactus](docs/gameplay.md) décrivent la version jouable.
+Le [premier document de conception](docs/design-cactus.md) conserve les idées
+pour l’application et les essais à venir.
 
 - Caler le jour et la nuit sur le lever et le coucher du soleil à Rennes toute
   l’année. Précalculer les horaires et choisir comment fournir la date et l’heure
@@ -159,71 +159,54 @@ de la version précédente conservent leurs fleurs et l’état de la couverture
 
 ## Jouer avec le cactus sur Mac
 
-Lancez `make cactus`.
+Lancez `make cactus`. Mousse vous accueille, puis propose un moment par
+visite espacée d’au moins trois heures. Touchez sa bulle pour l’aider ou
+jouer. Après une longue absence, regardez le souvenir sur son étagère.
+Les [règles du jeu](docs/gameplay.md) décrivent les gestes, les objets et
+les quatre mini-jeux.
 
-- **Caresse.** Glissez de haut en bas ou de bas en haut pour faire monter des
-  cœurs. Enchaînez les caresses rapidement pour déclencher une explosion.
-- **Jeu.** Appuyez sur **S** pour simuler une secousse. Le cactus rigole,
-  se dandine et les étoiles montent. Plusieurs secousses rapprochées les font
-  éclater en pluie d’étincelles.
-- **Souffle.** Appuyez sur **F**. Un courant d’air passe et le cactus ferme
-  les yeux, penche sur le côté, puis se redresse.
-
-Les caresses et les secousses remplissent chacune une jauge invisible qui
-se vide rapidement. Des gestes espacés font donc monter les cœurs ou les
-étoiles sans déclencher d’explosion.
-
-Ces réactions durent quelques instants. Un cactus somnolent peut encore jouer
-et reprendre à piquer du nez ensuite.
-
-Appuyez sur **M** pour ouvrir le sac sur un écran séparé. Il affiche le
-nom et le modèle 3D animé de l’objet choisi. Glissez vers le haut ou le bas pour faire défiler les
-objets, puis touchez l’objet affiché pour l’offrir. Le sac se ferme et le
-cactus réagit. Appuyez sur **M** pour refermer le sac sans rien offrir.
-
-- La **baie** et l’**eau** sont toujours disponibles. La baie est l’encas de base.
-- Le **gâteau**, le **soda** et les **bulles** se reconstituent 24 h après usage.
-  Le chiffre dans le sac indique le stock. Les bulles éclatent autour du cactus.
-- Le **pansement** soigne un bobo et la **couverture** permet de coucher le cactus.
-- Le **chapeau de fête** apparaît à la première branche. Touchez-le pour le
-  mettre ou le retirer. **G** permet de l’essayer pendant un aperçu de croissance.
-
-| Touche | Effet dans le simulateur |
+| Commande | Geste |
 |---|---|
-| **M** | Simuler le bouton physique **PLUS**, qui ouvre ou ferme le sac |
-| **S** | Simuler une secousse |
-| **F** | Simuler un souffle |
-| **Espace** | Coucher le cactus |
-| **G** | Prévisualiser le stade de croissance suivant |
-| **N** | Passer du jour à la nuit ou l’inverse |
-| **P** | Déclencher ou arrêter la pluie |
-| **H** | Déclencher ou arrêter l’aperçu de la neige |
-| **U** | Prévisualiser le soleil, les nuages et une brise d’été |
-| **T** | Tester les états faim, soif, fatigue et bobo, puis revenir à l’état réel |
-| **B** | Déclencher un bobo de test. Offrez le pansement depuis le sac. |
-| **R** | Revenir au stade, au besoin et à la météo automatiques |
+| Souris | Glissez verticalement sur Mousse pour le caresser. Cliquez quatre fois de suite pour le chatouiller. |
+| **Flèches** | Penchez la boîte. Alternez **←** et **→** à peu près toutes les demi-secondes pour le bercer. |
+| **S** | Secouez la boîte. Maintenez la touche pour lui donner le tournis. |
+| **F** | Soufflez. Touchez la bougie ou l’écran du jeu des bulles si vous jouez sans souffle. |
+| **C** | Maintenez la touche environ une seconde, puis relâchez pour faire coucou. |
+| **M** | Ouvrez ou refermez le sac. En plein jeu, ouvre le sac et range le jeu. |
+| **K** | Coupez ou rétablissez le son. |
+| **Espace** | Dites au revoir. Appuyez sur **Espace** ou **M** pour réveiller le simulateur. |
 
-Le cactus commence à avoir soif après 18 h, faim après 24 h et devient
-somnolent après 30 h d’éveil. Il affiche un seul besoin à la fois et attend
-6 h après le soin correspondant avant d’en montrer un autre.
+Dans le sac, balayez l’écran ou touchez les flèches pour changer d’objet.
+Touchez le modèle pour l’utiliser. Penchez la boîte pour faire rouler la
+baie ou verser l’eau. Bercez Mousse avec sa couverture pour le coucher.
+Le gâteau revient après 24 h, le chapeau arrive avec la première
+branche et la lanterne se gagne sur l’étagère.
 
-- **Somnolent (sleepy).** Le cactus est éveillé. Il a les paupières lourdes,
-  pique du nez et réagit encore aux cadeaux et aux caresses.
-- **Endormi (sleeping).** On le couche avec **Espace**. Il ferme les yeux et
-  de petits Z montent à l’écran. Deux caresses amorcent son réveil et relancent
-  le compteur de fatigue.
+Le simulateur prend l’heure locale du Mac pour la lumière et la météo.
+Quand l’heure est inconnue, penchez la boîte pour placer le soleil puis
+gardez-la immobile deux secondes. Mousse conserve l’âge, les jours
+partagés et les traces dans `cactus.progress` dans le dossier de données
+Mousse. Les anciennes sauvegardes `cactus-v1`, `v2` et `v3` passent au
+format `cactus-v4` à l’enregistrement. Le simulateur verrouille la partie
+et met les fichiers illisibles de côté sous `cactus.progress.bak.N`.
 
-La pousse fait une branche à 14 jours, une fleur à 42 jours et un bouquet à
-90 jours. L’âge avance même quand le simulateur est fermé. Le simulateur
-conserve la progression dans `cactus.progress` dans le dossier de données
-Mousse. **G** et **T** donnent un aperçu des stades et des besoins.
+### Aperçus et vérifications du cactus
 
-La météo du cactus suit les saisons météorologiques d’après la date locale
-du Mac. La neige tombe parfois de décembre à février. Il pleut plus souvent
-en automne et moins souvent en été. L’été alterne surtout entre le soleil
-et quelques nuages. Une brise passagère peut faire voler trois feuilles et
-incliner le cactus. Sur la carte, le module météo pourra recevoir le mois
-local une fois l’horloge synchronisée.
+Appuyez sur **G** dans le simulateur pour afficher la première branche.
+Les appuis suivants montrent la première fleur, le bouquet, puis la pousse.
+Le cycle reprend à la première branche. **N** change la lumière, **P** montre
+la pluie, **H** la neige, **U** le ciel d’été et **T** la faim ou la soif.
+Appuyez sur **R** pour revenir à la partie. Les aperçus laissent la progression intacte.
+
+Compilez le simulateur avec `make build/mousse-panda`.
+
+- `make check-panda` joue les traces synthétiques du cactus, vérifie les
+  sauvegardes, mesure la mémoire de `World` et vérifie le rendu du panda.
+- `./build/mousse-panda --life` imprime le calendrier des moments sur 28
+  jours pour quatre rythmes de visite, puis simule un retour après 30 jours.
+- `./build/mousse-panda --scenes-frames > build/scenes.rgb565 2> build/scenes.txt`
+  exporte une image RGB565 little-endian de 80 × 80 pixels par scène.
+  Le fichier texte donne les noms dans le même ordre.
 
 ## Tester le panda et le SPI dans Wokwi
 

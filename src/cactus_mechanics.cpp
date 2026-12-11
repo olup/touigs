@@ -2,16 +2,12 @@
 
 #include <algorithm>
 #include <iterator>
-#include <limits>
 
 namespace mousse::cactus {
 namespace {
 
-constexpr Seconds hour = 3600;
-constexpr Seconds day = 24 * hour;
 constexpr Seconds quiet_period = 6 * hour;
 constexpr Seconds growth_ages[] = {14 * day, 42 * day, 90 * day};
-constexpr Seconds max_game_clock = std::numeric_limits<Seconds>::max() - day * 2;
 constexpr Seconds max_elapsed = 365 * day;
 
 struct NeedRule {
@@ -69,17 +65,18 @@ bool Mechanics::valid(const CactusProgress& saved) {
     }) && (!saved.wearing_hat || saved.observed_at - saved.born_at >= growth_ages[0]);
 }
 
+bool advance_clock(Seconds now, Seconds& system, Seconds& game) {
+    if (now < 0) return false;
+    const auto elapsed = now - system;
+    system = now;
+    if (elapsed < 0 || elapsed > max_elapsed) return true;
+    game += std::min(elapsed, max_game_clock - game);
+    return false;
+}
+
 void Mechanics::advance(Seconds now) {
     auto& observed_at = progress_.observed_at;
-    if (now >= 0) {
-        const auto elapsed = now - progress_.last_system_at;
-        progress_.last_system_at = now;
-        if (elapsed < 0 || elapsed > max_elapsed) {
-            ++revision_;
-        } else {
-            observed_at += std::min(elapsed, max_game_clock - observed_at);
-        }
-    }
+    if (advance_clock(now, progress_.last_system_at, observed_at)) ++revision_;
     if (progress_.asleep || progress_.request != Condition::well || observed_at < progress_.quiet_until) return;
     const auto earliest = std::min_element(progress_.needs_at.begin(), progress_.needs_at.end());
     if (*earliest <= observed_at) {

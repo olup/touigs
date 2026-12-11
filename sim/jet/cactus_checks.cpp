@@ -1,0 +1,1316 @@
+#include "cactus_checks.hpp"
+#include "cactus.hpp"
+#include "touig_sound.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <tuple>
+
+namespace {
+
+using namespace touig;
+using namespace touig::detail;
+using mousse::cactus::Cactus;
+using mousse::cactus::Consumable;
+using mousse::cactus::season_of_month;
+using mousse::cactus::seasonal_weather;
+
+constexpr Seconds date = 20'000 * day;
+constexpr Seconds afternoon = date + 18 * hour;
+constexpr const char* names[] = {"libre", "soif", "faim", "bille", "statues", "coucou", "bulles",
+                                  "hoquet", "plume", "visite", "histoire", "bronze", "pluie", "feuille", "fredonne"};
+constexpr const char* items[] = {"arrosoir", "baie", "gâteau", "bulles", "bille", "couverture", "chapeau", "lanterne"};
+constexpr const char* memories[] = {"écharpe", "dé à coudre", "guirlande", "coquillage", "bateau", "lanterne"};
+
+void expect(bool passed, const char* message) {
+    if (!passed) throw std::runtime_error(message);
+}
+
+Save bytes(std::string_view text) { return {text.begin(), text.end()}; }
+
+struct Driver {
+    std::optional<Seconds> local;
+    uint32_t ms;
+    std::unique_ptr<Session> play;
+    Response result{};
+
+    explicit Driver(std::optional<Seconds> time = afternoon, const Save& saved = {}, uint32_t start = 0)
+        : local(time), ms(start), play(std::make_unique<Session>(Clock{ms, local}, saved)) {}
+
+    static Save anchored(Record record, Seconds time) {
+        record.clock.last_system_at = time;
+        record.last_visit = record.last_moment = record.clock.observed_at;
+        return encode(record);
+    }
+
+    explicit Driver(Record record, Seconds time = afternoon) : Driver(time, anchored(record, time)) {}
+
+    void step(Senses s = {}, unsigned dt = 20) {
+        ms += dt;
+        result = play->update({ms, local}, s);
+        if (result.set_clock) local = result.set_clock;
+    }
+
+    void hold(unsigned duration, Senses s = {}) {
+        for (unsigned elapsed = 0; elapsed < duration; elapsed += 20) step(s);
+    }
+
+    void tap(Point p, Senses touch = {}) {
+        touch.finger = p;
+        step(touch);
+        touch.finger.reset();
+        step(touch);
+    }
+
+    void stroke(Point start = {40, 35}) {
+        for (int i = 0; i <= 12; ++i) {
+            Senses touch;
+            touch.finger = Point{start.x, start.y + i / 2};
+            step(touch);
+        }
+        step();
+    }
+
+    void bag() { Senses s; s.bag = true; step(s); }
+    void rest() { Senses s; s.rest = true; step(s); hold(660); }
+    void reload() { play = std::make_unique<Session>(Clock{ms, local}, play->save()); }
+
+    void offer(Item item) {
+        if (view().bag_item == Item::none) bag();
+        for (unsigned i = 0; view().bag_item != item && i < std::size(items); ++i) tap({67, 66});
+        expect(view().bag_item == item, "Bag item is missing");
+        tap({40, 40});
+    }
+
+    const Record& state() const { return play->state(); }
+    View view() const { return play->view(); }
+};
+
+Record fixture(Moment moment = Moment::free) {
+    Driver original;
+    original.hold(3'200);
+    auto r = original.state();
+    r.activity = {};
+    r.moment = r.previous = moment;
+    r.moment_started = r.greeting = 0;
+    r.trace = r.keepsake = Gesture::none;
+    r.mood = Mood::neutral;
+    return r;
+}
+
+void check_gestures() {
+    struct Trace {
+        Gestures recognizer;
+        Tick t = 0;
+        unsigned strokes = 0, tickles = 0, shakes = 0, dizzy = 0, blows = 0, peeks = 0, hides = 0;
+        unsigned rocks = 0;
+        Signals last{};
+        void hold(unsigned ms, Senses s = {}, bool body = true) {
+            for (unsigned elapsed = 0; elapsed < ms; elapsed += 20) {
+                last = recognizer.sample(t += 20, 20, s, Gestures::Context::idle, body);
+                strokes += last.stroke;
+                tickles += last.tickle;
+                shakes += last.shake;
+                dizzy += last.dizzy;
+                blows += last.blow;
+                peeks += last.peek;
+                hides += last.long_hide;
+                if (last.rock) rocks = last.rocks;
+            }
+        }
+    };
+    Trace table;
+    Senses offset;
+    offset.tilt_x = 38;
+    offset.tilt_y = -31;
+    table.hold(1'200, offset);
+    expect(!table.last.activity && table.last.x == 0 && table.last.y == 0, "Rest angle read as tilt");
+    offset.tilt_x = 70;
+    table.hold(20, offset);
+    expect(table.last.activity && table.last.x >= 28 && table.shakes == 0, "Tilt not relative to neutral");
+    table.hold(1'460, offset);
+    expect(table.last.x >= 28, "Brief held tilt moved the neutral pose");
+    table.hold(20, offset);
+    expect(!table.last.moving && !table.last.activity && table.last.x == 0,
+           "Stable idle pose did not become neutral after 1.5 seconds");
+    table.recognizer.begin_activity();
+    offset.tilt_x = 48;
+    const auto frozen = table.recognizer.sample(table.t += 20, 20, offset, Gestures::Context::activity, true);
+    for (unsigned i = 1; i <= 1'000; ++i) {
+        const auto still = table.recognizer.sample(table.t += 20, 20, offset, Gestures::Context::activity, true);
+        expect(still.x == frozen.x && still.y == frozen.y, "Neutral drifted during a game");
+    }
+    Gestures entry;
+    Senses recent;
+    Signals calibrated;
+    entry.begin_activity();
+    for (Tick t = 20; t <= 300; t += 20) {
+        recent.tilt_x = t % 40 ? 68 : 64;
+        calibrated = entry.sample(t, 20, recent, Gestures::Context::activity, false);
+        expect(!calibrated.moving && !calibrated.activity && calibrated.tilt_ready == (t == 300),
+               "Entry tilt calibration counted as a gesture or skipped the quiet window");
+    }
+    recent.tilt_x = 66;
+    calibrated = entry.sample(320, 20, recent, Gestures::Context::activity, false);
+    expect(calibrated.x == 0, "Entry calibration did not average the quiet pose");
+
+    Trace touch;
+    Senses finger;
+    finger.finger = Point{40, 35};
+    touch.hold(60, finger);
+    finger.finger = Point{52, 35};
+    touch.hold(260, finger);
+    touch.hold(20);
+    expect(!touch.strokes && !touch.tickles, "Horizontal swipe misread as caress or tap");
+    finger.finger = Point{40, 35};
+    for (int i = 0; i < 4; ++i) {
+        touch.hold(40, finger);
+        touch.hold(100);
+    }
+    expect(touch.tickles == 1 && touch.strokes == 0, "Four taps did not tickle exclusively");
+    for (int i = 0; i < 4; ++i) {
+        touch.hold(40, finger, false);
+        touch.hold(100);
+    }
+    for (int i = 0; i < 4; ++i) {
+        touch.hold(40, finger);
+        touch.hold(540);
+    }
+    expect(touch.tickles == 1 && touch.strokes == 0, "Off-body or spaced taps became a tickle");
+    touch.hold(200, finger);
+    finger.finger = Point{40, 39};
+    touch.hold(20, finger);
+    expect(touch.strokes == 0, "Caress fired short of five pixels");
+    finger.finger = Point{40, 40};
+    touch.hold(20, finger);
+    expect(touch.strokes == 1 && touch.last.stroke, "Five-pixel caress did not respond at threshold");
+    touch.hold(20);
+    touch.hold(80, finger);
+    finger.finger = Point{40, 34};
+    touch.hold(80, finger);
+    touch.hold(260, finger);
+    touch.hold(20);
+    expect(touch.strokes == 1 && touch.tickles == 1, "A fast drag followed by a hold became a caress or a tickle");
+
+    Trace move;
+    Senses motion;
+    move.hold(1'000);
+    motion.motion = 61;
+    move.hold(300, motion);
+    expect(move.shakes == 0, "Shake early");
+    move.hold(20, motion);
+    expect(move.shakes == 1 && move.last.shake, "Shake missed 300 ms threshold");
+    move.hold(2'200, motion);
+    expect(move.dizzy == 1 && move.rocks == 0, "Continuous shaking missed dizziness");
+    move.hold(20);
+    motion.motion = 60;
+    move.hold(400, motion);
+    expect(move.shakes == 1, "Shake fired at motion 60");
+
+    Trace rocking;
+    rocking.hold(1'000);
+    for (int i = 0; i <= 10; ++i) {
+        motion.motion = 0;
+        motion.tilt_x = i % 2 ? -40 : 40;
+        rocking.hold(580, motion);
+        if (i == 4) expect(rocking.rocks == 4, "Four half-swings missing");
+    }
+    expect(rocking.rocks == 10 && !rocking.shakes, "Rocking and shaking overlapped");
+    for (int i = 0; i < 12; ++i) {
+        motion.tilt_x = i % 2 ? -80 : 80;
+        rocking.hold(100, motion);
+    }
+    expect(rocking.rocks == 10 && rocking.last.rocks == 0, "Fast or steep tilts counted as rocking");
+
+    Trace breath;
+    Senses air;
+    air.breath = 56;
+    breath.hold(100, air);
+    breath.hold(20);
+    breath.hold(200, air);
+    expect(breath.blows == 0, "Short noise counted as breath");
+    breath.hold(20, air);
+    expect(breath.blows == 1 && breath.last.blow, "Breath missed 200 ms threshold");
+    breath.hold(600, air);
+    expect(breath.blows == 1, "One breath triggered multiple times");
+    air.breath = 55;
+    breath.hold(500, air);
+    expect(breath.blows == 1, "Breath fired at level 55");
+
+    Trace peek;
+    Senses down;
+    down.face_down = true;
+    peek.hold(780, down);
+    peek.hold(20);
+    expect(peek.peeks == 0, "A short turnover became peekaboo");
+    peek.hold(800, down);
+    peek.hold(20);
+    expect(peek.peeks == 1 && peek.last.peek, "Peekaboo missed 800 ms threshold");
+    peek.hold(30'020, down);
+    peek.hold(20);
+    expect(peek.peeks == 1 && peek.hides == 1, "Long hide also triggered peekaboo");
+
+    Driver asleep(fixture(), date + 20 * hour);
+    asleep.rest();
+    expect(asleep.view().asleep && asleep.view().off && asleep.result.sleep, "PWR failed to tuck and save");
+    expect(!asleep.play->update({asleep.ms + 20, asleep.local}, {}).redraw, "World kept running after sleep");
+    asleep.reload();
+    asleep.bag();
+    expect(asleep.view().bag_item == Item::blanket, "Sleeping bag contains more than the blanket");
+    asleep.tap({67, 67});
+    expect(asleep.view().bag_item == Item::blanket, "Sleeping bag can scroll to other items");
+    asleep.bag();
+    asleep.hold(340, [] { Senses s; s.motion = 81; return s; }());
+    expect(asleep.view().asleep && asleep.view().mood == Mood::grumble, "Shake did not cause a sleeping grumble");
+    asleep.hold(220, air = [] { Senses s; s.breath = 80; return s; }());
+    expect(asleep.view().asleep && asleep.view().mood == Mood::blow, "Sleeping blow did not move the blanket");
+    for (int i = 0; i < 4; ++i) asleep.tap({40, 38});
+    expect(asleep.view().asleep && asleep.view().mood == Mood::scratch, "Sleeping tickle woke the cactus");
+    asleep.hold(1'000, down);
+    asleep.step();
+    expect(asleep.view().asleep && asleep.view().mood == Mood::scratch, "Sleeping peek changed the scene");
+    asleep.stroke();
+    expect(asleep.view().asleep, "One caress woke the cactus");
+    asleep.stroke();
+    expect(!asleep.view().asleep && asleep.view().mood == Mood::wake, "Two caresses failed to wake the cactus");
+
+    Driver daytime(fixture());
+    daytime.hold(60'000);
+    expect(!daytime.view().off && daytime.view().mood == Mood::yawn, "No yawn at one minute of idle time");
+    daytime.step({}, 1'800);
+    expect(daytime.result.sleep && daytime.result.save, "Idle yawn did not request save and sleep");
+}
+
+void launch(Driver& d, Game g) {
+    d.tap(thought_center);
+    expect(d.view().game == g && d.state().energy == 2, "Invitation did not start game and spend one energy");
+}
+
+void marble_step(Driver& d) {
+    const auto& a = d.state().activity;
+    Senses s;
+    if (a.phase == 1) {
+        s.tilt_x = a.step % 2 ? 48 : -48;
+        const int y = a.y / marble_scale - marble_goal.y;
+        s.tilt_y = y < -2 ? 30 : y > 2 ? -30 : 0;
+    }
+    d.step(s);
+}
+
+void check_marble_pace() {
+    Driver player(fixture(Moment::marble));
+    player.hold(1'000);
+    launch(player, Game::marble);
+    const auto start = player.ms;
+    auto turn_at = start;
+    for (unsigned exchange = 0; player.ms - start < 18'000 && player.view().game == Game::marble;) {
+        const auto& a = player.state().activity;
+        if (a.phase == 0 || a.step != exchange) {
+            exchange = a.step;
+            turn_at = player.ms + 200;
+        }
+        if (player.ms < turn_at) player.step();
+        else marble_step(player);
+    }
+    expect(player.view().game == Game::none && player.view().mood == Mood::cheer,
+           "Marble did not finish in 18 seconds with steering");
+    const auto duration = player.ms - start;
+    expect(duration >= 12'000, "Marble finished in under 12 seconds");
+    std::printf("Bille, trois échanges en %u ms.\n", duration);
+
+    // A toddler only rocks the box from side to side, and still has to win.
+    Driver toddler(fixture(Moment::marble));
+    toddler.hold(1'000);
+    launch(toddler, Game::marble);
+    toddler.hold(500); // The game first takes the resting pose as level.
+    const auto began = toddler.ms;
+    while (toddler.ms - began < 59'000 && toddler.view().game == Game::marble) {
+        Senses rock; rock.tilt_x = (toddler.ms - began) / 700 % 2 ? -45 : 45;
+        toddler.step(rock);
+    }
+    expect(toddler.view().game == Game::none && toddler.view().mood == Mood::cheer,
+           "Marble never ends for a child who only rocks the box");
+
+    Driver absent(fixture(Moment::marble));
+    absent.hold(1'000);
+    launch(absent, Game::marble);
+    absent.hold(50'000);
+    expect(absent.view().game == Game::marble, "Marble was won without playing");
+}
+
+void check_activity_neutral() {
+    Driver watering(fixture(Moment::thirst));
+    watering.hold(600);
+    Senses pose; pose.tilt_y = 70;
+    watering.hold(3'000, pose);
+    pose.bag = true;
+    watering.step(pose);
+    pose.bag = false;
+    pose.finger = Point{40, 40};
+    watering.step(pose);
+    pose.finger.reset();
+    watering.step(pose);
+    watering.hold(720, pose);
+    expect(watering.view().item == Item::water && !watering.view().wet && watering.view().phase == 0,
+           "Holding the box still poured water");
+
+    Driver changed(fixture());
+    changed.hold(320);
+    pose.tilt_y = 0;
+    pose.tilt_x = -45;
+    pose.bag = true;
+    changed.step(pose);
+    pose.bag = false;
+    changed.tap({40, 40}, pose);
+    changed.hold(200, pose);
+    expect(changed.view().tilt_x == 0 && !changed.view().wet && changed.view().phase == 0,
+           "Water interpreted the pose during entry calibration");
+    changed.hold(100, pose);
+    pose.tilt_x = -17;
+    changed.hold(1'800, pose);
+    expect(changed.view().wet && changed.view().tilt_x >= 24,
+           "An intentional pour lost its tilt while the object was active");
+
+    Driver game(fixture(Moment::statues));
+    game.hold(320);
+    pose.tilt_x = 45;
+    game.tap(thought_center, pose);
+    game.hold(220, pose);
+    expect(game.view().game == Game::statues && game.view().tilt_x == 0 && !game.state().activity.charge,
+           "Game counted a new holding pose as movement");
+    game.hold(100, pose);
+    pose.tilt_x = 10;
+    game.hold(1'600, pose);
+    expect(game.view().tilt_x <= -30, "Game accepted another neutral pose mid-play");
+
+    Driver sun(std::nullopt);
+    pose.tilt_x = 65;
+    sun.hold(1'900, pose);
+    expect(sun.view().tilt_x == 0 && !sun.view().sun_progress,
+           "Sun picker counted the initial holding pose as a choice");
+    pose.tilt_x = 35;
+    sun.hold(2'040, pose);
+    expect(sun.local && *sun.local == 13 * hour, "Sun picker re-centered during the chosen tilt");
+}
+
+void check_activity_rocking() {
+    const auto rock = [](Driver& player) {
+        for (int i = 0; i <= 10; ++i) {
+            Senses lean; lean.tilt_x = i % 2 ? -42 : 42; lean.motion = 24;
+            for (int elapsed = 0; elapsed < 580; elapsed += 20) {
+                player.step(lean);
+                expect(player.view().mood != Mood::yawn && player.result.sound != Sound::yawn &&
+                       !player.view().asleep && player.state().trace != Gesture::rock,
+                       "Movement during play was recognized as rocking");
+            }
+        }
+    };
+    Driver statues(fixture(Moment::statues));
+    statues.hold(1'000);
+    launch(statues, Game::statues);
+    rock(statues);
+    Driver marble(fixture(Moment::marble));
+    marble.hold(1'000);
+    launch(marble, Game::marble);
+    rock(marble);
+    Driver cake(fixture());
+    cake.hold(1'000);
+    cake.offer(Item::cake);
+    rock(cake);
+}
+
+void check_games() {
+    for (const auto game : {Game::marble, Game::statues, Game::peek, Game::bubbles}) {
+        const auto moment = static_cast<Moment>(static_cast<unsigned>(Moment::marble) + static_cast<unsigned>(game));
+        Driver d(fixture(moment));
+        d.hold(1'000);
+        launch(d, game);
+        Senses interaction;
+        if (game == Game::marble) {
+            // Let the first marble roll away, then play the automatic return.
+            bool returned = false;
+            for (int i = 0; i < 300 && !returned; ++i) {
+                const int x = d.view().piece.x;
+                d.step();
+                returned = x > 65 && d.view().piece.x == marble_goal.x;
+            }
+            expect(returned && d.state().activity.step == 0,
+                   "Lost marble did not come back");
+            for (int i = 0; i < 300 && d.state().activity.step < 1; ++i) marble_step(d);
+            expect(d.state().activity.step == 1, "Marble did not return to the catch zone");
+            const auto pose = d.view().piece;
+            d.reload();
+            expect(d.view().piece.x == pose.x && d.view().piece.y == pose.y && d.state().activity.step == 1,
+                   "Marble position or score lost after save");
+            d.hold(1'000);
+            for (int i = 0; i < 900 && d.view().game == game; ++i) marble_step(d);
+            expect(d.view().game == Game::none && d.view().marble && d.view().mood == Mood::cheer,
+                   "Three exchanges did not finish marble");
+        } else if (game == Game::statues) {
+            interaction.motion = 26;
+            d.hold(460, interaction);
+            expect(d.state().activity.step == 1, "Snail did not move with eyes closed");
+            while (d.state().activity.phase == 0) d.step();
+            d.hold(380, interaction);
+            expect(d.state().activity.step == 1 && d.state().activity.phase == 1, "Statues lacked 400 ms grace");
+            d.hold(80, interaction);
+            expect(d.state().activity.step == 0 && d.state().activity.phase == 2 && d.view().mood == Mood::laugh,
+                   "Moving with eyes open did not make the snail retreat");
+            d.reload();
+            expect(d.state().activity.phase == 2, "Snail shell phase lost after save");
+            for (int i = 0; i < 2'000 && d.view().game == game; ++i) {
+                d.step(d.state().activity.phase == 0 ? interaction : Senses{});
+            }
+            expect(d.view().game == Game::none && d.view().mood == Mood::cheer, "Five steps did not finish statues");
+        } else if (game == Game::peek) {
+            interaction.face_down = true;
+            d.hold(500, interaction);
+            d.step();
+            expect(d.view().game == game, "A short turnover finished peek");
+            d.reload();
+            d.hold(900, interaction);
+            d.step();
+            expect(d.view().game == Game::none && d.view().mood == Mood::peek && d.result.sound == Sound::peekaboo,
+                   "Peek game did not complete on turnover");
+        } else {
+            interaction.breath = 80;
+            d.hold(240, interaction);
+            expect(d.state().activity.step == 1, "Blowing did not spawn bubbles");
+            expect(World::readable(d.play->save()), "A v4 save during bubble creation failed validation");
+            d.hold(380);
+            d.tap(d.view().bubbles[0]);
+            expect(d.state().activity.bubbles[0].popped, "A small bubble resisted the finger");
+            d.reload();
+            expect(d.view().bubble_mask == 14, "Bubble positions or popped state were lost");
+            d.tap(d.view().bubbles[3]);
+            expect(d.view().game == Game::none && d.view().mood == Mood::cheer, "The star bubble did not finish bubbles");
+            Driver no_mic(fixture(moment));
+            launch(no_mic, game);
+            no_mic.tap({61, 58});
+            no_mic.hold(380);
+            no_mic.tap(no_mic.view().bubbles[3]);
+            expect(no_mic.view().game == Game::none, "Bubble game required a microphone");
+        }
+
+        Driver abandon(fixture(moment));
+        launch(abandon, game);
+        if (game == Game::marble) abandon.hold(480);
+        if (game == Game::statues) {
+            Senses move; move.motion = 27; abandon.hold(540, move);
+        }
+        if (game == Game::peek) {
+            Senses hide; hide.face_down = true; abandon.hold(500, hide);
+        }
+        if (game == Game::bubbles) abandon.tap({64, 59});
+        abandon.bag();
+        expect(abandon.view().game == Game::none && abandon.view().bag_item == Item::water &&
+               abandon.state().energy == 2, "Bag did not abandon the game cleanly");
+        abandon.reload();
+        expect(abandon.view().game == Game::none && abandon.state().energy == 2, "Abandoned game returned after save");
+    }
+    Driver free(fixture(Moment::statues));
+    free.hold(15'020);
+    expect(free.view().moment == Moment::free, "Unaccepted invitation lasted beyond twelve visible seconds");
+}
+
+void roll_berry(Driver& d) {
+    d.offer(Item::berry);
+    d.hold(320);
+    Senses lean;
+    lean.tilt_x = 45;
+    d.hold(1'100, lean);
+    d.hold(100);
+}
+
+void check_items() {
+    Driver thirsty(fixture(Moment::thirst));
+    thirsty.hold(1'000);
+    thirsty.tap(thought_center);
+    expect(thirsty.view().bag_item == Item::water, "Thought bubble did not open the watering can");
+    thirsty.tap({40, 40});
+    Senses lean;
+    lean.tilt_x = 44;
+    thirsty.hold(580, lean);
+    expect(!thirsty.view().wet && thirsty.view().moment == Moment::thirst, "Water worked before pouring");
+    thirsty.hold(60, lean);
+    expect(thirsty.view().wet && thirsty.view().moment == Moment::free, "Pouring did not satisfy thirst");
+    thirsty.hold(2'000, lean);
+    expect(thirsty.view().phase == 5 && thirsty.view().mood == Mood::laugh, "Too much water did not trigger puddles");
+    thirsty.step();
+    expect(thirsty.view().item == Item::none, "Straightening did not stop pouring");
+    thirsty.reload();
+    expect(thirsty.view().wet, "Damp soil lost after reload");
+    thirsty.local = afternoon + 6 * hour;
+    thirsty.step();
+    expect(!thirsty.view().wet, "Damp soil lasted over six hours");
+
+    Driver hungry(fixture(Moment::hunger));
+    hungry.hold(1'000);
+    hungry.tap(thought_center);
+    expect(hungry.view().bag_item == Item::berry, "Hunger did not select berry in bag");
+    hungry.bag();
+    for (int i = 0; i < 3; ++i) roll_berry(hungry);
+    expect(hungry.view().seed && hungry.state().berry_count == 0 && hungry.view().moment == Moment::free,
+           "Rolling three berries did not leave a seed and satisfy hunger");
+    const auto planted = hungry.state().seed_at;
+    hungry.local = afternoon + (day - afternoon % day) - 1;
+    hungry.step();
+    expect(hungry.view().seed && !hungry.view().flower, "Seed flowered before tomorrow");
+    hungry.local = *hungry.local + 1;
+    hungry.step();
+    expect(!hungry.view().seed && hungry.view().flower && planted != 0, "Seed did not flower next day");
+
+    auto sweet = fixture(Moment::hunger);
+    sweet.favorite = 1;
+    sweet.disliked = 0;
+    Driver cake(sweet);
+    cake.offer(Item::cake);
+    cake.tap({64, 54});
+    expect(cake.view().item == Item::cake && cake.view().phase == 1 && cake.view().cream && cake.view().hearts &&
+           cake.view().moment == Moment::free, "Touch fallback did not light up favorite cake");
+    cake.hold(19'960);
+    expect(cake.view().item == Item::cake, "Balloon ended early");
+    cake.hold(40);
+    expect(cake.view().item == Item::none && !cake.view().cake_ready && cake.view().cream, "Balloon or refill incorrect");
+    cake.offer(Item::cake);
+    expect(cake.view().bag_item == Item::cake && !cake.view().cake_ready, "Empty cake was accepted");
+    cake.bag();
+    cake.reload();
+    expect(cake.view().cream, "Cream moustache disappeared on reload");
+    cake.stroke();
+    expect(!cake.view().cream, "Caress did not wipe cream");
+    cake.local = afternoon + day;
+    cake.step();
+    expect(cake.view().cake_ready, "Cake did not refill in one day");
+    cake.offer(Item::cake);
+    Senses breath; breath.breath = 80;
+    cake.hold(220, breath);
+    expect(cake.view().phase == 1, "Breath failed to extinguish the birthday candle");
+
+    Driver disliked(sweet);
+    disliked.hold(1'000);
+    roll_berry(disliked);
+    expect(disliked.view().mood == Mood::grimace && disliked.state().berry_count == 1,
+           "Disliked berry did not trigger an accepting grimace");
+
+    auto rewards = fixture();
+    rewards.growth = Growth::branch;
+    rewards.memory_count = 6;
+    Driver late(rewards, date + 22 * hour);
+    late.hold(1'000);
+    late.offer(Item::hat);
+    expect(late.view().hat, "Hat did not turn on after first branch");
+    late.offer(Item::lantern);
+    expect(late.view().lantern, "Night lantern did not light");
+    late.reload();
+    expect(late.view().hat && late.view().lantern, "Hat or lantern was lost on reload");
+    late.offer(Item::blanket);
+    expect(late.view().blanket && !late.view().asleep, "Blanket skipped the rocking gesture");
+    late.hold(1'000);
+    for (int i = 0; i <= 10; ++i) {
+        lean.tilt_x = i % 2 ? -40 : 40;
+        late.hold(580, lean);
+        if (i == 4) expect(late.view().mood == Mood::yawn, "Four half-swings did not cause a yawn");
+    }
+    expect(late.view().asleep, "Blanket and ten half-swings did not put the cactus to sleep");
+    late.reload();
+    expect(late.view().asleep, "Cactus did not retain sleep on return");
+    late.local = date + day + 7 * hour;
+    late.step();
+    expect(!late.view().asleep && !late.view().lantern, "Cactus did not wake in the morning");
+
+    Driver from_bag(fixture());
+    from_bag.offer(Item::bubbles);
+    expect(from_bag.view().game == Game::bubbles, "Bubble bottle did not start its game");
+    from_bag.bag();
+    from_bag.offer(Item::marble);
+    expect(from_bag.view().game == Game::marble && from_bag.view().marble, "Bag marble did not start its game");
+    from_bag.bag();
+    from_bag.tap({12, 66});
+    expect(from_bag.view().bag_item == Item::blanket, "A new plant saw locked hat or lantern");
+
+    Driver noon_nap(fixture());
+    Senses down;
+    down.face_down = true;
+    noon_nap.hold(30'020, down);
+    noon_nap.step();
+    expect(noon_nap.view().asleep, "Leaving the box face down did not cause a nap");
+    noon_nap.local = afternoon + 2 * hour - 1;
+    noon_nap.step();
+    expect(noon_nap.view().asleep, "Nap ended before two hours");
+    noon_nap.local = *noon_nap.local + 1;
+    noon_nap.step();
+    expect(!noon_nap.view().asleep, "Nap failed to end after two hours");
+}
+
+struct Life {
+    unsigned needs = 0, invitations = 0, surprises = 0, calm = 0, stories = 0;
+    unsigned offered_games = 0;
+    bool successive_needs = false;
+    bool successive_calm = false;
+    Moment last = Moment::free;
+    std::string sequence;
+
+    void add(int date_index, int at, Moment m) {
+        needs += is_need(m);
+        invitations += is_invitation(m);
+        calm += is_calm(m);
+        stories += m == Moment::story;
+        surprises += m >= Moment::hiccup && m <= Moment::visitor;
+        if (is_invitation(m)) offered_games |= 1u << static_cast<unsigned>(offered(m));
+        successive_needs |= is_need(m) && is_need(last);
+        successive_calm |= is_calm(m) && is_calm(last);
+        if (m != Moment::free) last = m;
+        if (!sequence.empty()) sequence += " · ";
+        sequence += "J" + std::to_string(date_index + 1) + " " + std::to_string(at) + "h " + names[static_cast<unsigned>(m)];
+    }
+};
+
+enum class Profile { daily, frequent, rare, bedtime, away };
+
+Life life(Profile profile) {
+    Save saved;
+    Life result;
+    const auto visit = [&](int day_index, int at) {
+        Driver d(date + day_index * day + at * hour, saved);
+        d.hold(3'020);
+        const auto moment = d.view().moment;
+        result.add(day_index, at, moment);
+        if (moment == Moment::thirst) {
+            d.tap(thought_center);
+            d.tap({40, 40});
+            Senses s; s.tilt_x = 40;
+            d.hold(700, s);
+            d.step();
+        } else if (moment == Moment::hunger) {
+            roll_berry(d);
+        } else if (moment == Moment::story) {
+            d.tap({40, 13});
+        } else {
+            d.stroke();
+        }
+        if (profile == Profile::bedtime) {
+            d.local = date + day_index * day + 20 * hour;
+            d.rest();
+            expect(d.view().asleep && d.result.sleep, "Daily bedtime failed");
+        } else if (profile != Profile::away) {
+            d.rest();
+        }
+        saved = d.play->save();
+    };
+    if (profile == Profile::away) {
+        visit(0, 18);
+        visit(30, 18);
+        return result;
+    }
+    for (int d = 0; d < 28; ++d) {
+        if (profile == Profile::rare && d % 3 != 0) continue;
+        if (profile == Profile::frequent) {
+            visit(d, 8);
+            visit(d, 13);
+        }
+        visit(d, 18);
+    }
+    return result;
+}
+
+void check_life() {
+    const auto daily = life(Profile::daily);
+    expect(daily.needs <= 14 && !daily.successive_needs && daily.invitations >= 6 && daily.offered_games == 15,
+           "Daily life did not offer all four games, space needs, or offer six invitations");
+    expect(!daily.successive_calm, "Two quiet moments occurred in a row");
+    for (const auto profile : {Profile::frequent, Profile::rare, Profile::bedtime}) {
+        const auto run = life(profile);
+        if (!(run.needs && run.invitations && run.surprises && run.calm)) {
+            std::fprintf(stderr, "%s\n", run.sequence.c_str());
+        }
+        expect(run.needs && run.invitations && run.surprises && run.calm,
+               "A regular profile lost a category of recurring moment");
+    }
+    const auto away = life(Profile::away);
+    expect(away.stories == 1 && away.needs == 0, "A 30-day absence did not tell exactly one story");
+}
+
+void check_time_and_saves() {
+    constexpr Seconds old = 1'600'000'000;
+    constexpr Seconds grown = old + 50 * day;
+    const auto times = std::to_string(old) + " " + std::to_string(grown) + " " +
+                       std::to_string(grown) + " " + std::to_string(grown + hour) + " " +
+                       std::to_string(grown + 2 * hour) + " 0 1 1";
+    const auto stock = " " + std::to_string(grown + 4 * hour) + " " + std::to_string(grown + hour) +
+                       " " + std::to_string(grown + 2 * hour) + " 1";
+    for (const auto version : {1, 2, 3}) {
+        auto body = "cactus-v" + std::to_string(version) + " " + times;
+        if (version >= 2) body += stock;
+        if (version == 3) body += " " + std::to_string(grown + 365 * day);
+        const auto input = bytes(body + "\n");
+        expect(World::readable(input), "Legacy save rejected");
+        const auto expected = decode(input);
+        World migrated({0, version == 3 ? grown + 365 * day : grown}, input);
+        const auto output = migrated.save();
+        expect(std::equal(output.begin(), output.begin() + 10, "cactus-v4\n"), "V4 file header missing");
+        auto again = decode(output);
+        expect(again && expected && again->growth == Growth::blossom && again->clock.request == Condition::hungry &&
+               again->clock.observed_at == expected->clock.observed_at && again->clock.born_at == old &&
+               again->clock.last_system_at == expected->clock.last_system_at &&
+               again->clock.needs_at == expected->clock.needs_at && again->clock.asleep &&
+               again->clock.refill_at == expected->clock.refill_at &&
+               again->clock.wearing_hat == (version >= 2), "Migration lost old age, inventory, sleep or clock");
+        for (size_t i = 0; i < output.size(); ++i) {
+            auto damaged = output;
+            damaged[i] ^= 0x80;
+            expect(!World::readable(damaged), "A damaged v4 byte was accepted");
+        }
+        auto truncated = output;
+        truncated.pop_back();
+        expect(!World::readable(truncated), "Truncated v4 was accepted");
+    }
+    expect(World::readable({}) && !World::readable(bytes("cactus-v8 33 33")) &&
+           !World::readable(bytes("cactus-v1 9223372036854775808")), "Malformed version or integer accepted");
+
+    Driver revised;
+    const auto start = revised.state().clock.observed_at;
+    revised.local = afternoon + 366 * day;
+    revised.step();
+    expect(revised.state().clock.observed_at == start && revised.result.save, "Forward wall clock anomaly aged the cactus");
+    revised.local = afternoon;
+    revised.step();
+    expect(revised.state().clock.observed_at == start && revised.result.save, "Backward wall clock moved the game");
+    revised.local = afternoon + 365 * day;
+    revised.step();
+    expect(revised.state().clock.observed_at == start + 365 * day && revised.view().growth == Growth::sprout,
+           "A year without visits did not count correctly or caused growth");
+
+    Driver calendar(fixture());
+    calendar.stroke();
+    calendar.local = afternoon + 2'000 * day;
+    calendar.stroke();
+    expect(calendar.state().visit_days == 1, "An ignored jump unlocked an extra visit day");
+    calendar.local = afternoon;
+    calendar.step();
+    calendar.local = afternoon + day;
+    calendar.stroke();
+    expect(calendar.state().visit_days == 2, "Visit days stalled after a clock correction");
+
+    Driver wrap(afternoon, encode(fixture()), std::numeric_limits<uint32_t>::max() - 150);
+    Senses breath; breath.breath = 80;
+    const auto tick = wrap.state().tick;
+    wrap.hold(220, breath);
+    expect(wrap.ms < 100 && wrap.state().tick == tick + 220 && wrap.view().mood == Mood::blow,
+           "Monotonic rollover broke gesture timing");
+    Senses mute; mute.mute = true;
+    wrap.step(mute);
+    expect(wrap.result.save && wrap.result.sound == Sound::none && wrap.view().muted, "Mute did not suppress audio");
+    wrap.reload();
+    Senses shake; shake.motion = 81;
+    wrap.hold(340, shake);
+    expect(wrap.view().muted && wrap.result.sound == Sound::none && wrap.view().mood == Mood::dance,
+           "Muted game lost setting or failed to animate");
+
+    for (const auto& [lean, hour_of_day] : {std::pair{-56, 8}, {-24, 13}, {25, 19}, {56, 22}}) {
+        Driver unknown(std::nullopt);
+        expect(unknown.view().sun, "Unknown time did not ask for sun");
+        unknown.hold(1'000);
+        Senses tilt; tilt.tilt_x = lean; tilt.motion = 15;
+        unknown.hold(2'100, tilt);
+        expect(unknown.view().sun, "Sun accepted before holding still");
+        tilt.motion = 0;
+        unknown.hold(1'980, tilt);
+        expect(unknown.view().sun, "Sun accepted before two seconds");
+        unknown.hold(60, tilt);
+        expect(unknown.local && *unknown.local == hour_of_day * hour && !unknown.view().sun &&
+               unknown.state().clock.observed_at == 8 * hour, "Sun slot returned the wrong clock or absence");
+    }
+
+    auto cold = fixture();
+    cold.season = Season::winter;
+    cold.local_day = 20'000;
+    cold.has_date = 1;
+    Driver after_cut(std::nullopt, encode(cold));
+    after_cut.hold(5'000);
+    expect(after_cut.view().sun, "Sun picker accepted before the child tilted");
+    Senses noon;
+    noon.tilt_x = -24;
+    after_cut.hold(2'100, noon);
+    expect(after_cut.local && after_cut.state().season == Season::winter &&
+           after_cut.state().clock.observed_at == cold.clock.observed_at + 8 * hour,
+           "Power cut lost season or invented absence");
+    const auto forecast = after_cut.view().weather;
+    after_cut.local = *after_cut.local + 7 * hour;
+    after_cut.step();
+    expect(after_cut.view().weather == forecast, "Weather changed within the same day");
+
+    for (unsigned month = 1; month <= 12; ++month) {
+        unsigned snow = 0;
+        for (unsigned d = 0; d < 16; ++d) snow += seasonal_weather(d, season_of_month(month)) == Weather::snow;
+        expect(snow == (month <= 2 || month == 12 ? 1u : 0u), "Snow escaped the winter months");
+    }
+}
+
+void check_growth_and_surprises() {
+    auto record = fixture();
+    record.clock.observed_at = 93 * day;
+    record.clock.needs_at = {93 * day, 93 * day, 0};
+    record.visit_days = 3;
+    Driver late(record);
+    late.hold(1'000);
+    expect(late.view().growth == Growth::sprout, "Three visits allowed the first branch");
+    late.stroke();
+    expect(late.view().growth == Growth::branch && late.view().mood == Mood::growth,
+           "Fourth visit did not animate the first branch");
+    late.stroke();
+    expect(late.state().visit_days == 4, "A second caress counted the same day twice");
+    for (unsigned i = 1; i <= 20; ++i) {
+        late.local = afternoon + i * day;
+        late.stroke();
+        if (i == 8) expect(late.view().growth == Growth::blossom, "Twelfth visit did not grow flower");
+    }
+    expect(late.view().growth == Growth::bouquet, "Twenty-fourth visit did not grow bouquet");
+    late.local = afternoon;
+    late.step();
+    expect(late.view().growth == Growth::bouquet, "Changing the clock shrank the cactus");
+    for (const auto& [age, count, stage] : {std::tuple{14 * day, 4, Growth::branch},
+                                           {42 * day, 12, Growth::blossom}, {90 * day, 24, Growth::bouquet}}) {
+        auto almost = fixture();
+        almost.growth = static_cast<Growth>(static_cast<unsigned>(stage) - 1);
+        almost.clock.observed_at = age - 1;
+        almost.clock.needs_at = {age, age, 0};
+        almost.visit_days = count;
+        Driver d(almost);
+        d.step();
+        expect(d.view().growth != stage, "Growth occurred before the minimum age");
+        d.local = afternoon + 1;
+        d.step();
+        expect(d.view().growth == stage, "Growth age threshold missed");
+    }
+
+    auto r = fixture(Moment::hiccup);
+    Driver hic(r);
+    hic.hold(1'800);
+    expect(hic.view().mood == Mood::hiccup && hic.result.sound == Sound::hiccup, "Hiccup did not jump on its second beat");
+    Senses s; s.face_down = true;
+    hic.hold(880, s);
+    hic.step();
+    expect(hic.view().moment == Moment::free, "Peek did not cure the hiccup");
+    Driver hic_drink(r);
+    hic_drink.hold(1'020);
+    hic_drink.offer(Item::water);
+    s = {}; s.tilt_y = 40;
+    hic_drink.hold(660, s);
+    expect(hic_drink.view().moment == Moment::free, "Water did not cure the hiccup");
+    Driver hic_rock(r);
+    hic_rock.hold(1'020);
+    for (int i = 0; i <= 4; ++i) {
+        s = {}; s.tilt_x = i % 2 ? -40 : 40;
+        hic_rock.hold(580, s);
+    }
+    expect(hic_rock.view().moment == Moment::free, "Rocking did not cure the hiccup");
+    Driver hic_wait(r);
+    for (int i = 0; i < 6; ++i) { hic_wait.hold(10'000); hic_wait.tap({20, 72}); }
+    expect(hic_wait.view().moment == Moment::free, "Hiccup did not expire after a minute");
+
+    Driver feather(fixture(Moment::feather));
+    s = {}; s.breath = 80;
+    feather.hold(220, s);
+    expect(feather.view().moment == Moment::free && feather.view().mood == Mood::blow, "Feather resisted breath");
+    Driver sneeze(fixture(Moment::feather));
+    sneeze.hold(9'800);
+    expect(sneeze.view().mood == Mood::sneeze, "Feather did not cause an eventual sneeze");
+    Driver guest(fixture(Moment::visitor));
+    guest.tap({13, 61});
+    expect(guest.view().visitor_loop, "Visitor did not loop after touch");
+    guest.hold(2'620);
+    expect(guest.view().moment == Moment::free, "Visitor did not leave");
+    Driver calm(fixture(Moment::leaf));
+    calm.stroke();
+    expect(calm.view().hearts && calm.state().visit_days == 1, "Quiet caress failed to leave an extra cuddle");
+
+    Save save;
+    std::array<Memory, 6> order{};
+    unsigned seen = 0;
+    for (int i = 0; i <= 7; ++i) {
+        Driver visitor(afternoon + i * 7 * day, save);
+        visitor.hold(3'020);
+        if (i > 0) {
+            expect(visitor.view().moment == Moment::story && visitor.view().memory_count == std::min(i, 6),
+                   "Long absence did not leave one shelf memory");
+            if (i <= 6) {
+                const auto memory = visitor.view().memories[i - 1];
+                expect(!(seen & (1u << static_cast<unsigned>(memory))), "Shelf dealt a duplicate memory");
+                seen |= 1u << static_cast<unsigned>(memory);
+                order[i - 1] = memory;
+            } else {
+                expect(visitor.view().memories != order, "Full shelf was not rearranged");
+            }
+        }
+        visitor.rest();
+        save = visitor.play->save();
+    }
+
+    Driver energy(fixture(Moment::marble));
+    launch(energy, Game::marble);
+    for (unsigned i = 0; i < 3; ++i) {
+        energy.bag();
+        energy.offer(Item::marble);
+    }
+    expect(energy.state().energy == 0 && energy.view().game == Game::marble && energy.view().tired,
+           "Exhaustion stopped play or wrapped energy around");
+    energy.local = afternoon + 3 * hour;
+    energy.step();
+    expect(energy.state().energy == 3, "Three hours did not restore energy");
+}
+
+void check_sound() {
+    for (unsigned i = 1; i <= static_cast<unsigned>(Sound::lullaby); ++i) {
+        const auto sound = static_cast<Sound>(i);
+        const auto frames = sound_samples(sound);
+        expect(frames > 1'000 && frames < 40'000 && sound_sample(sound, 0) == 0 && sound_sample(sound, frames) == 0,
+               "Sound envelope or duration invalid");
+        int energy = 0;
+        for (uint32_t j = 0; j < frames; ++j) {
+            const int sample = std::abs(sound_sample(sound, j));
+            expect(sample < 8'000, "Sound exceeded soft volume limit");
+            energy += sample;
+        }
+        expect(energy > 15'000, "Sound is silent");
+    }
+}
+
+bool green(uint16_t pixel) {
+    const int r = pixel >> 11;
+    const int g = (pixel >> 5) & 63;
+    const int b = pixel & 31;
+    return g > 2 * r + 5 && g > 2 * b + 5;
+}
+
+template <typename Draw>
+void stage_scenes(Growth stage, Draw draw) {
+    View base;
+    base.growth = stage;
+    auto v = base;
+    draw("au repos", v, 17);
+    v.moment = Moment::peek; v.tilt_x = 100;
+    draw("bulle de pensée", v, 4);
+    v = base; v.hat = v.cream = true;
+    draw("chapeau et moustache", v, 17);
+    v = base; v.asleep = v.blanket = true; v.light = Light::evening; v.tilt_x = -42;
+    draw("sous la couverture", v, 17);
+    v = base; v.memory_count = 6;
+    for (unsigned i = 0; i < v.memory_count; ++i) v.memories[i] = static_cast<Memory>(i);
+    draw("étagère pleine", v, 17);
+    v = base; v.mood = Mood::peek;
+    draw("coucou derrière le pot", v, 17);
+    v.variant = 1; draw("coucou en chapeau", v, 17);
+    v.variant = 2; v.cream = true; draw("coucou à l’envers", v, 17);
+    v.variant = 3; v.cream = false; draw("coucou en fleur", v, 17);
+    v.variant = 7; v.mood_age = 1'300; draw("coucou, retour", v, 17);
+    v = base; v.mood = Mood::growth; v.mood_age = 150;
+    draw("il grandit", v, 17);
+    for (const int tilt : {-100, 100}) {
+        v = base; v.cream = v.hat = true; v.tilt_x = tilt; v.tilt_y = -100;
+        v.mood = Mood::reunion; v.mood_age = 300;
+        draw(tilt < 0 ? "saut à gauche" : "saut à droite", v, 17);
+        v.mood = Mood::neutral; v.item = Item::cake; v.phase = 1;
+        draw(tilt < 0 ? "gonflé à gauche" : "gonflé à droite", v, 17);
+    }
+}
+
+void check_buffer_alignment() {
+    // The board's heap may place a Cactus at any multiple of its own alignment.
+    alignas(16) static unsigned char memory[sizeof(Cactus) + 16];
+    for (size_t offset = 0; offset < 16; offset += alignof(Cactus)) {
+        const auto cactus = new (memory + offset) Cactus;
+        const auto address = reinterpret_cast<uintptr_t>(cactus->draw(View{}, 0).data());
+        const auto start = reinterpret_cast<uintptr_t>(cactus);
+        expect(address % 16 == 0, "Frame is not aligned for the ESP32-S3 SIMD stores");
+        expect(address >= start && address + 2 * sizeof(Frame) <= start + sizeof(Cactus),
+               "Frame and depth leave the Cactus object");
+        cactus->~Cactus();
+    }
+}
+
+void check_framing() {
+    Cactus cactus;
+    constexpr uint16_t face_ink = 0x31c8;
+    for (unsigned stage = 0; stage < 4; ++stage) {
+        const auto growth = static_cast<Growth>(stage);
+        stage_scenes(growth, [&](const char* name, const View& v, unsigned frame) {
+            const auto& pixels = cactus.draw(v, frame);
+            for (int i = 0; i < mousse::size; ++i) {
+                for (const int index : {i, i * mousse::size, i * mousse::size + mousse::size - 1,
+                                        (mousse::size - 1) * mousse::size + i}) {
+                    const auto pixel = pixels[index];
+                    if (green(pixel) || pixel == 0xe28e || pixel == 0xe436 || pixel == 0xde5b) {
+                        throw std::runtime_error(std::string("Cactus clipped in ") + name);
+                    }
+                }
+            }
+        });
+        for (unsigned mood = 0; mood <= static_cast<unsigned>(Mood::hum); ++mood) {
+            for (int tilt : {-100, 0, 100}) {
+                View v;
+                v.growth = growth;
+                v.mood = static_cast<Mood>(mood);
+                v.variant = 2;
+                v.mood_age = 300;
+                v.tilt_x = tilt;
+                v.tilt_y = -tilt;
+                const auto& pixels = cactus.draw(v, 18);
+                unsigned inside = 0, outside = 0;
+                for (int i = 0; i < mousse::size * mousse::size; ++i) {
+                    if (pixels[i] != face_ink) continue;
+                    if (mousse::cactus::cactus_contains(v, 18, {i % mousse::size, i / mousse::size})) ++inside;
+                    else ++outside;
+                }
+                if (inside < 12 || outside > 2) {
+                    throw std::runtime_error("Face left the cactus at stage " + std::to_string(stage) +
+                                             ", mood " + std::to_string(mood) + ", tilt " + std::to_string(tilt));
+                }
+            }
+        }
+    }
+}
+
+void check_rendered_growth() {
+    Cactus cactus;
+    constexpr int target[] = {18, 27, 34, 40};
+    int previous_height = 0;
+    for (unsigned stage = 0; stage < 4; ++stage) {
+        View v;
+        v.growth = static_cast<Growth>(stage);
+        const auto& frame = cactus.draw(v, 0);
+        int top = 80, bottom = 0, left = 80, right = 0;
+        for (int y = 0; y < 80; ++y) {
+            for (int x = 0; x < 80; ++x) {
+                if (!green(frame[y * 80 + x])) continue;
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+                left = std::min(left, x);
+                right = std::max(right, x);
+            }
+        }
+        const int height = bottom - top + 1;
+        expect(height > previous_height && std::abs(height - target[stage]) <= 2,
+               "Rendered cactus heights must grow through 18, 27, 34 and 40 pixels");
+        if (stage == 0) expect(std::abs(height - (right - left + 1)) <= 5, "Sprout silhouette is not round");
+        previous_height = height;
+        auto record = fixture();
+        record.growth = v.growth;
+        Driver player(record);
+        player.stroke({40, 11});
+        expect((player.view().mood == Mood::stroke) == (stage == 3), "Caress did not follow the growing top");
+        player.stroke({40, top + 2});
+        expect(player.view().mood == Mood::stroke, "No caress near the rendered top");
+        Driver off_body(record);
+        off_body.stroke({40, bottom + 2});
+        off_body.stroke({left - 3, top + 6});
+        expect(off_body.view().mood == Mood::neutral, "Caress outside the rendered plant counted");
+    }
+}
+
+void check_peek_art() {
+    Cactus cactus;
+    View v;
+    v.moment = Moment::peek;
+    const Frame invited = cactus.draw(v, 0);
+    const auto& invited_again = cactus.draw(v, 12);
+    const auto changes = [](const Frame& a, const Frame& b, int left, int right, int top, int bottom) {
+        for (int y = top; y < bottom; ++y) {
+            if (!std::equal(a.begin() + y * 80 + left, a.begin() + y * 80 + right, b.begin() + y * 80 + left))
+                return true;
+        }
+        return false;
+    };
+    expect(changes(invited, invited_again, 56, 75, 29, 45),
+           "Peek invitation does not animate its drawing");
+    v.moment = Moment::free;
+    v.game = Game::peek;
+    const Frame waiting = cactus.draw(v, 0);
+    const auto& turned = cactus.draw(v, 12);
+    expect(changes(waiting, turned, 56, 77, 33, 54),
+           "Peek waiting drawing does not turn over");
+}
+
+void check_marble_art() {
+    Cactus cactus;
+    View v;
+    v.growth = Growth::branch;
+    v.game = Game::marble;
+    v.piece = {62, 70};
+    const Frame right = cactus.draw(v, 0);
+    v.step = 1;
+    const auto& left = cactus.draw(v, 0);
+    expect(std::equal(right.begin(), right.begin() + 64 * 80, left.begin()), "Marble target overlaps the pot wall");
+    const auto at = [](const Frame& frame, int dx) {
+        return frame[marble_goal.y * 80 + marble_goal.x + dx];
+    };
+    expect(at(right, 9) == at(left, -9) && at(right, 9) != at(left, 9) && at(left, -9) != at(right, -9),
+           "Marble target stayed on the same side");
+}
+
+void check_scarf_art() {
+    Cactus cactus;
+    View v;
+    v.memory_count = 1;
+    v.memories[0] = Memory::scarf;
+    const auto& frame = cactus.draw(v, 0);
+    const auto y = frame.begin() + 6 * 80;
+    expect(y[3] != y[1] && y[10] != y[1] && y[6] == y[1], "Shelf scarf has no visible neck opening");
+}
+
+void write_scene(Cactus& cactus, const char* name, const View& view, unsigned tick) {
+    const auto& frame = cactus.draw(view, tick);
+    std::array<uint8_t, mousse::size * 2> row{};
+    for (int y = 0; y < mousse::size; ++y) {
+        for (int x = 0; x < mousse::size; ++x) {
+            const auto color = frame[y * mousse::size + x];
+            row[x * 2] = static_cast<uint8_t>(color);
+            row[x * 2 + 1] = static_cast<uint8_t>(color >> 8);
+        }
+        expect(std::fwrite(row.data(), 1, row.size(), stdout) == row.size(), "Cannot write RGB565 scene");
+    }
+    std::fprintf(stderr, "%s\n", name);
+}
+
+} // namespace
+
+void check_touig() {
+    check_rendered_growth();
+    check_activity_neutral();
+    check_activity_rocking();
+    check_peek_art();
+    check_marble_art();
+    check_scarf_art();
+    check_marble_pace();
+    check_gestures();
+    check_games();
+    check_items();
+    check_life();
+    check_time_and_saves();
+    check_growth_and_surprises();
+    check_sound();
+    check_buffer_alignment();
+    check_framing();
+    touig::World real_world({0, afternoon});
+    const Frame awake = real_world.draw();
+    Senses buttons; buttons.bag = true;
+    expect(real_world.update({20, afternoon}, buttons).redraw && real_world.draw() != awake &&
+           World::readable(real_world.save()), "World adapter failed to render or save the bag");
+    std::puts("Mousse vérifié : gestes, jeux, sac, visites, surprises, croissance, horloges, sauvegardes et sons.");
+}
+
+void touig_life() {
+    constexpr const char* labels[] = {"1 visite/jour à 18 h", "3 visites/jour", "1 visite tous les 3 jours",
+                                      "Coucher chaque soir", "Retour après 30 jours"};
+    for (unsigned i = 0; i < std::size(labels); ++i) {
+        const auto run = life(static_cast<Profile>(i));
+        std::printf("%s | besoins %u, invitations %u, surprises %u, calmes %u, histoires %u | %s\n",
+                    labels[i], run.needs, run.invitations, run.surprises, run.calm, run.stories, run.sequence.c_str());
+    }
+}
+
+void touig_scenes() {
+    Cactus cactus;
+    View base;
+    base.growth = Growth::branch;
+    const auto draw = [&](const char* name, const View& v, unsigned frame = 17) { write_scene(cactus, name, v, frame); };
+    for (unsigned i = 0; i < std::size(names); ++i) {
+        auto v = base;
+        v.moment = static_cast<Moment>(i);
+        v.scene_age = 4'200;
+        if (v.moment == Moment::story) {
+            v.memory_count = 1;
+            v.memories[0] = Memory::boat;
+        }
+        if (v.moment == Moment::rainwatch) v.weather = Weather::rain;
+        if (v.moment == Moment::hiccup) v.mood = Mood::hiccup;
+        draw(names[i], v);
+    }
+    {
+        auto v = base;
+        v.game = Game::marble; v.piece = {60, 72};
+        draw("bille lancée", v);
+        v.step = 1; v.piece = {28, 72}; v.tilt_x = 27;
+        draw("bille renvoyée", v);
+        v = base; v.game = Game::statues;
+        v.step = 1; v.scene_age = 1'700;
+        draw("statues, yeux fermés", v);
+        v.phase = 2; v.mood = Mood::laugh; v.step = 3;
+        draw("statues, pris en mouvement", v);
+        v = base; v.game = Game::peek;
+        draw("coucou, boîte droite", v, 4);
+        draw("coucou, boîte retournée", v);
+        v = base; v.moment = Moment::peek;
+        draw("coucou, yeux cachés", v, 4);
+        v.game = Game::none; v.mood = Mood::peek;
+        v.moment = Moment::free;
+        draw("coucou derrière le pot", v);
+        v.variant = 1; draw("coucou en chapeau", v);
+        v.variant = 2; draw("coucou à l’envers", v);
+        v.variant = 3; draw("coucou déguisé en fleur", v);
+        v.variant = 7; v.mood_age = 650; draw("coucou, disparu", v);
+        v.mood_age = 1'240; draw("coucou, surprise", v);
+        v = base; v.game = Game::bubbles;
+        draw("bulles, flacon", v);
+        v.bubble_mask = 15;
+        for (unsigned i = 0; i < v.bubbles.size(); ++i) v.bubbles[i] = bubble_position(i, 900 - i * 110);
+        draw("bulles, étoile", v);
+    }
+    for (unsigned i = 0; i < std::size(items); ++i) {
+        auto v = base;
+        v.bag_item = static_cast<Item>(i);
+        draw((std::string("sac, ") + items[i]).c_str(), v);
+        v.bag_item = Item::none;
+        v.item = static_cast<Item>(i);
+        switch (v.item) {
+            case Item::water: v.phase = 5; v.wet = true; v.tilt_x = -43; v.mood = Mood::laugh; break;
+            case Item::berry: v.piece = {21, 65}; break;
+            case Item::cake: v.phase = 1; v.cream = true; v.tilt_x = -25; break;
+            case Item::bubbles: v.game = Game::bubbles; v.bubble_mask = 8; v.bubbles[3] = {23, 49}; break;
+            case Item::marble: v.game = Game::marble; v.step = 1; v.piece = {18, 68}; break;
+            case Item::blanket: v.blanket = true; v.asleep = true; v.light = Light::evening; break;
+            case Item::hat: v.hat = true; break;
+            case Item::lantern: v.lantern = true; v.light = Light::night; break;
+            case Item::none: break;
+        }
+        draw((std::string("en usage, ") + items[i]).c_str(), v);
+    }
+    for (unsigned i = 0; i < std::size(memories); ++i) {
+        auto v = base;
+        v.memory_count = 1;
+        v.memories[0] = static_cast<Memory>(i);
+        draw(memories[i], v);
+    }
+    {
+        auto v = base;
+        v.growth = Growth::bouquet;
+        v.memory_count = 6;
+        for (unsigned i = 0; i < v.memory_count; ++i) v.memories[i] = static_cast<Memory>(i);
+        draw("étagère pleine, bouquet", v);
+        v = base; v.light = Light::morning; draw("matin", v);
+        v.light = Light::evening; draw("soir", v);
+        v.light = Light::night; draw("nuit", v);
+        v.light = Light::noon; v.weather = Weather::rain; draw("temps de pluie", v);
+        v.weather = Weather::snow; draw("temps de neige", v);
+        v = base; v.bag_item = Item::cake; v.cake_ready = false; draw("gâteau en recharge", v);
+        v = base; v.item = Item::cake; draw("bougie allumée", v);
+        v = base; v.flower = true; draw("fleur de la graine", v);
+        v = base; v.moment = Moment::visitor; v.visitor_kind = 1; draw("visite de l’escargot", v);
+        v.visitor_kind = 2; v.visitor_loop = true; v.scene_age = 1'150; draw("tour de la coccinelle", v);
+        v = base; v.mood = Mood::goodbye; draw("au revoir", v);
+        v = base; v.mood = Mood::reunion; v.hearts = true; v.mood_age = 300; draw("retrouvailles", v);
+        v = base; v.sun = true; v.sun_slot = 2; v.sun_progress = 1'350; draw("placer le soleil", v);
+        v = base; v.mute_banner = v.muted = true; draw("bandeau muet", v);
+    }
+    constexpr const char* stages[] = {"pousse", "première branche", "première fleur", "bouquet"};
+    for (unsigned i = 0; i < std::size(stages); ++i) {
+        stage_scenes(static_cast<Growth>(i), [&](const char* name, const View& v, unsigned frame) {
+            write_scene(cactus, (std::string(stages[i]) + ", " + name).c_str(), v, frame);
+        });
+    }
+}

@@ -1,4 +1,6 @@
 #include "cactus.hpp"
+#include "cactus_checks.hpp"
+#include "touig_sound.hpp"
 #include "demo.hpp"
 #include <SDL.h>
 
@@ -10,10 +12,8 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <limits>
 #include <memory>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -38,8 +38,8 @@ using mousse::cactus::CactusProgress;
 using mousse::cactus::Condition;
 using mousse::cactus::Mechanics;
 using mousse::cactus::Seconds;
-constexpr Seconds hour = 3600;
-constexpr Seconds day = 24 * hour;
+using mousse::cactus::hour;
+using mousse::cactus::day;
 
 struct FrameRequest {
     Clip clip;
@@ -185,95 +185,9 @@ void export_demo(Panda& panda) {
     }
 }
 
-void export_cactus(mousse::cactus::Cactus& cactus) {
-    using mousse::cactus::Action;
-    struct Cue { unsigned at; Action action; };
-    constexpr Cue cues[] = {
-        {46, Action::stroke}, {49, Action::stroke}, {52, Action::stroke}, {55, Action::stroke},
-        {67, Action::night}, {68, Action::sleep}, {87, Action::stroke}, {91, Action::stroke},
-        {102, Action::rain}, {107, Action::shake}, {120, Action::grow},
-        {135, Action::rain}, {135, Action::night}, {138, Action::grow},
-        {150, Action::bruise},
-    };
-    mousse::cactus::Playback playback;
-    auto next = std::begin(cues);
-    for (unsigned index = 0; index < 184; ++index) {
-        if (index == 5 || index == 22 || index == 156) playback.toggle_bag(index);
-        if (index == 27 || index == 160 || index == 164 || index == 166) {
-            playback.bag_gesture({40, 58}, {40, 41}, index);
-        }
-        if (index == 13 || index == 33 || index == 168) {
-            playback.bag_gesture({40, 32}, {40, 32}, index);
-        }
-        while (next != std::end(cues) && next->at == index) playback.act((next++)->action, index);
-        write_frame(playback.draw(cactus, index));
-    }
-}
-
-void export_cactus_bag(mousse::cactus::Cactus& cactus) {
-    mousse::cactus::Playback playback;
-    playback.advance(14 * day);
-    constexpr unsigned item_duration = 80;
-    playback.toggle_bag(0);
-    for (unsigned index = 0; index < mousse::cactus::bag_item_count * item_duration; ++index) {
-        if (index > 0 && index % item_duration == 0) playback.bag_gesture({40, 48}, {40, 25}, index);
-        write_frame(playback.draw(cactus, index));
-    }
-}
-
-void export_cactus_reactions(mousse::cactus::Cactus& cactus) {
-    using mousse::cactus::Action;
-    struct Cue { unsigned at; Action action; };
-    constexpr Cue cues[] = {
-        {0, Action::grow}, {0, Action::next_condition},
-        {41, Action::next_condition}, {41, Action::next_condition},
-        {83, Action::next_condition}, {83, Action::next_condition}, {83, Action::next_condition},
-        {111, Action::sleep}, {128, Action::stroke}, {132, Action::stroke}, {148, Action::shake},
-        {165, Action::shake}, {168, Action::shake}, {171, Action::shake}, {188, Action::blow},
-        {210, Action::bruise},
-    };
-    mousse::cactus::Playback playback;
-    auto next = std::begin(cues);
-    for (unsigned index = 0; index < 261; ++index) {
-        while (next != std::end(cues) && next->at == index) playback.act((next++)->action, index);
-        if (index == 12 || index == 53 || index == 224) playback.toggle_bag(index);
-        if (index == 57 || index == 228 || index == 232 || index == 236) playback.bag_gesture({40, 48}, {40, 25}, index);
-        if (index == 20 || index == 63 || index == 240) playback.bag_gesture({40, 32}, {40, 32}, index);
-        write_frame(playback.draw(cactus, index));
-    }
-}
-
-void export_cactus_growth(mousse::cactus::Cactus& cactus) {
-    mousse::cactus::Playback playback;
-    for (const int age : {0, 14, 42, 90}) {
-        playback.advance(age * day);
-        auto view = playback.view(20);
-        view.condition = Condition::well;
-        write_frame(cactus.draw(view, 20));
-    }
-}
-
-void export_cactus_weather(mousse::cactus::Cactus& cactus, mousse::cactus::Action weather) {
-    using mousse::cactus::Action;
-    mousse::cactus::Playback playback;
-    playback.act(Action::grow, 0);
-    playback.act(weather, 0);
-    for (unsigned frame = 0; frame < 60; ++frame) {
-        if (frame == 30) playback.act(Action::night, frame);
-        write_frame(playback.draw(cactus, frame));
-    }
-}
-
-void export_cactus_summer(mousse::cactus::Cactus& cactus) {
-    using mousse::cactus::Action;
-    mousse::cactus::Playback playback;
-    playback.act(Action::grow, 0);
-    playback.act(Action::summer, 0);
-    for (unsigned frame = 0; frame < 88; ++frame) write_frame(playback.draw(cactus, frame));
-}
-
-template <typename OnEvent, typename Draw>
-void play_window(const char* title, OnEvent on_event, Draw draw) {
+template <typename OnEvent, typename Draw, typename Tick = void (*)(uint32_t)>
+void play_window(const char* title, OnEvent on_event, Draw draw,
+                 Tick tick = +[](uint32_t) {}, unsigned display_ms = frame_ms) {
     require(SDL_Init(SDL_INIT_VIDEO) == 0, SDL_GetError());
     struct SDLSession { ~SDLSession() { SDL_Quit(); } } session;
     std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
@@ -294,7 +208,7 @@ void play_window(const char* title, OnEvent on_event, Draw draw) {
     require(texture != nullptr, SDL_GetError());
 
     const uint32_t opened = SDL_GetTicks();
-    uint32_t last_frame = 0 - frame_ms;
+    uint32_t last_frame = 0 - display_ms;
     for (;;) {
         const uint32_t now = SDL_GetTicks() - opened;
         SDL_Event event;
@@ -304,14 +218,15 @@ void play_window(const char* title, OnEvent on_event, Draw draw) {
             }
             on_event(event, now);
         }
-        if (now - last_frame >= frame_ms) {
+        tick(now);
+        if (now - last_frame >= display_ms) {
             const auto& frame = draw(now);
             require(SDL_UpdateTexture(texture.get(), nullptr, frame.data(), size * sizeof(uint16_t)) == 0,
                     SDL_GetError());
             SDL_RenderClear(renderer.get());
             SDL_RenderCopy(renderer.get(), texture.get(), nullptr, nullptr);
             SDL_RenderPresent(renderer.get());
-            last_frame = now - now % frame_ms;
+            last_frame = now - now % display_ms;
         }
         SDL_Delay(5);
     }
@@ -341,66 +256,7 @@ void play(Panda& panda, bool demo) {
         });
 }
 
-class VerticalStroke {
-public:
-    void begin(Point point) {
-        end();
-        if (point.x >= 14 && point.x <= 65 && point.y >= 10 && point.y <= 64) anchor_ = point.y;
-    }
-
-    void end() {
-        anchor_.reset();
-        direction_ = 0;
-    }
-
-    bool move(Point point) {
-        if (!anchor_ || point.x < 14 || point.x > 65) return false;
-        const int distance = point.y - *anchor_;
-        if (distance == 0) return false;
-        const int direction = distance > 0 ? 1 : -1;
-        if (direction == direction_) {
-            anchor_ = point.y;
-            return false;
-        }
-        if (std::abs(distance) < 5) return false;
-        direction_ = direction;
-        anchor_ = point.y;
-        return true;
-    }
-
-private:
-    std::optional<int> anchor_;
-    int direction_ = 0;
-};
-
-std::optional<CactusProgress> parse_cactus(std::istream& in) {
-    CactusProgress saved{};
-    std::string version;
-    unsigned need = 0;
-    unsigned asleep = 0;
-    if (!(in >> version) || (version != "cactus-v1" && version != "cactus-v2" && version != "cactus-v3")) return {};
-    if (!(in >> saved.born_at >> saved.observed_at
-          >> saved.needs_at[0] >> saved.needs_at[1] >> saved.needs_at[2]
-          >> saved.quiet_until >> need >> asleep) ||
-        need >= static_cast<unsigned>(Condition::count) || asleep > 1) return {};
-    if (version != "cactus-v1") {
-        for (auto& refill : saved.refill_at) {
-            if (!(in >> refill)) return {};
-        }
-        unsigned hat = 0;
-        if (!(in >> hat) || hat > 1) return {};
-        saved.wearing_hat = hat != 0;
-    }
-    saved.last_system_at = saved.observed_at;
-    if (version == "cactus-v3" && !(in >> saved.last_system_at)) return {};
-    if (!(in >> std::ws).eof()) return {};
-    saved.request = static_cast<Condition>(need);
-    saved.asleep = asleep != 0;
-    if (!Mechanics::valid(saved)) return {};
-    return saved;
-}
-
-std::optional<CactusProgress> load_cactus(const std::filesystem::path& path) {
+touig::Save load_cactus(const std::filesystem::path& path) {
     const auto read_error = [&](int error) {
         return std::system_error(error, std::generic_category(),
                                  "Impossible de lire la sauvegarde du cactus " + path.string());
@@ -419,19 +275,18 @@ std::optional<CactusProgress> load_cactus(const std::filesystem::path& path) {
     if (fstat(file.fd, &info) == -1) throw read_error(errno);
     if (!S_ISREG(info.st_mode)) throw read_error(EINVAL);
 
-    std::string contents;
+    touig::Save contents;
     char buffer[4096];
     for (;;) {
         const auto count = read(file.fd, buffer, sizeof(buffer));
         if (count == 0) break;
         if (count > 0) {
-            contents.append(buffer, static_cast<size_t>(count));
+            contents.insert(contents.end(), buffer, buffer + count);
         } else if (errno != EINTR) {
             throw read_error(errno);
         }
     }
-    std::istringstream in(contents);
-    if (auto saved = parse_cactus(in)) return saved;
+    if (!contents.empty() && touig::World::readable(contents)) return contents;
 
     for (size_t copy = 1;; ++copy) {
         auto backup = path;
@@ -448,15 +303,11 @@ std::optional<CactusProgress> load_cactus(const std::filesystem::path& path) {
     }
 }
 
-void save_cactus(const std::filesystem::path& path, const CactusProgress& saved) {
+void save_cactus(const std::filesystem::path& path, const touig::Save& bytes) {
     auto temporary = path;
     temporary += ".tmp";
-    std::ofstream out(temporary);
-    out << "cactus-v3 " << saved.born_at << ' ' << saved.observed_at << ' '
-        << saved.needs_at[0] << ' ' << saved.needs_at[1] << ' ' << saved.needs_at[2] << ' '
-        << saved.quiet_until << ' ' << static_cast<unsigned>(saved.request) << ' ' << saved.asleep;
-    for (const auto refill : saved.refill_at) out << ' ' << refill;
-    out << ' ' << saved.wearing_hat << ' ' << saved.last_system_at << '\n';
+    std::ofstream out(temporary, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     out.close();
     require(out.good(), "Impossible d’enregistrer la progression du cactus");
     std::filesystem::rename(temporary, path);
@@ -525,96 +376,15 @@ void check_cactus_time() {
         ~ScratchSave() { std::error_code error; std::filesystem::remove_all(directory, error); }
     } scratch{folder};
     const auto path = scratch.directory / "cactus.progress";
-    {
-        const auto initial = first.snapshot();
-        std::ofstream legacy(path);
-        legacy << "cactus-v1 " << initial.born_at << ' ' << initial.observed_at << ' '
-               << initial.needs_at[0] << ' ' << initial.needs_at[1] << ' ' << initial.needs_at[2] << ' '
-               << initial.quiet_until << ' ' << static_cast<unsigned>(initial.request) << " 0\n";
-    }
-    const auto saved = load_cactus(path);
-    require(saved && saved->born_at == 100 && saved->last_system_at == saved->observed_at &&
-            saved->request == Condition::thirsty,
-            "The cactus lost its age or pending request on disk");
-    const Seconds reopening = 100 + 7 * day;
-    mousse::cactus::Playback resumed(reopening, saved);
-    resumed.advance(reopening);
-    require(resumed.view(0).condition == Condition::thirsty && resumed.view(0).growth == Growth::sprout,
-            "Returning after a week added demands or skipped a stage");
-    resumed.toggle_bag(1);
-    resumed.bag_gesture({40, 32}, {40, 32}, 2);
-    require(resumed.view(2).condition == Condition::thirsty, "A berry satisfied a thirst request");
-    resumed.toggle_bag(3);
-    resumed.bag_gesture({40, 58}, {40, 43}, 4);
-    resumed.bag_gesture({40, 32}, {40, 32}, 6);
-    require(resumed.view(6).condition == Condition::well && resumed.view(6).reaction &&
-            resumed.view(6).reaction->action == Action::water, "The water in the bag did not satisfy thirst");
-    resumed.advance(reopening + 6 * hour - 1);
-    require(resumed.view(7).condition == Condition::well, "Another request interrupted the quiet period");
-    resumed.advance(reopening + 6 * hour);
-    require(resumed.view(8).condition == Condition::tired, "The next overdue need did not become visible");
-    resumed.act(Action::sleep, 9);
-    save_cactus(path, resumed.snapshot());
-    mousse::cactus::Playback rested(100 + 13 * day, load_cactus(path));
-    require(rested.view(0).rest == Rest::asleep && rested.view(0).condition == Condition::well,
-            "The cactus did not stay asleep and quiet after restarting");
-    rested.act(Action::stroke, 1);
-    rested.act(Action::stroke, 4);
-    require(rested.view(12).rest == Rest::awake && rested.snapshot().needs_at[2] == 100 + 13 * day + 30 * hour,
-            "Waking did not start a fresh fatigue timer");
-
-    for (const auto& [age, stage] : {std::pair{14 * day, Growth::branch},
-                                     std::pair{42 * day, Growth::blossom},
-                                     std::pair{90 * day, Growth::bouquet}}) {
-        rested.advance(100 + age - 1);
-        require(rested.view(12).growth != stage, "A growth stage unlocked early");
-        rested.advance(100 + age);
-        require(rested.view(12).growth == stage, "A growth stage did not unlock on schedule");
-    }
-    rested.act(Action::grow, 13);
-    require(rested.view(13).growth == Growth::sprout, "G did not preview the next stage");
-    rested.clear_preview();
-    require(rested.view(13).growth == Growth::bouquet, "Preview changed the real growth stage");
-    rested.act(Action::hat, 14);
-    rested.act(Action::bubbles, 15);
-    save_cactus(path, rested.snapshot());
-    require(mousse::cactus::Playback(100 + day, load_cactus(path)).view(0).growth == Growth::bouquet,
-            "Moving the system date backward rolled back growth");
-    const auto inventory = load_cactus(path);
-    require(inventory && inventory->wearing_hat && !Mechanics(100 + 90 * day, inventory).available(Consumable::bubbles) &&
-            Mechanics(100 + 91 * day, inventory).available(Consumable::bubbles),
-            "The outfit or the consumable refill did not survive a restart");
-
-    {
-        std::ofstream legacy(path);
-        legacy << "cactus-v2 " << future - 13 * day << ' ' << future << ' '
-               << future + day << ' ' << future + 18 * hour << ' ' << future + 30 * hour
-               << " 0 0 0 " << future + day << " 0 0 0\n";
-    }
-    const auto old_future = load_cactus(path);
-    require(old_future && old_future->last_system_at == future, "v2 did not migrate the saved clock");
-    Mechanics migrated(today, old_future);
-    require(migrated.snapshot().observed_at == future && migrated.snapshot().last_system_at == today &&
-            migrated.growth() == Growth::sprout && migrated.revision() != 0,
-            "A future v2 save did not rebase when reopened");
-    save_cactus(path, migrated.snapshot());
     const auto read_file = [](const std::filesystem::path& file) {
         std::ifstream in(file, std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(in), {});
     };
-    const auto reloaded = load_cactus(path);
-    require(read_file(path).compare(0, 10, "cactus-v3 ") == 0 && reloaded &&
-            reloaded->observed_at == future && reloaded->last_system_at == today,
-            "v3 did not preserve the game and system clocks separately");
-    auto invalid_clock = *reloaded;
-    invalid_clock.last_system_at = -1;
-    require(!Mechanics::valid(invalid_clock), "A negative persisted system clock was accepted");
-    Mechanics after_restart(today + day, reloaded);
-    require(after_restart.growth() == Growth::branch && after_restart.condition() == Condition::thirsty &&
-            after_restart.available(Consumable::cake), "Timers remained stuck after migrating a future save");
-
+    const auto original = touig::World({0, today}).save();
+    save_cactus(path, original);
+    require(load_cactus(path) == original, "Saving changed the v4 bytes on disk");
     const auto damaged = scratch.directory / "damaged.progress";
-    require(!load_cactus(damaged), "A missing save should start a new cactus");
+    require(load_cactus(damaged).empty(), "A missing save should start a new cactus");
     const auto write_fixture = [](const std::filesystem::path& file, const std::string& bytes) {
         std::ofstream out(file, std::ios::binary);
         out << bytes;
@@ -626,13 +396,18 @@ void check_cactus_time() {
     const std::string unknown = "cactus-v99 42 42 86442 64842 108042 0 0 0 0 0 0 0 42\n";
     const auto first_backup = scratch.directory / "damaged.progress.bak.1";
     const auto second_backup = scratch.directory / "damaged.progress.bak.2";
+    const auto empty_backup = scratch.directory / "damaged.progress.bak.3";
     write_fixture(damaged, corrupt);
-    require(!load_cactus(damaged) && !std::filesystem::exists(damaged) && read_file(first_backup) == corrupt,
+    require(load_cactus(damaged).empty() && !std::filesystem::exists(damaged) && read_file(first_backup) == corrupt,
             "The corrupt save was not preserved byte for byte");
     write_fixture(damaged, unknown);
-    require(!load_cactus(damaged) && !std::filesystem::exists(damaged) &&
+    require(load_cactus(damaged).empty() && !std::filesystem::exists(damaged) &&
             read_file(first_backup) == corrupt && read_file(second_backup) == unknown,
             "Setting aside an unknown version overwrote the first backup or lost bytes");
+    write_fixture(damaged, "");
+    require(load_cactus(damaged).empty() && !std::filesystem::exists(damaged) &&
+            std::filesystem::is_regular_file(empty_backup),
+            "An on-disk empty save was not preserved");
 
     std::filesystem::create_directory(damaged);
     bool read_failed = false;
@@ -654,162 +429,88 @@ void check_cactus_time() {
         backup_failed = error.code() == std::errc::filename_too_long;
     }
     require(backup_failed && read_file(long_path) == corrupt, "A failed backup did not leave the original intact");
-    std::puts("Temps réel, sauvegarde et croissance du cactus vérifiés.");
+    std::puts("Horloges et sauvegardes sur disque vérifiées.");
 }
 
-void check_cactus() {
-    using namespace mousse::cactus;
-    for (unsigned month = 0; month <= 13; ++month) {
-        const auto season = season_of_month(month);
-        unsigned snow_periods = 0;
-        for (unsigned period = 0; period < 16; ++period) {
-            if (seasonal_weather(period, season) == Weather::snow) ++snow_periods;
-        }
-        const bool winter = month == 12 || month == 1 || month == 2;
-        require(snow_periods == (winter ? 1u : 0u), "Automatic snow escaped the winter months");
-    }
-    mousse::cactus::Playback weather;
-    constexpr unsigned snow_frame = 6 * 180;
-    weather.set_season(Season::winter);
-    require(weather.view(snow_frame).weather == Weather::snow, "Playback ignored the synced winter season");
-    weather.set_season(Season::spring);
-    require(weather.view(snow_frame).weather == Weather::rain, "Playback did not react to a season change");
-    weather.act(Action::snow, snow_frame);
-    require(weather.view(snow_frame).weather == Weather::snow, "The snow preview did not start");
-    weather.act(Action::rain, snow_frame);
-    require(weather.view(snow_frame).weather == Weather::rain, "Rain did not replace the snow preview");
-    weather.act(Action::rain, snow_frame);
-    require(weather.view(snow_frame).weather == Weather::clear, "The rain preview did not switch off");
-    weather.clear_preview();
-    require(weather.view(snow_frame).weather == Weather::rain, "Reset did not resume seasonal weather");
-    weather.act(Action::summer, 0);
-    require(weather.view(0).summer && weather.view(0).weather == Weather::clear &&
-            weather.view(25).weather == Weather::partly_cloudy && !weather.view(44).breeze &&
-            weather.view(45).breeze && !weather.view(73).breeze,
-            "The summer preview did not cycle through sun, clouds and a short breeze");
-    weather.clear_preview();
-    require(!weather.view(45).summer && !weather.view(45).breeze, "Summer preview survived reset");
-
-    mousse::cactus::Playback playback;
-    VerticalStroke swipe;
-    swipe.begin({40, 35});
-    require(!swipe.move({48, 36}) && swipe.move({48, 43}) && !swipe.move({48, 53}) &&
-            swipe.move({48, 45}), "Cactus should count one stroke for each vertical pass");
-    for (const auto time : {0, 3, 6, 9}) playback.act(Action::stroke, time);
-    require(playback.view(9).heart_burst && !playback.view(21).heart_burst,
-            "Cactus hearts did not burst and clear");
-    playback.act(Action::sleep, 22);
-    playback.act(Action::shake, 23);
-    playback.act(Action::blow, 24);
-    require(playback.view(30).rest == Rest::asleep && !playback.view(30).reaction,
-            "The cactus reacts to shaking or blowing while asleep");
-    playback.act(Action::stroke, 30);
-    require(playback.view(33).rest == Rest::asleep, "One stroke woke the cactus");
-    playback.act(Action::stroke, 33);
-    require(playback.view(40).rest == Rest::waking && playback.view(41).rest == Rest::awake,
-            "The cactus did not wake gently after two strokes");
-    playback.toggle_bag(42);
-    require(playback.view(42).bag_item == Action::berry, "Menu should open on the staple food");
-    playback.bag_gesture({40, 58}, {40, 43}, 43);
-    require(playback.view(43).bag_item == Action::water && !playback.view(43).reaction,
-            "Swiping up should browse without offering the item");
-    playback.bag_gesture({40, 43}, {40, 59}, 44);
-    require(playback.view(44).bag_item == Action::berry, "Swiping down should browse in reverse");
-    playback.toggle_bag(45);
-    require(!playback.view(45).bag_item && !playback.view(45).reaction,
-            "Menu should close without offering the item");
-    playback.toggle_bag(46);
-    playback.bag_gesture({7, 32}, {7, 32}, 46);
-    require(playback.view(46).bag_item == Action::berry, "A tap outside the bag should do nothing");
-    playback.bag_gesture({40, 32}, {40, 33}, 47);
-    require(!playback.view(47).bag_item && playback.view(47).reaction &&
-            playback.view(47).reaction->action == Action::berry,
-            "A tap on the item should offer it and close the bag");
-    Cactus cactus;
-    mousse::cactus::Playback bag;
-    bag.toggle_bag(0);
-    const Point up{40, 52};
-    const Point down{40, 20};
-    const Point tap{40, 32};
-    bag.bag_gesture(down, up, 1);
-    require(bag.view(1).bag_item == Action::bubbles && bag.view(1).bag_stock == true,
-            "A new sprout should have bubbles and the hat should still be locked");
-    bag.bag_gesture(tap, tap, 2);
-    require(!bag.bag_open() && bag.view(2).reaction && bag.view(2).reaction->action == Action::bubbles,
-            "Giving bubbles did not play the scene");
-    bag.toggle_bag(3);
-    bag.bag_gesture(tap, tap, 4);
-    require(bag.bag_open() && bag.view(4).bag_stock == false, "An empty bottle was offered twice");
-    bag.advance(day);
-    require(bag.view(5).bag_stock == true, "The bubble bottle did not refill");
-    bag.act(Action::grow, 5);
-    bag.bag_gesture(up, down, 6);
-    require(bag.view(6).bag_item == Action::hat, "The party hat did not appear at the first branch");
-    bag.bag_gesture(tap, tap, 7);
-    require(bag.view(7).wearing_hat && !bag.snapshot().wearing_hat, "Preview must keep the actual outfit intact");
-    bag.act(Action::blanket, 8);
-    require(bag.view(8).rest == Rest::asleep, "A blanket did not tuck the cactus in");
-    mousse::cactus::Playback gestures;
-    for (const unsigned time : {0, 11, 22}) {
-        gestures.act(Action::stroke, time);
-        gestures.act(Action::shake, time);
-        const auto view = gestures.view(time);
-        require(!view.heart_burst && !view.star_burst, "Spaced gestures caused an explosion");
-    }
-    gestures.act(Action::stroke, 40);
-    gestures.act(Action::shake, 40);
-    gestures.act(Action::shake, 43);
-    const auto rising = gestures.view(43);
-    require(!rising.star_burst, "A caress also charged the stars");
-    require(std::any_of(rising.stars.begin(), rising.stars.end(), [](const auto& age) { return age.has_value(); }),
-            "Shaking did not spawn rising stars");
-    gestures.act(Action::shake, 46);
-    require(gestures.view(46).star_burst && !gestures.view(46).heart_burst && !gestures.view(58).star_burst,
-            "Rapid shaking did not trigger a temporary burst of stars");
-    const Frame idle = gestures.draw(cactus, 62);
-    gestures.act(Action::blow, 60);
-    require(gestures.view(62).reaction && gestures.view(62).reaction->action == Action::blow &&
-            idle != gestures.draw(cactus, 62) && !gestures.view(78).reaction,
-            "Blowing did not trigger a temporary wind reaction");
-    for (const auto stage : {Growth::sprout, Growth::branch, Growth::blossom, Growth::bouquet}) {
-        for (unsigned index = 7; index < 19; ++index) {
-            View jumping;
-            jumping.growth = stage;
-            jumping.reaction = Reaction{Action::cake, index};
-            const auto& frame = cactus.draw(jumping, index);
-            require(std::all_of(frame.begin(), frame.begin() + 2 * size,
-                                [&](uint16_t pixel) { return pixel == frame[0]; }),
-                    "Growth framing cut off the cactus during a jump");
-        }
-    }
-    playback.toggle_bag(48);
-    const Frame bag_start = playback.draw(cactus, 48);
-    const Frame bag_rotated = playback.draw(cactus, 68);
-    require(bag_start[0] == bag_rotated[0] &&
-            std::equal(bag_start.begin() + 57 * size, bag_start.end(), bag_rotated.begin() + 57 * size) &&
-            bag_start != bag_rotated, "The item should rotate while the menu background and label stay fixed");
-    mousse::cactus::Playback needs;
-    needs.act(Action::next_condition, 0);
-    require(needs.view(0).condition == Condition::hungry, "T should start on hunger");
-    needs.act(Action::soda, 1);
-    require(needs.view(1).condition == Condition::hungry, "Soda should not relieve hunger");
-    needs.act(Action::berry, 2);
-    require(needs.view(2).condition == Condition::well, "The staple food should relieve hunger");
-    needs.act(Action::next_condition, 3);
-    needs.act(Action::next_condition, 4);
-    const Frame thirsty = needs.draw(cactus, 4);
-    needs.act(Action::water, 5);
-    require(needs.view(5).condition == Condition::well && thirsty != needs.draw(cactus, 5),
-            "Water should relieve thirst and show its sprite");
-    needs.act(Action::bruise, 6);
-    needs.act(Action::heal, 7);
-    require(needs.view(7).condition == Condition::well && needs.view(7).reaction &&
-            needs.view(7).reaction->action == Action::heal, "The bandage should heal and play a reaction");
-    std::puts("Cactus, sac, réactions, besoins et réveil vérifiés.");
+std::optional<Seconds> local_seconds() {
+    const auto now = std::time(nullptr);
+    std::tm local{};
+    if (now < 0 || !localtime_r(&now, &local)) return {};
+    return now + local.tm_gmtoff;
 }
 
-void play_cactus(mousse::cactus::Cactus& cactus) {
-    using mousse::cactus::Action;
+class CactusAudio {
+public:
+    ~CactusAudio() { close(); }
+
+    void close() {
+        if (device_ && SDL_WasInit(SDL_INIT_AUDIO)) SDL_CloseAudioDevice(device_);
+        device_ = 0;
+    }
+
+    void clear() {
+        if (device_) SDL_ClearQueuedAudio(device_);
+    }
+
+    void play(touig::Sound sound) {
+        if (sound == touig::Sound::none) return;
+        if (!tried_) {
+            tried_ = true;
+            if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return;
+            SDL_AudioSpec format{};
+            format.freq = touig::sound_rate;
+            format.format = AUDIO_S16SYS;
+            format.channels = 1;
+            format.samples = 512;
+            device_ = SDL_OpenAudioDevice(nullptr, 0, &format, nullptr, 0);
+            if (device_) SDL_PauseAudioDevice(device_, 0);
+        }
+        if (!device_) return;
+        clear();
+        std::array<int16_t, 512> samples{};
+        const auto total = touig::sound_samples(sound);
+        for (uint32_t offset = 0; offset < total;) {
+            const auto count = std::min<uint32_t>(samples.size(), total - offset);
+            for (uint32_t i = 0; i < count; ++i) samples[i] = touig::sound_sample(sound, offset + i);
+            SDL_QueueAudio(device_, samples.data(), count * sizeof(int16_t));
+            offset += count;
+        }
+    }
+
+private:
+    SDL_AudioDeviceID device_ = 0;
+    bool tried_ = false;
+};
+
+class Preview {
+public:
+    void key(SDL_Keycode key) {
+        using namespace touig::detail;
+        switch (key) {
+            case SDLK_g: view_.growth = static_cast<Growth>((static_cast<unsigned>(view_.growth) + 1) % 4); break;
+            case SDLK_n: view_.light = static_cast<Light>((static_cast<unsigned>(view_.light) + 1) % 4); break;
+            case SDLK_p: view_.weather = view_.weather == Weather::rain ? Weather::clear : Weather::rain; break;
+            case SDLK_h: view_.weather = view_.weather == Weather::snow ? Weather::clear : Weather::snow; break;
+            case SDLK_u: view_.weather = Weather::partly_cloudy; view_.light = Light::noon; break;
+            case SDLK_t: view_.moment = view_.moment == Moment::hunger ? Moment::thirst : Moment::hunger; break;
+            case SDLK_r: cactus_.reset(); view_ = {}; return;
+            default: return;
+        }
+        if (!cactus_) cactus_ = std::make_unique<mousse::cactus::Cactus>();
+    }
+
+    const Frame& draw(touig::World& world, uint32_t now) const {
+        return cactus_ ? cactus_->draw(view_, now / 50) : world.draw();
+    }
+
+    bool active() const { return bool(cactus_); }
+
+private:
+    std::unique_ptr<mousse::cactus::Cactus> cactus_;
+    touig::detail::View view_;
+};
+
+void play_cactus() {
     const std::unique_ptr<char, decltype(&SDL_free)> directory(SDL_GetPrefPath("Mousse", "Mousse"), SDL_free);
     require(directory != nullptr, SDL_GetError());
     const std::filesystem::path folder(directory.get());
@@ -820,80 +521,82 @@ void play_cactus(mousse::cactus::Cactus& cactus) {
     require(lock.fd >= 0, "Impossible d’ouvrir la sauvegarde du cactus");
     require(flock(lock.fd, LOCK_EX | LOCK_NB) == 0, "Le cactus est déjà ouvert dans un simulateur");
     const auto path = folder / "cactus.progress";
-    mousse::cactus::Playback playback(std::time(nullptr), load_cactus(path));
-    const auto sync_clock = [&] {
-        const auto now = std::time(nullptr);
-        std::tm local{};
-        playback.advance(now);
-        playback.set_season(now >= 0 && localtime_r(&now, &local)
-                                ? mousse::cactus::season_of_month(local.tm_mon + 1)
-                                : std::nullopt);
-    };
-    sync_clock();
-    auto saved_revision = playback.revision();
-    save_cactus(path, playback.snapshot());
-    VerticalStroke swipe;
-    std::optional<Point> bag_start;
-    Point bag_farthest{};
-    const auto track_bag_drag = [&](Point point) {
-        if (!bag_start) return;
-        const auto distance = [&](Point position) {
-            return std::max(std::abs(position.x - bag_start->x), std::abs(position.y - bag_start->y));
-        };
-        if (distance(point) >= distance(bag_farthest)) bag_farthest = point;
-    };
-    play_window("Cactus · M sac · S secousse · F souffle · P pluie · H neige · U été",
+
+    auto world = std::make_unique<touig::World>(touig::Clock{0, local_seconds()}, load_cactus(path));
+    Preview preview;
+    CactusAudio audio;
+    touig::Senses s;
+    std::optional<Point> pending_release;
+    std::optional<uint32_t> shake, blow;
+    std::optional<Seconds> placed;
+    uint32_t placed_at = 0;
+    constexpr uint32_t sample_every = 15;
+    uint32_t last_update = 0 - sample_every;
+    bool asleep = false;
+    play_window("Mousse · M sac · S secousse · F souffle · C coucou · K muet",
         [&](const SDL_Event& event, uint32_t now) {
-            sync_clock();
-            const auto frame = now / frame_ms;
             if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
-                const Point point{event.button.x, event.button.y};
-                if (playback.bag_open()) {
-                    bag_start = bag_farthest = point;
-                } else {
-                    swipe.begin(point);
-                }
+                s.finger = Point{event.button.x, event.button.y};
+                pending_release.reset();
             }
             if (event.type == SDL_MOUSEMOTION && (event.motion.state & SDL_BUTTON_LMASK)) {
-                const Point point{event.motion.x, event.motion.y};
-                if (bag_start) track_bag_drag(point);
-                else if (swipe.move(point)) playback.act(Action::stroke, frame);
+                s.finger = Point{event.motion.x, event.motion.y};
             }
             if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
-                if (bag_start) {
-                    track_bag_drag({event.button.x, event.button.y});
-                    playback.bag_gesture(*bag_start, bag_farthest, frame);
-                    bag_start.reset();
-                }
-                swipe.end();
+                pending_release = Point{event.button.x, event.button.y};
             }
+            if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) s.finger.reset();
             if (event.type == SDL_KEYDOWN && !event.key.repeat) {
-                switch (event.key.keysym.sym) {
-                    case SDLK_m: playback.toggle_bag(frame); bag_start.reset(); swipe.end(); break;
-                    case SDLK_s: playback.act(Action::shake, frame); break;
-                    case SDLK_f: playback.act(Action::blow, frame); break;
-                    case SDLK_SPACE: playback.act(Action::sleep, frame); break;
-                    case SDLK_n: playback.act(Action::night, frame); break;
-                    case SDLK_p: playback.act(Action::rain, frame); break;
-                    case SDLK_h: playback.act(Action::snow, frame); break;
-                    case SDLK_u: playback.act(Action::summer, frame); break;
-                    case SDLK_g: playback.act(Action::grow, frame); break;
-                    case SDLK_b: playback.act(Action::bruise, frame); break;
-                    case SDLK_t: playback.act(Action::next_condition, frame); break;
-                    case SDLK_r: playback.clear_preview(); break;
-                    default: break;
+                const auto key = event.key.keysym.sym;
+                preview.key(key);
+                if (preview.active()) return;
+                if (asleep && (key == SDLK_SPACE || key == SDLK_m)) {
+                    const auto saved = world->save();
+                    world.reset();
+                    const auto local = placed ? std::optional{*placed + (now - placed_at) / 1'000} : local_seconds();
+                    world = std::make_unique<touig::World>(touig::Clock{now, local}, saved);
+                    asleep = false;
+                    s = {};
+                    return;
                 }
+                if (key == SDLK_s) shake = now;
+                if (key == SDLK_f) blow = now;
+                if (key == SDLK_m) s.bag = true;
+                if (key == SDLK_k) s.mute = true;
+                if (key == SDLK_SPACE) s.rest = true;
             }
         },
-        [&](uint32_t now) -> const Frame& {
-            sync_clock();
-            if (playback.revision() != saved_revision) {
-                save_cactus(path, playback.snapshot());
-                saved_revision = playback.revision();
+        [&](uint32_t now) -> const Frame& { return preview.draw(*world, now); },
+        [&](uint32_t now) {
+            if (now - last_update < sample_every) return;
+            last_update = now;
+            if (asleep) return;
+            const auto* keys = SDL_GetKeyboardState(nullptr);
+            s.tilt_x = 48 * (keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT]);
+            s.tilt_y = 48 * (keys[SDL_SCANCODE_DOWN] - keys[SDL_SCANCODE_UP]);
+            s.face_down = keys[SDL_SCANCODE_C];
+            if (shake && now - *shake >= 380) shake.reset();
+            if (blow && now - *blow >= 280) blow.reset();
+            s.motion = shake || keys[SDL_SCANCODE_S] ? 83 : (s.tilt_x || s.tilt_y ? 24 : 0);
+            s.breath = blow || keys[SDL_SCANCODE_F] ? 80 : 0;
+            if (pending_release && s.finger) s.finger = *pending_release;
+            const auto local = placed ? std::optional{*placed + (now - placed_at) / 1'000} : local_seconds();
+            const auto result = world->update({now, local}, preview.active() ? touig::Senses{} : s);
+            if (s.mute) audio.clear();
+            audio.play(result.sound);
+            if (result.set_clock) {
+                placed = result.set_clock;
+                placed_at = now;
             }
-            return playback.draw(cactus, now / frame_ms);
-        });
-    save_cactus(path, playback.snapshot());
+            if (result.save) save_cactus(path, world->save());
+            if (pending_release) {
+                s.finger.reset();
+                pending_release.reset();
+            }
+            s.bag = s.mute = s.rest = false;
+            asleep = result.sleep;
+        }, 50);
+    save_cactus(path, world->save());
 }
 
 } // namespace
@@ -901,31 +604,18 @@ void play_cactus(mousse::cactus::Cactus& cactus) {
 int main(int argc, char** argv) {
     try {
         const auto command = argc == 2 ? std::string_view(argv[1]) : std::string_view();
-        if (command == "--cactus" || command == "--cactus-frames" || command == "--cactus-bag-frames" ||
-            command == "--cactus-reactions-frames" || command == "--cactus-growth-frames" ||
-            command == "--cactus-rain-frames" || command == "--cactus-snow-frames" ||
-            command == "--cactus-summer-frames") {
-            using mousse::cactus::Action;
-            mousse::cactus::Cactus cactus;
-            if (command == "--cactus-frames") export_cactus(cactus);
-            else if (command == "--cactus-bag-frames") export_cactus_bag(cactus);
-            else if (command == "--cactus-reactions-frames") export_cactus_reactions(cactus);
-            else if (command == "--cactus-growth-frames") export_cactus_growth(cactus);
-            else if (command == "--cactus-rain-frames") export_cactus_weather(cactus, Action::rain);
-            else if (command == "--cactus-snow-frames") export_cactus_weather(cactus, Action::snow);
-            else if (command == "--cactus-summer-frames") export_cactus_summer(cactus);
-            else play_cactus(cactus);
-            return 0;
-        }
-        Panda panda;
-        if (command == "--check") {
-            check(panda);
-            check_cactus();
+        if (command == "--cactus") play_cactus();
+        else if (command == "--life") touig_life();
+        else if (command == "--scenes-frames") touig_scenes();
+        else if (command == "--check") {
+            check_touig();
             check_cactus_time();
-        } else if (command == "--demo-frames") {
-            export_demo(panda);
+            Panda panda;
+            check(panda);
         } else {
-            play(panda, command == "--demo");
+            Panda panda;
+            if (command == "--demo-frames") export_demo(panda);
+            else play(panda, command == "--demo");
         }
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());

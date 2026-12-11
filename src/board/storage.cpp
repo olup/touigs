@@ -1,0 +1,113 @@
+#include "board.hpp"
+
+#include <Arduino.h>
+#include <nvs.h>
+#include <nvs_flash.h>
+
+#include <cstdio>
+
+extern "C" esp_err_t __real_nvs_flash_init();
+
+// Arduino 2.x erases the default partition on these two initialization
+// errors. Keep the existing bytes so a later repair can recover them.
+extern "C" esp_err_t __wrap_nvs_flash_init() {
+    const auto error = __real_nvs_flash_init();
+    if (error == ESP_ERR_NVS_NO_FREE_PAGES || error == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        return ESP_FAIL;
+    }
+    return error;
+}
+
+namespace board {
+namespace {
+
+constexpr char save_namespace[] = "cactus";
+constexpr char world_key[] = "world";
+constexpr size_t max_save_bytes = 20 * 1024; // Entire default NVS partition.
+
+class Storage {
+public:
+    explicit Storage(nvs_open_mode_t mode) : result(nvs_open(save_namespace, mode, &handle)) {}
+    ~Storage() { if (result == ESP_OK) nvs_close(handle); }
+    Storage(const Storage&) = delete;
+    Storage& operator=(const Storage&) = delete;
+
+    nvs_handle_t handle = 0;
+    const esp_err_t result;
+};
+
+esp_err_t write_blob(nvs_handle_t handle, const char* key, const touig::Save& bytes) {
+    auto error = nvs_set_blob(handle, key, bytes.data(), bytes.size());
+    if (error == ESP_OK) error = nvs_commit(handle);
+    if (error != ESP_OK) Serial.printf("NVS %s: %s\n", key, esp_err_to_name(error));
+    return error;
+}
+
+LoadedSave read_error(esp_err_t error) {
+    Serial.printf("NVS lecture: %s\n", esp_err_to_name(error));
+    return {LoadedSave::State::error, {}};
+}
+
+} // namespace
+
+LoadedSave load() {
+    using State = LoadedSave::State;
+    const Storage storage(NVS_READONLY);
+    if (storage.result == ESP_ERR_NVS_NOT_FOUND) return {State::absent, {}};
+    if (storage.result != ESP_OK) return read_error(storage.result);
+
+    size_t size = 0;
+    auto error = nvs_get_blob(storage.handle, world_key, nullptr, &size);
+    if (error == ESP_ERR_NVS_NOT_FOUND) return {State::absent, {}};
+    if (error == ESP_ERR_NVS_TYPE_MISMATCH) return {State::unreadable, {}};
+    if (error != ESP_OK) return read_error(error);
+    if (size == 0) return {State::unreadable, {}};
+    if (size > max_save_bytes) return read_error(ESP_ERR_NVS_INVALID_LENGTH);
+
+    touig::Save bytes(size);
+    error = nvs_get_blob(storage.handle, world_key, bytes.data(), &size);
+    if (error != ESP_OK) return read_error(error);
+    if (size != bytes.size()) return read_error(ESP_ERR_NVS_INVALID_LENGTH);
+    const auto state = touig::World::readable(bytes) ? State::readable : State::unreadable;
+    return {state, std::move(bytes)};
+}
+
+bool store(const touig::Save& save) {
+    if (save.empty()) return false;
+    const Storage storage(NVS_READWRITE);
+    if (storage.result != ESP_OK) {
+        Serial.printf("NVS ouverture: %s\n", esp_err_to_name(storage.result));
+        return false;
+    }
+    return write_blob(storage.handle, world_key, save) == ESP_OK;
+}
+
+bool preserve(const touig::Save& save) {
+    if (save.empty()) return false;
+    const Storage storage(NVS_READWRITE);
+    if (storage.result != ESP_OK) return false;
+
+    for (unsigned index = 0; index < 128; ++index) {
+        char key[16] = "corrupt";
+        if (index) std::snprintf(key, sizeof(key), "corrupt%u", index);
+        size_t size = 0;
+        const auto error = nvs_get_blob(storage.handle, key, nullptr, &size);
+        if (error == ESP_ERR_NVS_NOT_FOUND) {
+            if (write_blob(storage.handle, key, save) != ESP_OK) return false;
+            Serial.printf("Copie NVS conservee: %s\n", key);
+            return true;
+        }
+        if (error == ESP_ERR_NVS_TYPE_MISMATCH) continue;
+        if (error != ESP_OK) return false;
+
+        // A reset between archiving and saving can leave an identical copy.
+        if (size == save.size()) {
+            touig::Save existing(size);
+            if (nvs_get_blob(storage.handle, key, existing.data(), &size) != ESP_OK) return false;
+            if (existing == save) return true;
+        }
+    }
+    return false;
+}
+
+} // namespace board
