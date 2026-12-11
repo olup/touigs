@@ -96,18 +96,22 @@ du doigt. La plus grosse contient une étoile et termine le jeu.
 ## Le sac
 
 Ouvrez-le avec **PLUS** (ou **M** sur Mac). **Balayez** l'écran ou touchez les
-flèches pour changer d'objet, **touchez l'objet** au centre pour l'utiliser.
+flèches pour changer d'objet. **Touchez l'objet** au centre pour l'utiliser.
+Le sac se referme tout seul. Appuyez de nouveau sur **PLUS** pour sortir les mains vides.
+
+Le chiffre **1** indique que le gâteau est prêt. Après le goûter, une petite lune
+prend sa place pendant les 24 heures de recharge.
 
 | Objet | Comment | Ce qui reste après |
 |---|---|---|
-| **Gobelet** | Pencher pour le faire boire, redresser pour arrêter. Trop d'eau : il patauge en riant | Terre foncée 6 h |
+| **Eau** (gobelet) | Pencher pour le faire boire, redresser pour arrêter. Trop d'eau : il patauge en riant | Terre foncée 6 h |
 | **Baie** | Pencher pour la faire rouler jusqu'à lui | Toutes les trois baies, une graine qui fleurit le lendemain |
 | **Gâteau** | Souffler la bougie (ou toucher). Il gonfle et flotte 20 s | Moustache de crème jusqu'à la prochaine caresse. Revient en 24 h |
 | **Bulles** | Lance le jeu des bulles | |
 | **Bille** | Lance le jeu de la bille | La bille reste près du pot |
-| **Couverture** | Toucher, puis bercer | Il dort encore au retour |
+| **Plaid** (couverture) | Toucher, puis bercer | Il dort encore au retour |
 | **Chapeau** | Toucher pour le mettre ou l'enlever. À partir de la première branche | Il le garde |
-| **Lanterne** | Toucher, la nuit seulement. Gagnée sur l'étagère | Elle reste allumée |
+| **Lampe** (lanterne) | Toucher, la nuit seulement. Gagnée sur l'étagère | Elle reste allumée |
 
 Mousse a **un objet préféré** (pluie de cœurs) et **un qu'il n'aime pas**
 (grimace, puis il accepte). À vous de deviner lesquels.

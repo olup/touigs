@@ -46,8 +46,8 @@ private:
     Renderer::Object pot_, trunk_, left_, right_, item_;
     Renderer::Scene scene_{frame_.data(), buffers_.depth, size, size};
     touig::detail::Item modeled_ = touig::detail::Item::none;
-    int plant_width_ = 100;
-    int plant_height_ = 150;
+    int plant_width_ = 0;
+    int plant_height_ = 0;
 };
 
 } // namespace mousse::cactus

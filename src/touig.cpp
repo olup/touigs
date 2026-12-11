@@ -945,7 +945,7 @@ View Session::view() const {
         v.visitor_loop = true;
         v.scene_age = static_cast<unsigned>(std::min<Tick>(tick() - data_.visitor_at, 2'600));
     }
-    v.bag_age = static_cast<unsigned>((tick() - data_.bag_at) / 50 % 80);
+    v.bag_age = static_cast<unsigned>((tick() - data_.bag_at) / 50 % bag_turn_frames);
     v.trace = tick() - data_.greeting < 3'000 ? data_.keepsake : Gesture::none;
     v.game = a.game;
     v.item = a.item;

@@ -115,6 +115,7 @@ int main() {
             }
             view.item = Item::cake;
             view.phase = 1;
+            view.scene_age = 1000;
             cactus.draw(view, 18);
         }
         if (count != allocations) {

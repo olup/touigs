@@ -32,6 +32,7 @@ enum class Mood : uint8_t {
 };
 enum class Gesture : uint8_t { none, tilt, stroke, tickle, shake, dizzy, rock, blow, peek, long_hide };
 
+constexpr unsigned bag_turn_frames = 160; // Eight seconds at 20 Hz.
 constexpr std::array<Item, 5> tasted{Item::berry, Item::cake, Item::water, Item::bubbles, Item::marble};
 constexpr std::array<Point, 4> bubble_origins{{{14, 50}, {65, 63}, {52, 60}, {19, 62}}};
 constexpr Point thought_center{67, 37};

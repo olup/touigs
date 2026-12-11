@@ -1131,7 +1131,7 @@ void stage_scenes(Growth stage, Draw draw) {
         v = base; v.cream = v.hat = true; v.tilt_x = tilt; v.tilt_y = -100;
         v.mood = Mood::reunion; v.mood_age = 300;
         draw(tilt < 0 ? "saut à gauche" : "saut à droite", v, 17);
-        v.mood = Mood::neutral; v.item = Item::cake; v.phase = 1;
+        v.mood = Mood::neutral; v.item = Item::cake; v.phase = 1; v.scene_age = 1000;
         draw(tilt < 0 ? "gonflé à gauche" : "gonflé à droite", v, 17);
     }
 }
@@ -1194,7 +1194,7 @@ void check_framing() {
 
 void check_rendered_growth() {
     Cactus cactus;
-    constexpr int target[] = {18, 27, 34, 40};
+    constexpr int target[] = {25, 33, 38, 39};
     int previous_height = 0;
     for (unsigned stage = 0; stage < 4; ++stage) {
         View v;
@@ -1212,7 +1212,7 @@ void check_rendered_growth() {
         }
         const int height = bottom - top + 1;
         expect(height > previous_height && std::abs(height - target[stage]) <= 2,
-               "Rendered cactus heights must grow through 18, 27, 34 and 40 pixels");
+               "Rendered cactus heights must grow through 25, 33, 38 and 39 pixels");
         if (stage == 0) expect(std::abs(height - (right - left + 1)) <= 5, "Sprout silhouette is not round");
         previous_height = height;
         auto record = fixture();
@@ -1227,6 +1227,47 @@ void check_rendered_growth() {
         off_body.stroke({40, bottom + 9});
         off_body.stroke({left - 10, top + 6});
         expect(off_body.view().mood == Mood::neutral, "Caress outside the rendered plant counted");
+    }
+}
+
+void check_companion_art() {
+    Cactus cactus;
+    View v;
+    v.growth = Growth::blossom;
+    const auto flower_x = [&] {
+        const auto tip = mousse::cactus::play_targets(v, 0).flower;
+        const auto& pixels = cactus.draw(v, 0);
+        expect(pixels[tip.y * 80 + tip.x] == 0xfed2, "Flower tap no longer lands on its center");
+        return tip.x;
+    };
+    const int rest = flower_x();
+    v.mood = Mood::blow;
+    v.mood_age = 500;
+    expect(flower_x() >= rest + 6, "Blowing must bend the whole cactus");
+    v.mood_age = 1000;
+    expect(flower_x() == rest, "Cactus did not settle after the gust");
+    v.hat = true;
+    expect(flower_x() > rest, "The party hat covered the flower");
+
+    v = {};
+    v.mood = Mood::eat;
+    v.mood_age = 100;
+    const Frame bite = cactus.draw(v, 0);
+    expect(std::count(bite.begin(), bite.end(), 0xc30c) >= 10, "No berry on its way to the mouth");
+    v.mood_age = 500;
+    const auto& crumbs = cactus.draw(v, 0);
+    expect(std::count(crumbs.begin(), crumbs.end(), 0xc30c) == 3, "Missing berry crumbs");
+
+    for (unsigned i = 0; i < static_cast<unsigned>(Item::none); ++i) {
+        v = {};
+        v.bag_item = static_cast<Item>(i);
+        const Frame front = cactus.draw(v, 0);
+        v.bag_age = bag_turn_frames / 4;
+        const auto& turned = cactus.draw(v, 0);
+        const auto label = front.begin() + 63 * 80;
+        expect(std::count(label, front.end(), 0x29a8) > 40, "Missing bag label");
+        expect(std::equal(label, front.end(), turned.begin() + 63 * 80), "Bag label moved with the model");
+        expect(!std::equal(front.begin(), label, turned.begin()), "Bag model did not turn");
     }
 }
 
@@ -1302,6 +1343,7 @@ void check_touig() {
     check_rendered_growth();
     check_activity_neutral();
     check_activity_rocking();
+    check_companion_art();
     check_peek_art();
     check_marble_art();
     check_scarf_art();
@@ -1390,7 +1432,7 @@ void touig_scenes() {
         switch (v.item) {
             case Item::water: v.phase = 5; v.wet = true; v.tilt_x = -43; v.mood = Mood::laugh; break;
             case Item::berry: v.piece = {21, 65}; break;
-            case Item::cake: v.phase = 1; v.cream = true; v.tilt_x = -25; break;
+            case Item::cake: v.phase = 1; v.scene_age = 1000; v.cream = true; v.tilt_x = -25; break;
             case Item::bubbles: v.game = Game::bubbles; v.bubble_mask = 8; v.bubbles[3] = {23, 49}; break;
             case Item::marble: v.game = Game::marble; v.step = 1; v.piece = {18, 68}; break;
             case Item::blanket: v.blanket = true; v.asleep = true; v.light = Light::evening; break;
