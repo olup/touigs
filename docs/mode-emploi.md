@@ -56,6 +56,24 @@ rapprochées font éclater des étoiles. Entre deux gestes, l’effet retombe.
 Si on lui laisse un moment tranquille, Mousse peut refaire tout seul une
 danse ou un câlin de la dernière visite.
 
+## Des petites blagues à découvrir
+
+**La cachette.** Quand il est tranquille, tapotez quatre fois rapidement sur
+son ventre. Il rit et plonge dans son pot. Touchez le pot à gauche ou à droite
+pour le faire jaillir de ce côté. Essayez aussi de le caresser ou de le laisser
+faire. Après l’avoir trouvé pendant deux visites différentes, vous pourrez
+le retrouver déjà caché à votre arrivée.
+
+**Le plouf.** En lui donnant à boire, gardez la boîte penchée jusqu’à ce que
+le gobelet déborde. Redressez-la, puis touchez la flaque. Attendez sa réponse.
+
+**Le chapeau.** Soufflez quand il le porte. S’il glisse sur son œil, vous
+pouvez le lui remonter du doigt. Il saura aussi se débrouiller tout seul.
+
+**Le bateau.** Quand il pleut et que Mousse est tranquille, touchez le bateau
+de son étagère. Penchez la boîte pour le faire naviguer. Il revient tout seul
+sur l’étagère.
+
 ## La bulle de pensée
 
 Quand une bulle apparaît à droite, **touchez-la**.
@@ -77,14 +95,17 @@ le jeu l'aide : seuls les bons gestes comptent et le bord renvoie la bille.
 
 **Un, deux, trois, cactus !** Yeux fermés, il compte : remuez **doucement** la
 boîte et l'escargot avance. Yeux ouverts : **ne bougez plus**. S'il vous voit
-bouger, il éclate de rire et l'escargot recule. Cinq pas pour gagner.
+bouger, il éclate de rire et l’escargot se cache sur place. Trois pas suffisent.
+Touchez l’icône pour rejouer et le parcours passe à cinq pas.
 
-**Coucou.** Cachez la boîte écran contre la table, puis retournez-la. Il a
+**Coucou.** Vous pouvez répondre directement à son invitation. Cachez la boîte
+écran contre la table une seconde, puis retournez-la. Il a
 changé : derrière le pot, avec un chapeau, à l'envers, déguisé en fleur… Parfois
 une variante rare.
 
 **Les bulles.** Soufflez (ou touchez l'écran) : des bulles montent. Éclatez-les
-du doigt. La plus grosse contient une étoile et termine le jeu.
+du doigt. La plus grosse libère l’étoile. Vous pouvez encore éclater les
+petites pendant qu’elles s’envolent.
 
 ## Les surprises
 
@@ -129,8 +150,9 @@ fait une sieste de 2 h. **Deux caresses** le réveillent plus tôt.
 
 Mousse grandit en quatre stades : **pousse**, **première branche** (après
 14 jours et 4 jours de visite), **première fleur** (42 jours, 12 jours de
-visite), **bouquet** (90 jours, 24 jours de visite). Un jour compte quand on a
-répondu à son moment, ou partagé une caresse ou un jeu. Il grandit devant vous,
+visite), **bouquet** (90 jours, 24 jours de visite). Une caresse, des chatouilles, une danse, un coucou, un jeu, une
+bouchée, une gorgée ou un bercement jusqu’au sommeil suffisent, même si Mousse
+n’a rien demandé. Chaque journée compte une seule fois. Il grandit devant vous,
 pendant une visite.
 
 Quand Mousse a fini de montrer ce qu'il veut, essayez ses nouveaux tours.
@@ -153,7 +175,10 @@ dans le dossier de données Mousse. **Espace** dit au revoir, **Espace** ou **M*
 le réveillent, **K** coupe le son.
 
 Pour essayer les tours sans attendre, lancez `make playground`. Les touches de
-la rangée **1 à 4** permettent de choisir son âge. Rien n'est sauvegardé.
+la rangée **1 à 4** relancent l’essai à l’âge choisi. **J** avance de quatre
+heures en gardant ses habitudes. Essayez la cachette, trouvez-le, appuyez
+sur **J**, recommencez puis appuyez encore sur **J**. **B** installe le bateau
+en haut à gauche sous la pluie. Votre vraie partie reste intacte.
 
 Aperçus sans toucher à la partie : **G** fait défiler les stades, **N** la
 lumière, **P** la pluie, **H** la neige, **U** le ciel d'été, **T** faim ou

@@ -559,21 +559,21 @@ void horizon(Frame& f, const View& v, unsigned frame, Point shadow_center) {
     else if (v.weather == Weather::partly_cloudy) draw_clouds(f, sky, dark, frame);
 
     if (v.memory_count) {
-        constexpr int slots[] = {7, 17, 27, 53, 63, 73};
         // Leave the crown free when the bouquet sways beneath the keepsakes.
         for (int shelf = 0; shelf < 2; ++shelf) {
             const int count = std::min(3, int(v.memory_count) - shelf * 3);
             if (count <= 0) break;
-            const int x = slots[shelf * 3] - 5;
+            const int x = shelf_x[shelf * 3] - 5;
             rect(f, x, 14, 10 * count + 1, 2, dark ? 0x7b10 : 0xb48e);
             rect(f, x + 3, 16, 2, 2, dark ? 0x630e : 0xa40d);
             rect(f, x + 10 * count - 4, 16, 2, 2, dark ? 0x630e : 0xa40d);
         }
         for (size_t i = 0; i < v.memory_count; ++i) {
-            memory_sprite(f, v.memories[i], {slots[i], 9});
+            if (v.trick != Trick::boat || v.memories[i] != Memory::boat)
+                memory_sprite(f, v.memories[i], {shelf_x[i], 9});
         }
         if (v.moment == Moment::story) {
-            const int x = slots[v.memory_count - 1];
+            const int x = shelf_x[v.memory_count - 1];
             star(f, {x, 3});
             star(f, {std::min(x + 5, 76), 7}, paper);
         }
@@ -715,18 +715,57 @@ void rolling_marble(Frame& f, Point p) {
 constexpr int bite_ms = 300;
 constexpr int inflate_ms = 450;
 
+int boat_x(const View& v) {
+    return puddle_center.x + std::clamp(v.tilt_x / 2, -26, 26);
+}
+
+void water_play(Frame& f, const View& v, unsigned frame) {
+    const bool sailing = v.trick == Trick::boat;
+    const int age = static_cast<int>(v.trick_age);
+    const int remaining = (sailing ? 12'000 : 6'000) - age;
+    const int radius = std::clamp(remaining / 25, 0, 34);
+    disk(f, puddle_center, radius, radius / 7, 0x7597);
+    disk(f, {40, 71}, radius, radius / 9, 0x9e5a);
+    if (radius > 20) {
+        rect(f, 16, 71, 5, 1, 0xcf3d);
+        rect(f, 57, 72, 7, 1, 0xcf3d);
+    }
+    if (sailing) {
+        const int x = boat_x(v);
+        const int bob = Renderer::lookupSinI(int(frame % 42) * 360 / 42) * 2 / unit;
+        const int slot = int(std::find(v.memories.begin(), v.memories.end(), Memory::boat) - v.memories.begin());
+        const int dock = slot < int(shelf_x.size()) ? shelf_x[slot] : 40;
+        const int progress = std::clamp(std::min(age, remaining), 0, 650);
+        const Point boat{dock + (x - dock) * progress / 650, 9 + (58 + bob) * progress / 650};
+        memory_sprite(f, Memory::boat, boat);
+        if (progress == 650) rect(f, x - 5, boat.y + 4, 10, 1, paper);
+    } else if (v.side && age < 1'250) {
+        const int phase = age < 650 ? age : age - 650;
+        const int x = 40 + (age < 650 ? v.side : -v.side) * 20;
+        const int lift = Renderer::lookupSinI(std::min(phase, 600) * 180 / 600) * 10 / unit;
+        for (int side : {-1, 1}) {
+            disk(f, {x + side * (2 + phase / 70), 70 - lift}, 1, 2, 0x55bb);
+            pixel(f, x + side * (2 + phase / 70), 69 - lift, paper);
+        }
+        rect(f, x - phase / 60, 72, 1 + phase / 30, 1, paper);
+    }
+}
+
 void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth) {
+    if (v.trick == Trick::boat || v.trick == Trick::puddle) water_play(f, v, t);
     if (v.game == MiniGame::marble) {
         for (int i = 0; i < 3; ++i) disk(f, {13 + i * 5, 76}, 1, 1, i < v.step ? 0x9345 : 0xbcb0);
         if (v.piece.y >= 69) rolling_marble(f, v.piece);
     }
     if (v.game == MiniGame::statues) {
         const int y = 70;
-        for (int step = 0; step < 6; ++step) {
-            line(f, {11 + step * 11, y + 3}, {15 + step * 11, y + 3}, 0x8c4c);
+        const int steps = touig::detail::statue_steps(v.rematch);
+        for (int step = 0; step <= steps; ++step) {
+            const int x = 13 + step * 55 / steps;
+            line(f, {x - 2, y + 3}, {x + 2, y + 3}, 0x8c4c);
         }
         const int dx = v.phase == 0 && v.scene_age % 600 < 420 ? 1 : 0;
-        snail(f, {13 + v.step * 11 + dx, y}, v.phase == 2, 1);
+        snail(f, {13 + v.step * 55 / steps + dx, y}, v.phase == 2, 1);
         line(f, {71, y + 5}, {71, y - 12}, 0x7290);
         sprite(f, 72, y - 12, {"12121", "21212", "12121", "21212"}, {paper, 0x686b});
         if (v.phase == 0) {
@@ -739,7 +778,7 @@ void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth
     if (v.game == MiniGame::peek) {
         turning_box(f, {66, 42}, t);
     }
-    if (v.game == MiniGame::bubbles) {
+    if (v.game == MiniGame::bubbles || v.bubble_mask) {
         if (!v.bubble_mask) {
             item_sprite(f, Item::bubbles, {63, 63}, 2);
             if (t % 20 < 12) bubble(f, {68, 47}, 5, false);
@@ -999,7 +1038,8 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     const int inflation = floaty ? std::clamp(int(v.scene_age) - bite_ms, 0, inflate_ms) : 0;
     const bool peeking = v.mood == Mood::peek;
     const bool upside_down = peeking && v.variant == 2;
-    const bool hiding = peeking && (v.variant == 0 || (v.variant == 7 && v.mood_age < 1'000));
+    const bool hiding = v.trick == Trick::hiding ||
+        (peeking && (v.variant == 0 || (v.variant == 7 && v.mood_age < 1'000)));
     const bool joyful = v.mood == Mood::reunion || v.mood == Mood::cheer || v.mood == Mood::growth ||
                          v.mood == Mood::smile || v.mood == Mood::hiccup || v.mood == Mood::sneeze;
     const unsigned beat = v.mood_age / 30;
@@ -1027,13 +1067,29 @@ PlantPose plant_pose(const View& v, unsigned frame) {
         const int age = v.mood_age - bite_ms;
         hop = Renderer::lookupSinI(age % 600 * 180 / 600) * (age < 600 ? 23 : 15) / unit;
     }
+    if (v.trick == Trick::pop) {
+        const int jump = Renderer::lookupSinI(std::min(v.trick_age, 600u) * 180 / 600);
+        hop = jump * framing.jump / unit;
+        sway = -v.side * jump * 14 / unit;
+    }
+    if (v.trick == Trick::puddle && v.side && v.trick_age >= 650 && v.trick_age < 1250)
+        sway = v.side * Renderer::lookupSinI((v.trick_age - 650) * 180 / 600) * 12 / unit;
     int nod = 0;
-    if (v.asleep) nod = -13;
+    if (v.asleep) {
+        nod = -13;
+        if (v.mood == Mood::stroke)
+            nod -= Renderer::lookupSinI(std::min(v.mood_age, 1200u) * 180 / 1200) * 13 / unit;
+    }
     else if (v.tired) nod = -10 + Renderer::lookupSinI(phase) * 5 / unit;
     else if (v.mood == Mood::drink) nod = Renderer::lookupSinI(v.mood_age * 360 / 600) * 5 / unit;
     else if (v.moment == Moment::hunger) nod = Renderer::lookupSinI(phase * 2) * 4 / unit;
-    const int turn = v.moment == Moment::thirst ? 12 : 0;
+    int turn = v.moment == Moment::thirst ? 12 : 0;
+    if (v.trick == Trick::boat) turn = (40 - boat_x(v)) / 2;
+    if (v.game == MiniGame::marble) turn = (40 - v.piece.x) / 2;
+    if (v.trick == Trick::tickled) turn = -v.side * 8;
     const bool crowded = thought_visible || v.memory_count;
+    if (v.trick == Trick::tickled && v.trick_age > 480)
+        hop -= int(std::min(v.trick_age - 480, 220u)) * 16 / 220;
     const int roll = sway - v.tilt_x / (crowded ? 12 : 8);
     const int x = v.tilt_x / (floaty ? 4 : crowded ? 10 : 5) - (thought_visible ? 36 : 0);
     const int swell = v.mood == Mood::growth ? static_cast<int>(std::min(v.mood_age, 600u)) / 25 - 24 : 0;
@@ -1058,6 +1114,14 @@ Point plant_head(const PlantPose& pose, const Projection& project) {
     return project({0, pose.height * 5 / 8, -3 * pose.width / 4});
 }
 
+Point hat_brim(const PlantPose& pose, const Projection& project, const View& v) {
+    const auto brim = project({v.growth >= Growth::blossom ? -14 : 0, pose.height - 19, -pose.width / 3});
+    if (v.trick != Trick::slipped_hat) return brim;
+    const auto eye = project({-pose.width * 37 / 100, pose.height * 5 / 8, -3 * pose.width / 4});
+    const int slide = std::clamp(std::min(int(v.trick_age) - 200, 3600 - int(v.trick_age)), 0, 450);
+    return {brim.x + (eye.x - brim.x) * slide / 450, brim.y + (eye.y + 2 - brim.y) * slide / 450};
+}
+
 // Keep the features in the same local coordinates as the sculpted head.
 // Rasterize at LCD resolution so even a distant eye retains its glint.
 Point face(Frame& f, const View& v, const PlantPose& pose, const Projection& project, unsigned frame) {
@@ -1074,6 +1138,11 @@ Point face(Frame& f, const View& v, const PlantPose& pose, const Projection& pro
     if (v.moment == Moment::hunger) gaze = 1;
     if (v.moment == Moment::leaf) gaze = static_cast<int>(frame / 6 % 5) - 2;
     if (v.mood == Mood::glance) gaze = frame % 22 < 11 ? -1 : 1;
+    if (v.game == MiniGame::marble) gaze = (v.piece.x - 40) / 8;
+    if (v.trick == Trick::boat) gaze = (boat_x(v) - 40) / 6;
+    if (v.trick == Trick::puddle && v.side) gaze = v.trick_age < 650 ? v.side : -v.side;
+    if (v.trick == Trick::slipped_hat) gaze = -1;
+    if (v.glance) gaze = v.glance;
     const int vertical = pose.upside_down ? -1 : 1;
     for (const int side : {-1, 1}) {
         const auto cheek = project({side * w * 57 / 100, y - 14, z + 4});
@@ -1104,7 +1173,16 @@ Point face(Frame& f, const View& v, const PlantPose& pose, const Projection& pro
         pixel(f, mx, my + vertical, ink);
         pixel(f, mx + 1, my, ink);
     }
-    if (v.cream && !(v.item == Item::cake && v.scene_age < bite_ms)) sprite(f, mx - 4, my - 1, {".11...11.", "1111.1111", "..11111.."}, {paper});
+    if (v.cream && !(v.item == Item::cake && v.scene_age < bite_ms)) {
+        const bool tasting = v.item == Item::cake && v.scene_age < 2100;
+        if (tasting && v.scene_age < 1500)
+            sprite(f, mx - 4, my - 1, {".11...11.", "1111.1111", "..11111.."}, {paper});
+        else sprite(f, mx + 1, my - 1, {".11.", "1111", ".11."}, {paper});
+        if (tasting && v.scene_age >= 900) {
+            const int reach = Renderer::lookupSinI((v.scene_age - 900) * 180 / 1200) * 3 / unit;
+            disk(f, {mx - reach, my + 1}, 1, 1, 0xf3b4);
+        }
+    }
     return mouth;
 }
 
@@ -1144,7 +1222,7 @@ PlayTargets play_targets(const View& v, unsigned frame) {
     const Projection project(pose, pose.plant);
     const Projection paw(pose, paw_pose(pose, v, frame));
     return {paw({-pose.width - 18, pose.height - 49, -10}),
-            project(flower_anchor(pose, wears_hat(v)))};
+            project(flower_anchor(pose, wears_hat(v))), hat_brim(pose, project, v)};
 }
 
 bool cactus_contains(const View& v, unsigned frame, Point point) {
@@ -1156,6 +1234,8 @@ bool cactus_contains(const View& v, unsigned frame, Point point) {
     const auto pose = plant_pose(v, frame);
     const Projection pot(pose, pose.pot);
     const auto rim = pot({0, soil_y, -59});
+    if (v.trick == Trick::hiding)
+        return std::abs(point.x - rim.x) <= 21 && std::abs(point.y - rim.y) <= 19;
     if (point.y >= rim.y) return false;
     if (pose.hiding) {
         return v.variant == 0 && std::abs(point.x - rim.x) <= 9 && point.y >= rim.y - 8;
@@ -1444,7 +1524,7 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
             }
         }
         if (hat) {
-            const auto brim = project({stage >= 2 ? -14 : 0, pose.height - 19, -pose.width / 3});
+            const auto brim = hat_brim(pose, project, v);
             sprite(frame_, brim.x - 6, brim.y - 10,
                    {"...22........", "..2332.......", "...22........", "...111.......", "...1111......",
                     "...12111.....", "..1122211....", "..11112211...", ".1111111111..", "2222222222222",
@@ -1460,6 +1540,15 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
             eye(frame_, {head.x - 4, head.y}, false, false, 0);
             eye(frame_, {head.x + 4, head.y}, false, false, 0);
         }
+    } else if (v.trick == Trick::hiding) {
+        const auto rim = pot({0, soil_y, -59});
+        const int x = rim.x + v.side * 4;
+        const int y = rim.y - 4 + (v.trick_age < 200 ? 2 : 0);
+        disk(frame_, {x, y + 1}, 9, 5, 0x75ed);
+        eye(frame_, {x - 3, y}, false, false, v.side);
+        if (v.trick_age > 900) eye(frame_, {x + 4, y}, v.trick_age % 1100 < 160, false, v.side);
+        else rect(frame_, x + 2, y, 4, 1, ink);
+        rect(frame_, x + 5, y + 2, 3, 1, 0xecf1);
     } else if (v.variant == 0) {
         const auto rim = pot({0, soil_y, -59});
         const auto peek = Point{rim.x, rim.y - 5};
@@ -1493,7 +1582,13 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
                           49 + Renderer::lookupSinI(phase) * 6 / unit}, honey);
         }
     }
-    if (v.marble && v.game != MiniGame::marble) marble(frame_, {54, 72}, 3);
+    if (v.trick == Trick::catch_marble) {
+        const auto rim = pot({0, soil_y, -59});
+        const int age = std::min(int(v.trick_age), 650);
+        const int lift = Renderer::lookupSinI(age * 180 / 650) * 13 / unit;
+        if (age < 650) marble(frame_, {rim.x, 72 + (rim.y - 72) * age / 650 - lift}, 4);
+        else sparkle(frame_, rim.x, rim.y - 4, honey);
+    } else if (v.marble && v.game != MiniGame::marble) marble(frame_, {54, 72}, 3);
     personality(frame_, v, frame, head);
     const auto base = pose.floaty ? project({0, 0, -26}) : Point{};
     gameplay(frame_, v, frame, base, mouth);

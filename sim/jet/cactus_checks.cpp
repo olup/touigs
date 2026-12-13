@@ -449,7 +449,8 @@ void check_games() {
                    "Marble position or score lost after save");
             d.hold(1'000);
             for (int i = 0; i < 900 && d.view().game == game; ++i) marble_step(d);
-            expect(d.view().game == Game::none && d.view().marble && d.view().mood == Mood::cheer,
+            expect(d.view().game == Game::none && d.view().marble && d.view().mood == Mood::cheer &&
+                   d.view().trick == Trick::catch_marble,
                    "Three exchanges did not finish marble");
         } else if (game == Game::statues) {
             interaction.motion = 26;
@@ -459,14 +460,14 @@ void check_games() {
             d.hold(380, interaction);
             expect(d.state().activity.step == 1 && d.state().activity.phase == 1, "Statues lacked 400 ms grace");
             d.hold(80, interaction);
-            expect(d.state().activity.step == 0 && d.state().activity.phase == 2 && d.view().mood == Mood::laugh,
-                   "Moving with eyes open did not make the snail retreat");
+            expect(d.state().activity.step == 1 && d.state().activity.phase == 2 && d.view().mood == Mood::laugh,
+                   "Snail must hide without losing a step");
             d.reload();
             expect(d.state().activity.phase == 2, "Snail shell phase lost after save");
             for (int i = 0; i < 2'000 && d.view().game == game; ++i) {
                 d.step(d.state().activity.phase == 0 ? interaction : Senses{});
             }
-            expect(d.view().game == Game::none && d.view().mood == Mood::cheer, "Five steps did not finish statues");
+            expect(d.view().game == Game::none && d.view().mood == Mood::cheer, "First race did not finish");
         } else if (game == Game::peek) {
             interaction.face_down = true;
             d.hold(500, interaction);
@@ -481,7 +482,7 @@ void check_games() {
             interaction.breath = 80;
             d.hold(240, interaction);
             expect(d.state().activity.step == 1, "Blowing did not spawn bubbles");
-            expect(World::readable(d.play->save()), "A v4 save during bubble creation failed validation");
+            expect(World::readable(d.play->save()), "A v5 save during bubble creation failed validation");
             d.hold(380);
             d.tap(d.view().bubbles[0]);
             expect(d.state().activity.bubbles[0].popped, "A small bubble resisted the finger");
@@ -489,6 +490,11 @@ void check_games() {
             expect(d.view().bubble_mask == 14, "Bubble positions or popped state were lost");
             d.tap(d.view().bubbles[3]);
             expect(d.view().game == Game::none && d.view().mood == Mood::cheer, "The star bubble did not finish bubbles");
+            expect(d.view().bubble_mask == 6, "Small bubbles vanished with the star");
+            d.tap(d.view().bubbles[1]);
+            expect(d.view().bubble_mask == 4, "Remaining bubbles were not playable");
+            d.hold(3'300);
+            expect(!d.view().bubble_mask, "Small bubbles never floated away");
             Driver no_mic(fixture(moment));
             launch(no_mic, game);
             no_mic.tap({61, 58});
@@ -498,6 +504,14 @@ void check_games() {
         }
 
         expect(d.view().replay == game && d.state().visit_days == 1, "Game did not earn its replay or visit");
+        if (game == Game::statues) {
+            d.tap(replay_center);
+            d.reload();
+            expect(d.view().rematch, "Replay lost its longer course");
+            for (int i = 0; i < 2'000 && d.state().activity.step < 4 && d.view().game == game; ++i)
+                d.step(d.state().activity.phase == 0 ? interaction : Senses{});
+            expect(d.view().game == game && d.state().activity.step == 4, "Rematch finished before step five");
+        }
         Driver abandon(fixture(moment));
         launch(abandon, game);
         if (game == Game::marble) abandon.hold(480);
@@ -789,7 +803,7 @@ void check_time_and_saves() {
         const auto expected = decode(input);
         World migrated({0, version == 3 ? grown + 365 * day : grown}, input);
         const auto output = migrated.save();
-        expect(std::equal(output.begin(), output.begin() + 10, "cactus-v4\n"), "V4 file header missing");
+        expect(std::equal(output.begin(), output.begin() + 10, "cactus-v5\n"), "V5 file header missing");
         auto again = decode(output);
         expect(again && expected && again->growth == Growth::blossom && again->clock.request == Condition::hungry &&
                again->clock.observed_at == expected->clock.observed_at && again->clock.born_at == old &&
@@ -800,12 +814,39 @@ void check_time_and_saves() {
         for (size_t i = 0; i < output.size(); ++i) {
             auto damaged = output;
             damaged[i] ^= 0x80;
-            expect(!World::readable(damaged), "A damaged v4 byte was accepted");
+            expect(!World::readable(damaged), "A damaged v5 byte was accepted");
         }
         auto truncated = output;
         truncated.pop_back();
-        expect(!World::readable(truncated), "Truncated v4 was accepted");
+        expect(!World::readable(truncated), "Truncated v5 was accepted");
     }
+    // Frozen v4 save from e8a9f60. Keep the original offsets and checksum.
+    Save v4(387, 0);
+    const auto put = [&](size_t offset, std::initializer_list<uint8_t> bytes) {
+        std::copy(bytes.begin(), bytes.end(), v4.begin() + offset);
+    };
+    put(0, {99, 97, 99, 116, 117, 115, 45, 118, 52, 10});
+    put(47, {1});
+    put(152, {255, 255, 255, 255, 255, 255, 255, 255});
+    put(172, {211, 73, 232, 123, 14, 0, 2});
+    put(259, {4, 8, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 4, 8});
+    put(353, {1});
+    put(361, {3, 4, 2, 0, 0, 1, 0, 0, 0, 0, 0, 1});
+    put(383, {173, 124, 202, 39});
+    const auto migrated = decode(v4);
+    expect(migrated && migrated->visit_days == 14 && migrated->growth == Growth::blossom && migrated->memory_count == 2 &&
+           migrated->clock.wearing_hat && migrated->cream && !migrated->hide_visits && !migrated->found_this_visit &&
+           !migrated->activity.rematch, "V4 progress lost on migration");
+    v4.back() ^= 1;
+    expect(!World::readable(v4), "Damaged v4 progress accepted");
+    v4[271] = static_cast<uint8_t>(Game::statues);
+    v4[315] = 4;
+    put(383, {167, 234, 85, 158});
+    const auto race = decode(v4);
+    expect(race && race->activity.step == 4 && race->activity.rematch, "V4 race lost its last step");
+    auto invalid = *migrated;
+    invalid.hide_visits = 3;
+    expect(!World::readable(encode(invalid)), "Impossible ritual counter accepted");
     expect(World::readable({}) && !World::readable(bytes("cactus-v8 33 33")) &&
            !World::readable(bytes("cactus-v1 9223372036854775808")), "Malformed version or integer accepted");
 
@@ -1020,6 +1061,154 @@ void check_growth_and_surprises() {
     energy.local = afternoon + 3 * hour;
     energy.step();
     expect(energy.state().energy == 3, "Three hours did not restore energy");
+}
+
+void check_shared_days() {
+    // One favourite ritual per save, with no attempt to anticipate invitations.
+    enum class Ritual { stroke, dance, tickle, peek, berry, drink, rock, blanket };
+    for (const auto ritual : {Ritual::stroke, Ritual::dance, Ritual::tickle, Ritual::peek,
+                              Ritual::berry, Ritual::drink, Ritual::rock, Ritual::blanket}) {
+        Save saved;
+        for (unsigned i = 0; i < 28; ++i) {
+            Driver d(afternoon + i * day, saved);
+            d.hold(3'200);
+            Senses s;
+            switch (ritual) {
+                case Ritual::stroke: d.stroke({38, 32}); break;
+                case Ritual::dance:
+                    s.motion = 82;
+                    for (int j = 0; j < 3; ++j) { d.hold(320, s); d.step(); }
+                    break;
+                case Ritual::tickle:
+                    for (int j = 0; j < 4; ++j) { d.tap({38, 33}); d.hold(140); }
+                    break;
+                case Ritual::peek:
+                    s.face_down = true;
+                    d.hold(1'100, s);
+                    d.step();
+                    break;
+                case Ritual::berry: roll_berry(d); break;
+                case Ritual::drink:
+                    d.offer(Item::water);
+                    s.tilt_x = 40;
+                    d.hold(780, s);
+                    d.step();
+                    break;
+                case Ritual::blanket:
+                case Ritual::rock:
+                    if (ritual == Ritual::blanket) d.offer(Item::blanket);
+                    for (int j = 0; j < 11; ++j) {
+                        s.tilt_x = j % 2 ? -40 : 40;
+                        d.hold(500, s);
+                    }
+                    break;
+            }
+            d.hold(2'000);
+            d.rest();
+            saved = d.play->save();
+            expect(d.state().visit_days == i + 1, "An unprompted ritual did not count exactly once");
+        }
+        auto progress = decode(saved);
+        expect(progress && progress->growth == Growth::branch && progress->memory_count == 3,
+               "Growth or keepsakes depended on the choice of ritual");
+    }
+}
+
+void check_rituals() {
+    const auto find = [](Driver& d) {
+        d.hold(3'100);
+        for (int i = 0; i < 4; ++i) {
+            d.tap({38, 33});
+            d.hold(140);
+        }
+        expect(d.view().trick == Trick::tickled, "Missing tickle laugh");
+        d.hold(700);
+        expect(d.view().trick == Trick::hiding, "Did not hide after tickling");
+        d.tap({32, 53});
+        expect(d.view().trick == Trick::pop && d.view().side == -1, "Did not spring up under the finger");
+    };
+    auto r = fixture();
+    r.surprise_in = 4;
+    r.calm_in = 2;
+    Driver first(r, date + 8 * hour);
+    find(first);
+    first.reload();
+    find(first);
+    expect(first.state().visit_days == 1 && first.state().hide_visits == 1,
+           "Reload counted twice as a new visit");
+    first.rest();
+    Driver second(date + 12 * hour, first.play->save());
+    find(second);
+    expect(second.state().hide_visits == 2 && second.state().visit_days == 1,
+           "Two visits in one day should teach one trick and count one day");
+    second.rest();
+    const auto known = second.play->save();
+    Driver third(date + 16 * hour, known);
+    expect(third.view().trick == Trick::hiding && !third.state().hide_visits &&
+           third.state().invitation_cursor == second.state().invitation_cursor,
+           "Familiar greeting missing or consumed another invitation");
+    third.hold(2'800);
+    expect(third.view().trick == Trick::pop && third.view().side == 1 && !third.state().found_this_visit,
+           "Waiting should end the trick without teaching it");
+    third.hold(1'000);
+    expect(third.view().trick == Trick::none && third.view().moment == Moment::free,
+           "Familiar greeting did not leave time for free play");
+    Driver cuddle(date + 16 * hour, known);
+    cuddle.stroke({40, 43});
+    expect(cuddle.view().trick == Trick::none && cuddle.view().mood == Mood::stroke, "Cannot interrupt with a stroke");
+    Driver absent(date + 30 * day, known);
+    expect(absent.view().trick == Trick::none && absent.state().hide_visits == 2,
+           "The trick interrupted a long absence or was forgotten");
+
+    Driver direct(fixture(Moment::peek));
+    Senses cover;
+    cover.face_down = true;
+    direct.hold(900, cover);
+    direct.step();
+    expect(direct.view().replay == Game::peek && direct.view().moment == Moment::free &&
+           direct.state().visit_days == 1, "Direct peek ignored the invitation");
+
+    Driver drink(fixture());
+    drink.hold(1'000);
+    drink.offer(Item::water);
+    Senses lean;
+    lean.tilt_x = 45;
+    drink.hold(2'750, lean);
+    drink.step();
+    expect(drink.view().trick == Trick::puddle && drink.state().visit_days == 1, "Missing spill");
+    drink.tap({20, 72});
+    drink.hold(660);
+    expect(drink.view().side == -1 && drink.view().mood == Mood::laugh, "Missing splash reply");
+    drink.hold(5'500);
+    expect(drink.view().trick == Trick::none, "Puddle never dried");
+
+    r.weather = Weather::rain;
+    r.memories = Record{}.memories;
+    std::swap(r.memories[0], r.memories[4]);
+    r.memory_count = 1;
+    Driver boat(r);
+    boat.hold(500);
+    boat.tap({7, 9});
+    for (int i = 0; i < 10; ++i) {
+        lean.tilt_x *= -1;
+        boat.hold(500, lean);
+    }
+    expect(boat.view().trick == Trick::boat && !boat.view().asleep, "Sailing turned into rocking to sleep");
+    boat.hold(7'100);
+    expect(boat.view().trick == Trick::none, "Boat not put away");
+
+    r.growth = Growth::blossom;
+    r.clock.wearing_hat = true;
+    Driver hat(r);
+    Senses puff;
+    puff.breath = 80;
+    hat.hold(240, puff);
+    hat.hold(600);
+    expect(hat.view().trick == Trick::slipped_hat && !hat.view().firefly_mask, "Hat did not catch the breath");
+    hat.tap(mousse::cactus::play_targets(hat.view(), hat.play->frame()).hat);
+    expect(hat.view().trick == Trick::none && !hat.view().firefly_mask, "Hat did not straighten");
+    hat.tap(mousse::cactus::play_targets(hat.view(), hat.play->frame()).flower);
+    expect(hat.view().firefly_mask == 1, "Flower lost its firefly with a hat on");
 }
 
 void check_companion() {
@@ -1351,6 +1540,8 @@ void check_touig() {
     check_gestures();
     check_games();
     check_items();
+    check_shared_days();
+    check_rituals();
     check_companion();
     check_time_and_saves();
     check_growth_and_surprises();

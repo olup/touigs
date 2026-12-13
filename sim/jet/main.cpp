@@ -382,7 +382,7 @@ void check_cactus_time() {
     };
     const auto original = touig::World({0, today}).save();
     save_cactus(path, original);
-    require(load_cactus(path) == original, "Saving changed the v4 bytes on disk");
+    require(load_cactus(path) == original, "Saving changed the bytes on disk");
     const auto damaged = scratch.directory / "damaged.progress";
     require(load_cactus(damaged).empty(), "A missing save should start a new cactus");
     const auto write_fixture = [](const std::filesystem::path& file, const std::string& bytes) {
@@ -550,7 +550,7 @@ void play_cactus(bool practice) {
     constexpr uint32_t sample_every = 15;
     uint32_t last_update = 0 - sample_every;
     bool asleep = false;
-    play_window(practice ? "Touigs · Essai sans sauvegarde · 1–4 âge · M sac · F souffle"
+    play_window(practice ? "Touigs · Essai · 1–4 âge · J visite · B bateau · M sac"
                          : "Touigs · M sac · S secousse · F souffle · C coucou · K muet",
         [&](const SDL_Event& event, uint32_t now) {
             if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
@@ -566,8 +566,9 @@ void play_cactus(bool practice) {
             if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) s.finger.reset();
             if (event.type == SDL_KEYDOWN && !event.key.repeat) {
                 const auto key = event.key.keysym.sym;
-                if (practice && event.key.keysym.scancode >= SDL_SCANCODE_1 &&
-                    event.key.keysym.scancode <= SDL_SCANCODE_4) {
+                const bool age_key = event.key.keysym.scancode >= SDL_SCANCODE_1 &&
+                                     event.key.keysym.scancode <= SDL_SCANCODE_4;
+                if (practice && (age_key || key == SDLK_j || key == SDLK_b)) {
                     preview.key(SDLK_r);
                     audio.clear();
                     s = {};
@@ -575,7 +576,35 @@ void play_cactus(bool practice) {
                     shake.reset();
                     blow.reset();
                     asleep = false;
-                    world = practice_world(now, event.key.keysym.scancode - SDL_SCANCODE_1);
+                    if (age_key) {
+                        placed.reset();
+                        world = practice_world(now, event.key.keysym.scancode - SDL_SCANCODE_1);
+                    } else {
+                        using namespace touig::detail;
+                        auto sample = decode(world->save()).value();
+                        // Move the practice clock only. Keep the saved-game clock untouched.
+                        const auto next = sample.clock.last_system_at + 4 * hour;
+                        placed = next;
+                        placed_at = now;
+                        sample.ended = 1;
+                        sample.clock.asleep = false;
+                        sample.blanket = 0;
+                        // Leave the welcome free for the reunion trick.
+                        sample.clock.observed_at += 4 * hour;
+                        sample.clock.last_system_at = next;
+                        sample.last_moment = sample.clock.observed_at;
+                        sample.has_moment = 1;
+                        if (key == SDLK_b) {
+                            sample.has_date = 1;
+                            sample.local_day = next / day;
+                            sample.weather = Weather::rain;
+                            sample.memories = Record{}.memories;
+                            std::swap(sample.memories[0], sample.memories[4]);
+                            sample.memory_count = 1;
+                            sample.last_visit = sample.last_moment;
+                        }
+                        world = std::make_unique<touig::World>(touig::Clock{now, next}, encode(sample));
+                    }
                     return;
                 }
                 preview.key(key);

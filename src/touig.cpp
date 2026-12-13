@@ -147,6 +147,8 @@ void Session::begin_visit(Seconds absence) {
     wave_at_.reset();
     fireflies_ = 0;
     performed_ = false;
+    start_trick(Trick::none);
+    data_.found_this_visit = false;
     data_.visit = 1;
     data_.ended = 0;
     data_.visit_started = data_.last_input = data_.greeting = tick();
@@ -158,12 +160,20 @@ void Session::begin_visit(Seconds absence) {
     if (time() - data_.energy_at >= new_moment_after) data_.energy = 3;
     react(absence > day ? Mood::reunion : absence >= new_moment_after ? Mood::smile : Mood::glance,
           absence > day && awake() ? Sound::peekaboo : Sound::none, absence > day && awake());
-    if (awake()) choose_moment(absence);
+    const bool can_hide = awake() && data_.hide_visits == 2 && absence >= new_moment_after && !growth_due();
+    if (awake()) choose_moment(absence, can_hide);
+    if (can_hide && data_.moment == Moment::free) {
+        response_.sound = Sound::none;
+        start_trick(Trick::hiding, -1);
+        data_.hide_visits = 0;
+        performed_ = true;
+        react(Mood::neutral);
+    }
     data_.last_visit = time();
     startup_save_ = true;
 }
 
-void Session::choose_moment(Seconds absence) {
+void Session::choose_moment(Seconds absence, bool can_hide) {
     if (data_.has_moment && time() - data_.last_moment < new_moment_after) return;
     if (!data_.energy) return;
     auto& p = data_.clock;
@@ -189,6 +199,9 @@ void Session::choose_moment(Seconds absence) {
             data_.visitor_kind = random() % 3;
             data_.visitor_at = 0;
         }
+    } else if (can_hide) {
+        // Keep the next invitation in the deck for another visit.
+        data_.moment = Moment::free;
     } else if (!is_calm(data_.previous) && due(data_.calm_in, 4)) {
         data_.moment = data_.weather == Weather::rain ? Moment::rainwatch
                       : static_cast<Moment>(static_cast<unsigned>(Moment::sunbathe) + random() % 3);
@@ -222,20 +235,25 @@ void Session::visit_day() {
     }
 }
 
+bool Session::growth_due() const {
+    constexpr Seconds ages[] = {14 * day, 42 * day, 90 * day};
+    constexpr unsigned visits[] = {4, 12, 24};
+    const auto stage = static_cast<unsigned>(data_.growth);
+    return stage < std::size(ages) && time() - data_.clock.born_at >= ages[stage] &&
+           data_.visit_days >= visits[stage];
+}
+
 void Session::progress() {
     if (data_.seed_at && time() >= data_.seed_at) {
         data_.seed_at = 0;
         data_.flower = 1;
         response_.save = true;
     }
-    constexpr Seconds ages[] = {14 * day, 42 * day, 90 * day};
-    constexpr unsigned visits[] = {4, 12, 24};
-    const auto stage = static_cast<unsigned>(data_.growth);
     const bool growing = data_.mood == Mood::growth && tick() - data_.mood_at < 1'650;
-    if (awake() && !growing && stage < std::size(ages) && time() - data_.clock.born_at >= ages[stage] &&
-        data_.visit_days >= visits[stage] && tick() - data_.greeting >= 3'000 &&
+    if (awake() && !growing && growth_due() && tick() - data_.greeting >= 3'000 &&
         data_.activity.game == Game::none && data_.activity.item == Item::none && data_.bag_item == Item::none) {
-        data_.growth = static_cast<Growth>(stage + 1);
+        start_trick(Trick::none);
+        data_.growth = static_cast<Growth>(static_cast<unsigned>(data_.growth) + 1);
         react(Mood::growth, Sound::cheer, true);
         response_.save = true;
     }
@@ -247,8 +265,8 @@ void Session::satisfy(Condition need) {
     if (data_.clock.request == need) data_.clock.request = Condition::well;
     if (data_.moment == (hungry ? Moment::hunger : Moment::thirst)) {
         data_.moment = Moment::free;
-        visit_day();
     }
+    visit_day();
     response_.save = true;
 }
 
@@ -289,17 +307,19 @@ void Session::decline() {
 }
 
 void Session::center_activity() {
+    start_trick(Trick::none);
     fireflies_ = 0;
     wave_at_.reset();
     gestures_.begin_activity();
     tilt_x_ = tilt_y_ = 0;
 }
 
-void Session::change_activity(Game game) {
+void Session::change_activity(Game game, bool rematch) {
     center_activity();
     data_.activity = {};
     auto& a = data_.activity;
     a.game = game;
+    a.rematch = game == Game::statues && rematch;
     a.started = a.phase_at = tick();
     a.duration = game == Game::statues ? 1'500 + random() % 2'501 : 0;
     a.x = marble_goal.x * marble_scale;
@@ -321,6 +341,12 @@ void Session::change_activity(Game game) {
 
 void Session::finish_game() {
     data_.replay = data_.activity.game;
+    if (data_.replay == Game::bubbles) {
+        std::copy_n(data_.activity.bubbles.begin(), drifting_.size(), drifting_.begin());
+        drifting_active_ = true;
+    } else if (data_.replay == Game::marble) {
+        start_trick(Trick::catch_marble);
+    }
     visit_day();
     decline();
     react(Mood::cheer, Sound::cheer, true);
@@ -432,26 +458,18 @@ void Session::game(const Signals& input, const Senses& s, unsigned dt) {
                 a.charge = std::min<unsigned>(a.charge + dt, 430);
                 if (a.charge == 430) {
                     visit_day();
-                    if (++a.step == 5) finish_game();
+                    if (++a.step >= statue_steps(a.rematch)) finish_game();
                     else response_.save = true;
                 }
             } else if (a.phase == 1 && age >= 400 && moving) {
                 a.phase = 2;
-                if (a.step) --a.step;
                 react(Mood::laugh, Sound::laugh);
                 response_.save = true;
             }
             break;
         }
         case Game::peek:
-            if (input.peek) {
-                data_.variant = random() % 8;
-                if (data_.variant < 7) data_.variant %= 4;
-                data_.replay = a.game;
-                visit_day();
-                decline();
-                react(Mood::peek, Sound::peekaboo, true);
-            }
+            if (input.peek) peek();
             break;
         case Game::bubbles: {
             if (input.blow || (input.press && a.step == 0)) {
@@ -466,7 +484,7 @@ void Session::game(const Signals& input, const Senses& s, unsigned dt) {
             } else if (input.press && a.step) {
                 for (int i = 3; i >= 0; --i) {
                     auto& bubble = a.bubbles[static_cast<size_t>(i)];
-                    if (bubble.popped || bubble.born > tick() || tick() - bubble.born >= 3'200) continue;
+                    if (bubble.popped || bubble.born > tick() || tick() - bubble.born >= bubble_lifetime) continue;
                     const auto p = bubble_position(static_cast<unsigned>(i), tick() - bubble.born);
                     if (hit(input.to, p, i == 3 ? 10 : 7, i == 3 ? 10 : 7)) {
                         if (i == 3) finish_game();
@@ -480,7 +498,7 @@ void Session::game(const Signals& input, const Senses& s, unsigned dt) {
                     }
                 }
             }
-            if (a.step && tick() >= a.bubbles.back().born + 3'200) a.step = 0;
+            if (a.step && tick() >= a.bubbles.back().born + bubble_lifetime) a.step = 0;
             break;
         }
         case Game::none: break;
@@ -510,6 +528,7 @@ void Session::object(const Signals& input, unsigned dt) {
                     react(Mood::laugh, Sound::laugh);
                 }
             } else if (a.phase) {
+                if (a.phase == 2) start_trick(Trick::puddle);
                 decline();
             }
             break;
@@ -559,6 +578,7 @@ void Session::tuck() {
     strokes_ = {};
     sleep_stroke_.reset();
     const auto bedtime = light() == Light::night || light() == Light::evening;
+    start_trick(Trick::none);
     data_.clock.asleep = true;
     data_.blanket = 1;
     data_.wake_at = deadline(time(), (bedtime ? 7 : 2) * hour);
@@ -602,7 +622,7 @@ bool Session::free_play() const {
 
 void Session::idle_trick() {
     // Echo the last visit once, quietly. This never delays sleep or earns a day.
-    if (performed_ || !free_play() || !data_.energy || fireflies_ ||
+    if (performed_ || trick_ != Trick::none || !free_play() || !data_.energy || fireflies_ ||
         tick() - data_.last_input < 9'000 + 900u * data_.favorite || tick() - data_.mood_at < 2'500) return;
     performed_ = true;
     if (data_.keepsake == Gesture::shake || data_.keepsake == Gesture::tickle) {
@@ -621,9 +641,109 @@ void Session::idle_trick() {
 
 void Session::release_fireflies() {
     if (fireflies_ || !free_play() || data_.growth < Growth::blossom) return;
+    start_trick(Trick::none);
     fireflies_at_ = tick();
     fireflies_ = data_.growth == Growth::bouquet ? 7 : 1;
     react(Mood::blow);
+}
+
+void Session::peek() {
+    const bool invited = data_.activity.game == Game::peek || data_.moment == Moment::peek;
+    if (data_.moment == Moment::peek) change_activity(Game::peek);
+    if (data_.activity.game == Game::peek) decline();
+    if (invited) data_.replay = Game::peek;
+    if (is_invitation(data_.moment) || data_.moment == Moment::hiccup) data_.moment = Moment::free;
+    data_.variant = random() % 8;
+    if (data_.variant < 7) data_.variant %= 4;
+    visit_day();
+    react(Mood::peek, Sound::peekaboo, invited);
+    response_.save = true;
+}
+
+void Session::start_trick(Trick trick, int side) {
+    trick_ = trick;
+    trick_at_ = tick();
+    side_ = side;
+    glance_until_ = 0;
+    drifting_active_ = false;
+}
+
+void Session::advance_trick() {
+    if (drifting_active_ && tick() >= drifting_.back().born + bubble_lifetime) drifting_active_ = false;
+    const auto age = tick() - trick_at_;
+    switch (trick_) {
+        case Trick::tickled:
+            if (age >= 700) start_trick(Trick::hiding, side_);
+            break;
+        case Trick::hiding:
+            if (age >= 2'800) {
+                start_trick(Trick::pop, -side_);
+                react(Mood::laugh);
+            }
+            break;
+        case Trick::pop:
+        case Trick::catch_marble:
+            if (age >= 900) start_trick(Trick::none);
+            break;
+        case Trick::slipped_hat:
+            if (age >= 3'600) start_trick(Trick::none);
+            break;
+        case Trick::puddle:
+            if (side_ && age >= 650 && age < 1'200 && data_.mood_at == trick_at_)
+                react(Mood::laugh, Sound::drop);
+            if (age >= 6'000) start_trick(Trick::none);
+            break;
+        case Trick::boat:
+            if (age >= 12'000 || data_.weather != Weather::rain) start_trick(Trick::none);
+            break;
+        case Trick::none: break;
+    }
+}
+
+bool Session::touch_trick(const Signals& input, const View& visible) {
+    const Point p = input.to;
+    if (trick_ == Trick::hiding && hit(p, {40, 51}, 22, 20)) {
+        if (!data_.found_this_visit) {
+            data_.found_this_visit = true;
+            if (data_.hide_visits < 2) ++data_.hide_visits;
+            response_.save = true;
+        }
+        start_trick(Trick::pop, p.x < 40 ? -1 : 1);
+        visit_day();
+        react(Mood::laugh, Sound::peekaboo, true);
+        return true;
+    }
+    if (trick_ == Trick::slipped_hat && hit(p, mousse::cactus::play_targets(visible, frame()).hat, 9, 9)) {
+        start_trick(Trick::none);
+        react(Mood::smile, Sound::pop);
+        return true;
+    }
+    if (trick_ == Trick::puddle && hit(p, puddle_center, 33, 8)) {
+        start_trick(Trick::puddle, p.x < 40 ? -1 : 1);
+        react(Mood::glance, Sound::drop);
+        return true;
+    }
+    if (visible.weather == Weather::rain && !fireflies_ && p.y <= 17 &&
+        (data_.moment == Moment::free || is_calm(data_.moment))) {
+        for (size_t i = 0; i < visible.memory_count; ++i) {
+            if (visible.memories[i] == Memory::boat && std::abs(p.x - shelf_x[i]) <= 6) {
+                start_trick(trick_ == Trick::boat ? Trick::none : Trick::boat);
+                react(Mood::smile, Sound::drop);
+                visit_day();
+                return true;
+            }
+        }
+    }
+    if (drifting_active_) {
+        for (size_t i = 0; i < drifting_.size(); ++i) {
+            if ((visible.bubble_mask & (1u << i)) && hit(p, visible.bubbles[i], 7, 7)) {
+                drifting_[i].popped = 1;
+                react(Mood::smile, Sound::pop);
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void Session::touch(const Signals& input) {
@@ -645,6 +765,7 @@ void Session::touch(const Signals& input) {
     }
     if (!awake() || !input.tap || data_.activity.game != Game::none || data_.activity.item != Item::none) return;
     const auto visible = view();
+    if (touch_trick(input, visible) || trick_ == Trick::hiding) return;
     if (visible.firefly_mask) {
         for (size_t i = 0; i < visible.fireflies.size(); ++i) {
             if ((fireflies_ & (1u << i)) && hit(input.to, visible.fireflies[i], 10, 10)) {
@@ -674,12 +795,13 @@ void Session::touch(const Signals& input) {
         react(Mood::smile, Sound::peekaboo);
         data_.moment = Moment::free;
     } else if (visible.replay != Game::none && hit(input.to, replay_center, 9, 8)) {
-        change_activity(data_.replay);
+        change_activity(data_.replay, true);
     } else if (free_play() && data_.growth >= Growth::branch && visible.mood != Mood::peek) {
         const auto targets = mousse::cactus::play_targets(visible, frame());
         if (data_.growth >= Growth::blossom && hit(input.to, targets.flower, 9, 8)) {
             release_fireflies();
         } else if (hit(input.to, targets.paw, 8, 9)) {
+            start_trick(Trick::none);
             wave_at_ = tick();
             visit_day();
             react(Mood::cheer, Sound::pop, true);
@@ -689,6 +811,14 @@ void Session::touch(const Signals& input) {
 
 void Session::gesture(const Signals& in) {
     const auto previous = data_.trace;
+    const bool loose = data_.activity.game == Game::none && data_.activity.item == Item::none;
+    if (loose && (in.stroke || in.tickle || in.shake || in.peek || in.blow || in.rock)) {
+        start_trick(Trick::none);
+        if (!in.peek && is_invitation(data_.moment)) {
+            data_.moment = Moment::free;
+            response_.save = true;
+        }
+    }
     if (in.stroke) {
         data_.trace = Gesture::stroke;
         if (!awake() && sleep_stroke_ && tick() - *sleep_stroke_ <= 3'500) {
@@ -709,10 +839,18 @@ void Session::gesture(const Signals& in) {
     }
     if (in.tickle) {
         data_.trace = Gesture::tickle;
+        if (awake() && loose) {
+            visit_day();
+            if (!fireflies_ && (data_.moment == Moment::free || is_calm(data_.moment)))
+                start_trick(Trick::tickled, in.to.x < 40 ? -1 : 1);
+        }
         react(awake() ? Mood::laugh : Mood::scratch, awake() ? Sound::laugh : Sound::none);
     }
     if (in.shake || in.dizzy) {
-        if (awake() && in.shake) shakes_.add(tick());
+        if (awake() && in.shake) {
+            shakes_.add(tick());
+            if (loose) visit_day();
+        }
         data_.trace = in.dizzy ? Gesture::dizzy : Gesture::shake;
         if (awake()) react(in.dizzy ? Mood::dizzy : Mood::dance, Sound::laugh);
         else react(Mood::grumble, in.shake ? Sound::hiccup : Sound::none);
@@ -723,21 +861,15 @@ void Session::gesture(const Signals& in) {
         if (data_.moment == Moment::feather) {
             visit_day();
             data_.moment = Moment::free;
+        } else if (free_play() && data_.clock.wearing_hat && !fireflies_) {
+            start_trick(Trick::slipped_hat);
         } else {
             release_fireflies();
         }
     }
     if (in.peek && awake()) {
         data_.trace = Gesture::peek;
-        if (data_.activity.game != Game::peek) {
-            data_.variant = random() % 8;
-            if (data_.variant < 7) data_.variant %= 4;
-            react(Mood::peek, Sound::peekaboo);
-        }
-        if (data_.moment == Moment::hiccup) {
-            visit_day();
-            data_.moment = Moment::free;
-        }
+        if (loose) peek();
     }
     if (in.long_hide) {
         data_.trace = Gesture::long_hide;
@@ -752,7 +884,10 @@ void Session::gesture(const Signals& in) {
                 data_.moment = Moment::free;
             }
         }
-        if (in.rocks >= 10 && data_.activity.item != Item::blanket) tuck();
+        if (in.rocks >= 10 && loose && awake()) {
+            visit_day();
+            tuck();
+        }
     } else if (in.activity && !in.press && !in.release && !in.shake && !in.dizzy &&
                !in.blow && !in.peek && (std::abs(in.x) >= 15 || std::abs(in.y) >= 15)) {
         data_.trace = Gesture::tilt;
@@ -816,6 +951,7 @@ Response Session::update(Clock now, const Senses& s) {
         weather(*local_);
     }
     if (s.rest && !rest_at_) {
+        start_trick(Trick::none);
         rest_at_ = tick();
         if (light() == Light::evening || light() == Light::night) tuck();
         else react(Mood::goodbye);
@@ -833,7 +969,7 @@ Response Session::update(Clock now, const Senses& s) {
     }
     const bool body = s.finger && !fireflies_ && mousse::cactus::cactus_contains(view(), frame(), *s.finger);
     const auto context = data_.activity.item == Item::blanket ? Gestures::Context::blanket :
-        placing_sun_ || data_.activity.game != Game::none || data_.activity.item != Item::none ||
+        placing_sun_ || trick_ == Trick::boat || data_.activity.game != Game::none || data_.activity.item != Item::none ||
         data_.bag_item != Item::none ? Gestures::Context::activity : Gestures::Context::idle;
     const auto in = gestures_.sample(tick(), dt, s, context, body);
     tilt_x_ = in.x;
@@ -860,6 +996,12 @@ Response Session::update(Clock now, const Senses& s) {
             response_.redraw = true;
         }
         if (s.bag || hidden_ || tick() - fireflies_at_ >= 10'000) fireflies_ = 0;
+        if (s.bag || hidden_) start_trick(Trick::none);
+        advance_trick();
+        if (in.press && body && awake() && free_play()) {
+            glance_ = in.to.x < 40 ? -1 : 1;
+            glance_until_ = tick() + 260;
+        }
         if (s.bag) {
             if (data_.bag_item != Item::none) data_.bag_item = Item::none;
             else if (data_.activity.game != Game::none || data_.activity.item != Item::none) {
@@ -962,15 +1104,23 @@ View Session::view() const {
     v.tilt_x = tilt_x_;
     v.tilt_y = tilt_y_;
     v.piece = {a.x / 256, a.y / 256};
-    if (a.game == Game::bubbles && a.step) {
-        for (size_t i = 0; i < a.bubbles.size(); ++i) {
-            const auto& b = a.bubbles[i];
-            if (!b.popped && b.born <= tick() && tick() - b.born < 3'200) {
+    v.rematch = a.rematch;
+    v.trick = trick_;
+    v.trick_age = static_cast<unsigned>(std::min<Tick>(tick() - trick_at_, 12'000));
+    v.side = side_;
+    if (tick() < glance_until_) v.glance = glance_;
+    if (trick_ != Trick::none && trick_ != Trick::catch_marble) v.replay = Game::none;
+    const auto show_bubbles = [&](const auto& bubbles) {
+        for (size_t i = 0; i < bubbles.size(); ++i) {
+            const auto& b = bubbles[i];
+            if (!b.popped && b.born <= tick() && tick() - b.born < bubble_lifetime) {
                 v.bubble_mask |= 1u << i;
                 v.bubbles[i] = bubble_position(static_cast<unsigned>(i), tick() - b.born);
             }
         }
-    }
+    };
+    if (a.game == Game::bubbles && a.step) show_bubbles(a.bubbles);
+    else if (drifting_active_) show_bubbles(drifting_);
     v.asleep = !awake();
     v.tired = !data_.energy;
     v.hat = data_.clock.wearing_hat;
@@ -1007,6 +1157,11 @@ View Session::view() const {
             const int y = i == 0 ? 36 : i == 1 ? 26 : 65;
             v.fireflies[i] = {x + std::abs(phase % 32 - 16) - 8, y + std::abs(phase % 24 - 12) - 6};
         }
+    }
+    if (trick_ == Trick::hiding) {
+        v.moment = Moment::free;
+        v.trace = Gesture::none;
+        v.hearts = false;
     }
     v.hidden = hidden_;
     v.off = off_;

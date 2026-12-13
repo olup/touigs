@@ -14,7 +14,9 @@ Jet et le modèle du panda utilisés par le simulateur.
 - `make playground` ouvre une partie d'essai indépendante, sans lecture ni
   écriture de la sauvegarde. Les touches de la rangée **1 à 4** relancent
   l'essai à chaque âge. On commence au bouquet. Essayez **F**, puis touchez
-  les trois lucioles.
+  les trois lucioles. **J** avance de quatre heures pour essayer les
+  retrouvailles. **B** prépare une visite sous la pluie avec un bateau.
+  Touchez-le en haut à gauche et penchez la boîte avec les flèches.
 
 Mousse vous accueille, puis propose un moment par
 visite espacée d’au moins trois heures. Touchez sa bulle pour l’aider ou
@@ -44,8 +46,8 @@ Le simulateur prend l’heure locale du Mac pour la lumière et la météo.
 Quand l’heure est inconnue, penchez la boîte pour placer le soleil puis
 gardez-la immobile deux secondes, ou touchez le symbole voulu. Mousse conserve l’âge, les jours
 partagés et les traces dans `cactus.progress` dans le dossier de données
-Mousse. Les anciennes sauvegardes `cactus-v1`, `v2` et `v3` passent au
-format `cactus-v4` à l’enregistrement. Le simulateur verrouille la partie
+Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v4` passent au
+format `cactus-v5` à l’enregistrement. Le simulateur verrouille la partie
 et met les fichiers illisibles de côté sous `cactus.progress.bak.N`.
 
 ### Aperçus et vérifications du cactus

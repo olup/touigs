@@ -83,10 +83,11 @@ les deux, la visite est libre. Le premier cas vrai l'emporte :
    aussi en déclencher une. Après le premier souvenir, ce retour laisse
    passer un autre moment si le précédent était une histoire ou un besoin.
 2. Un besoin est dû et le moment précédent n'en était pas un : **le besoin**.
-3. Une fois sur six : **une surprise**.
-4. Une fois sur quatre, jamais deux fois de suite : **un instant calme**.
-5. Sinon : **une invitation**, tirée d'un paquet mélangé. On rejoue tout le
-   paquet avant d'en répéter une.
+3. Une surprise une fois sur six.
+4. La cachette aux retrouvailles, si Mousse l’a apprise et peut la proposer.
+5. Un instant calme une fois sur quatre, jamais deux fois de suite.
+6. Sinon, une invitation tirée d’un paquet mélangé. On joue tout le
+   paquet avant de répéter une invitation.
 
 Le hasard vient d'une graine sauvegardée, pour des tests reproductibles.
 
@@ -126,26 +127,53 @@ l'énergie et le soir. La **bulle de pensée** occupe au moins 22 × 18 pixels, 
 un indice de 6 pixels ne mesure que 2 mm sur l'écran. Toucher la bulle ouvre le
 sac sur le bon objet. Un besoin ignoré attend sans s'aggraver.
 
+### Les petites scènes libres
+
+- **Cachette.** En temps libre, les quatre tapotements déclenchent un rire de
+  700 ms. Mousse se cache ensuite pendant 2,8 s. Un toucher sur le pot le
+  fait surgir du côté choisi. Sans réponse, il jaillit de l’autre côté.
+  Une caresse le détend et met fin à la blague.
+- **Mémoire.** Après deux visites distinctes où on le trouve, Mousse peut
+  se cacher dès les retrouvailles, après au moins trois heures d’absence.
+  Cette fois, la cachette remplace l’invitation. Une histoire, un besoin,
+  une surprise ou une évolution passent en premier et reportent la blague.
+  La mémoire reste en sauvegarde. Les animations en cours s’arrêtent au repos.
+- **Gobelet.** Après un débordement, redresser la boîte laisse une flaque
+  six secondes. Un toucher fait jaillir des gouttes. Mousse répond de
+  l’autre côté 650 ms plus tard.
+- **Bateau.** Sous la pluie, le bateau de l’étagère se pose sur l’eau quand
+  on le touche. L’inclinaison le déplace pendant douze secondes. Mousse le
+  suit des yeux et le range. Le mouvement ne déclenche aucun bercement.
+- **Chapeau.** Un souffle le fait glisser sur un œil. Un toucher le remet
+  droit. Sinon il remonte au bout de 3,6 s.
+- **Gâteau.** Mousse lèche la crème et en laisse un peu sur son museau.
+  Une caresse l’essuie, même à la visite suivante.
+
 ### Les invitations
 
-Mousse montre un objet pendant 12 s. Le toucher lance le jeu. Sinon il le range.
+Mousse montre un objet pendant 12 s. Le toucher lance le jeu. On peut aussi
+répondre au coucou en retournant la boîte directement. Si on préfère un autre
+geste ou qu’on attend, Mousse range son invitation.
 
 **La bille.** Il pousse une bille. On penche pour la lui renvoyer dans une zone
 large. Il la rattrape et change légèrement la direction. Trois échanges, puis il
-saute de joie. Une bille perdue revient toujours. Si l'enfant peine, seuls les gestes qui la ramènent comptent et le bord la renvoie.
+rattrape la bille dans son pot et saute de joie. Une bille perdue revient
+toujours. Si l’enfant peine, seuls les gestes qui la ramènent comptent et
+le bord la renvoie.
 
 **Un, deux, trois, cactus !** Il ferme les yeux et compte. Tant qu'ils sont
 fermés, on remue doucement la boîte et un escargot avance. Dès qu'il les ouvre,
 il faut rester immobile. Si ça bouge, l'escargot rentre dans sa coquille, Mousse
-éclate de rire et l'escargot recule d'un pas. Cinq pas pour gagner. Durée des
-yeux fermés : 1,5 à 4 s, ouverts : 1,5 à 2,5 s, avec 400 ms de grâce.
+éclate de rire puis l’escargot ressort au même endroit. On joue trois pas à
+l’invitation et cinq en choisissant de rejouer. Mousse ferme les yeux pendant
+1,5 à 4 s et les ouvre pendant 1,5 à 2,5 s, avec 400 ms de grâce.
 
 **Coucou.** On le cache contre la table. Au retour, il a changé : caché derrière
 le pot, avec un chapeau, à l'envers, déguisé en fleur, ou absent une seconde
 avant de surgir. Une variante rare sur huit.
 
 **Les bulles.** On souffle, des bulles montent. On les éclate au doigt. Dans la
-plus grosse, une étoile.
+plus grosse, une étoile. Les petites restent jouables jusqu’à leur envol.
 
 ### Les surprises
 
@@ -204,15 +232,17 @@ accepte quand même. Le jeu ne l'explique jamais.
 | Première fleur | 42 jours | 12 |
 | Bouquet | 90 jours | 24 |
 
-Un jour compte si on a répondu au moment, ou partagé une caresse ou un jeu. Une
-seule fois par jour. Le changement de stade se joue pendant une visite, devant
+Une réponse à son invitation, une caresse, des chatouilles, une danse,
+un coucou, une bouchée, une gorgée ou un bercement jusqu’au sommeil comptent
+chacun pour un jour partagé, une seule fois par date. On peut prendre
+l’initiative sans attendre de demande. Le changement de stade se joue pendant une visite, devant
 l'enfant. Un cactus d'une ancienne sauvegarde garde le stade déjà atteint.
 Dans les jeux, le premier échange de bille, le premier pas de l’escargot,
 un coucou réussi ou une bulle éclatée suffit à compter le jour. L’icône
 pour rejouer mémorise le dernier jeu terminé.
 
 Pendant le temps libre, la première branche devient une patte qui répond au
-« tape m’en cinq ». Toucher la fleur du haut ou souffler fait apparaître
+« tape m’en cinq ». Toucher la fleur du haut ou souffler sans chapeau fait apparaître
 une luciole à la première fleur, puis trois au bouquet. On peut les toucher
 pendant dix secondes. Elles repartent sans pénalité. Mousse peut aussi imiter
 une fois un geste de la visite précédente, sans bruit ni prolongation de la visite.

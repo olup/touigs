@@ -45,6 +45,13 @@ constexpr int marble_goal_half_width = 5;
 constexpr int marble_goal_half_height = 4;
 constexpr int marble_side(unsigned exchange) { return exchange % 2 ? -1 : 1; }
 
+// Short, interruptible scenes never keep the device awake or survive sleep.
+enum class Trick { none, tickled, hiding, pop, puddle, boat, slipped_hat, catch_marble };
+constexpr std::array<int, 6> shelf_x{7, 17, 27, 53, 63, 73};
+constexpr Point puddle_center{40, 72};
+constexpr unsigned statue_steps(bool rematch) { return rematch ? 5 : 3; }
+constexpr unsigned bubble_lifetime = 3'200;
+
 struct Bubble {
     Tick born = 0;
     uint8_t popped = 0;
@@ -64,6 +71,7 @@ struct Activity {
     uint8_t step = 0;
     uint8_t phase = 0;
     std::array<Bubble, 4> bubbles{};
+    bool rematch = false;
 };
 
 struct Record {
@@ -125,6 +133,8 @@ struct Record {
     uint8_t flower = 0;
     uint8_t ended = 0;
     uint8_t hearts = 0;
+    uint8_t hide_visits = 0;
+    bool found_this_visit = false;
 };
 
 // A chain of quick gestures, independent of the persistent growth counters.
@@ -189,6 +199,11 @@ struct View {
     std::array<std::optional<uint8_t>, heart_slots> rising_hearts{};
     std::optional<uint8_t> heart_burst;
     unsigned star_burst_ms = 0;
+    Trick trick = Trick::none;
+    unsigned trick_age = 0;
+    int side = 0;
+    int glance = 0;
+    bool rematch = false;
     uint8_t firefly_mask = 0;
     std::array<Point, 3> fireflies{};
 };
@@ -264,13 +279,18 @@ public:
 private:
     uint32_t random();
     void begin_visit(Seconds absence);
-    void choose_moment(Seconds absence);
+    void choose_moment(Seconds absence, bool can_hide);
     void visit_day();
     void progress();
     void satisfy(Condition need);
     void react(Mood mood, Sound sound = Sound::none, bool hearts = false);
     void center_activity();
-    void change_activity(Game game);
+    void change_activity(Game game, bool rematch = false);
+    void peek();
+    void start_trick(Trick trick, int side = 0);
+    void advance_trick();
+    bool touch_trick(const Signals& input, const View& visible);
+    bool growth_due() const;
     void use(Item item);
     void taste(Item item, Mood mood, Sound sound);
     void finish_game();
@@ -310,6 +330,13 @@ private:
     Tick fireflies_at_ = 0;
     uint8_t fireflies_ = 0;
     bool performed_ = false;
+    Trick trick_ = Trick::none;
+    Tick trick_at_ = 0;
+    int side_ = 0;
+    Tick glance_until_ = 0;
+    int glance_ = 0;
+    std::array<Bubble, 3> drifting_{};
+    bool drifting_active_ = false;
     Tick last_draw_ = 0;
     unsigned sun_slot_ = 1;
     int tilt_x_ = 0;
