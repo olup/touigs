@@ -15,8 +15,8 @@ constexpr Seconds max_game_clock = INT64_MAX - 2 * day;
 // Rebase on every valid system reading, even when its delta is rejected.
 bool advance_clock(Seconds now, Seconds& system, Seconds& game);
 
-enum class Growth { sprout, branch, blossom, bouquet };
-constexpr size_t growth_stages = static_cast<size_t>(Growth::bouquet) + 1;
+enum class Growth { sprout, branch, blossom, bouquet, fruit };
+constexpr size_t growth_stages = static_cast<size_t>(Growth::fruit) + 1;
 enum class Condition { well, hungry, thirsty, tired, sick, count };
 enum class Season { winter, spring, summer, autumn };
 enum class Weather { clear, partly_cloudy, rain, snow };

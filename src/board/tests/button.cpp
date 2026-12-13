@@ -25,7 +25,9 @@ int main() {
     assert(button.poll(true, 2600) == Press::none);
     assert(button.poll(true, 2630) == Press::down);
     assert(button.poll(true, 4599) == Press::none);
+    assert(button.held_ms(4599) == 1999);
     assert(button.poll(true, 4600) == Press::long_press);
+    assert(button.held_ms(4600) == 0);
     assert(button.poll(true, 4700) == Press::none);
     assert(button.poll(false, 4800) == Press::none);
     assert(button.poll(false, 4830) == Press::none);

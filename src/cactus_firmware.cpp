@@ -113,7 +113,8 @@ bool can_save(touig::Save& bytes) {
             return true;
         case State::unreadable:
             Serial.println("Sauvegarde illisible");
-            if (board::preserve(loaded.bytes)) return true;
+            // Archive for recovery, but never overwrite an unknown future format.
+            board::preserve(loaded.bytes);
             break;
         case State::error:
             break;

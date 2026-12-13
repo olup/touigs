@@ -20,10 +20,10 @@ using Tick = uint64_t;
 
 enum class Light : uint8_t { morning, noon, evening, night };
 enum class Game : uint8_t { marble, statues, peek, bubbles, none };
-enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, glasses, beanie, scarf, balloon, none };
+enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, glasses, beanie, scarf, balloon, patch, none };
 enum class Moment : uint8_t {
     free, thirst, hunger, marble, statues, peek, bubbles, hiccup, feather, visitor, story,
-    sunbathe, rainwatch, leaf, humming
+    sunbathe, rainwatch, leaf, humming, cuddle, bedtime, sip, snack
 };
 enum class Memory : uint8_t { scarf, thimble, garland, shell, boat, lantern };
 enum class Mood : uint8_t {
@@ -34,7 +34,17 @@ enum class Gesture : uint8_t { none, tilt, stroke, tickle, shake, dizzy, rock, b
 
 constexpr uint16_t beanie_days = 3;
 constexpr Seconds balloon_lifetime = 36 * hour;
-constexpr std::array<Item, 4> gifts{Item::beanie, Item::scarf, Item::glasses, Item::balloon};
+constexpr std::array<Item, 6> gifts{Item::beanie, Item::scarf, Item::glasses, Item::balloon, Item::hat, Item::lantern};
+constexpr std::array<Item, 13> bag_order{Item::water, Item::berry, Item::cake, Item::balloon,
+    Item::bubbles, Item::marble, Item::blanket, Item::patch, Item::beanie, Item::glasses, Item::hat,
+    Item::scarf, Item::lantern};
+static_assert(bag_order.size() == static_cast<size_t>(Item::none));
+struct Milestone { Seconds age; unsigned days; Item gift; Sound sound; };
+constexpr Milestone milestones[] = {{14 * day, 4, Item::hat, Sound::branch}, {42 * day, 10, Item::scarf, Sound::bloom},
+    {90 * day, 16, Item::lantern, Sound::bouquet}, {150 * day, 24, Item::none, Sound::fruit}};
+static_assert(std::size(milestones) + 1 == mousse::cactus::growth_stages);
+constexpr Point fruit_hand{21, 33};
+constexpr Point boat_dock{10, 64};
 constexpr uint8_t gift_bit(Item item) {
     for (unsigned i = 0; i < gifts.size(); ++i)
         if (gifts[i] == item) return 1u << i;
@@ -58,7 +68,7 @@ constexpr int marble_side(unsigned exchange) { return exchange % 2 ? -1 : 1; }
 
 // Short, interruptible scenes never keep the device awake or survive sleep.
 enum class Trick { none, tickled, hiding, pop, puddle, boat, slipped_hat, catch_marble, pompom };
-constexpr std::array<int, 6> shelf_x{7, 17, 27, 53, 63, 73};
+
 constexpr Point puddle_center{40, 72};
 constexpr unsigned statue_steps(bool rematch) { return rematch ? 5 : 3; }
 constexpr unsigned bubble_lifetime = 3'200;
@@ -84,6 +94,12 @@ struct Activity {
     std::array<Bubble, 4> bubbles{};
     bool rematch = false;
 };
+
+// Count local 06:00 boundaries relative to the pet's clock, without
+// overflowing even near the maximum accepted game time.
+constexpr Seconds morning_at(Seconds t, uint32_t phase) {
+    return t / day + (t % day + phase + 18 * hour) / day - 1;
+}
 
 struct Record {
     CactusProgress clock{};
@@ -152,6 +168,25 @@ struct Record {
     uint8_t pending_gifts = 0;
     bool packed_balloon = false;
     Seconds balloon_until = 0;
+    // v8. The old shelf stays in the archive solely to honour earned clothes.
+    bool patch = false;
+    bool knows_balloon = false;
+    bool legacy_glasses = false;
+    bool growth_pending = false;
+    bool grew_this_visit = false;
+    bool first_cuddle = false;
+    uint8_t cakes = 1;
+    Seconds last_morning = -1;
+    Item last_item = Item::water;
+    std::array<uint8_t, 2> ignored{};
+    uint8_t fruit_days = 0; // 1..3 first crop, 0..7 subsequently.
+    bool harvested = false;
+    bool offer_on_return = false;
+    Seconds flower_until = 0;
+    std::array<Gesture, 5> greetings{};
+    uint8_t greeting_wait = 0;
+    Seconds gesture_day = -1;
+    Tick replay_at = 0;
 };
 
 // A chain of quick gestures, independent of the persistent growth counters.
@@ -181,9 +216,8 @@ struct View {
     Item bag_above = Item::none;
     Item bag_below = Item::none;
     int bag_offset = 0;
-    std::array<Memory, 6> memories{};
+
     std::array<Point, 4> bubbles{};
-    uint8_t memory_count = 0;
     uint8_t bubble_mask = 0;
     uint8_t step = 0;
     uint8_t phase = 0;
@@ -210,7 +244,19 @@ struct View {
     bool lantern = false;
     bool flower = false;
     bool seed = false;
-    bool cake_ready = true;
+    uint8_t cakes = 1;
+    bool knows_balloon = false;
+    bool packed_balloon = false;
+    bool patch = false;
+    bool hint = false;
+    bool boat = false;
+    bool bud = false;
+    bool giving = false;
+    uint8_t ripeness = 0;
+    unsigned care_ms = 0;
+    unsigned harvest_ms = 0;
+    unsigned sparkle_ms = 0;
+    unsigned mute_progress = 0;
     Seconds balloon_left = 0;
     unsigned balloon_lift_ms = 1000;
     unsigned balloon_bop_ms = 1000;
@@ -305,7 +351,11 @@ public:
 private:
     uint32_t random();
     void begin_visit(Seconds absence);
-    void choose_moment(Seconds absence, bool can_hide);
+    void choose_moment(bool can_hide);
+    void refill();
+    void remember(Gesture gesture);
+    Seconds today() const;
+    void ignore_need();
     void visit_day();
     void progress();
     void satisfy(Condition need);
@@ -358,6 +408,9 @@ private:
     Tick fireflies_at_ = 0;
     uint8_t fireflies_ = 0;
     bool performed_ = false;
+    std::optional<Tick> care_at_, harvest_at_, hint_at_, patch_at_, sparkle_at_;
+    unsigned mute_progress_ = 0;
+    bool boat_played_ = false;
     Trick trick_ = Trick::none;
     Tick trick_at_ = 0;
     int side_ = 0;
@@ -389,9 +442,9 @@ std::optional<Record> decode(const Save& bytes);
 constexpr bool is_need(Moment m) { return m == Moment::thirst || m == Moment::hunger; }
 constexpr bool is_invitation(Moment m) { return m >= Moment::marble && m <= Moment::bubbles; }
 constexpr bool has_thought(const View& v) {
-    return (is_need(v.moment) || is_invitation(v.moment)) && v.item == Item::none && v.game == Game::none;
+    return (is_need(v.moment) || is_invitation(v.moment) || v.moment == Moment::cuddle || v.moment == Moment::bedtime) && v.item == Item::none && v.game == Game::none;
 }
-constexpr bool is_calm(Moment m) { return m >= Moment::sunbathe; }
+constexpr bool is_calm(Moment m) { return m >= Moment::sunbathe && m <= Moment::bedtime; }
 constexpr Game offered(Moment m) { return static_cast<Game>(static_cast<int>(m) - static_cast<int>(Moment::marble)); }
 constexpr Point bubble_position(unsigned index, Tick age) {
     const auto p = bubble_origins[index];

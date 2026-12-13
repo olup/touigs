@@ -25,6 +25,8 @@ inline constexpr Note cheer[]{{392, 105, 66}, {494, 105, 71}, {587, 110, 75}, {7
 inline constexpr Note lullaby[]{{330, 260, 54}, {392, 230, 50}, {440, 310, 52}, {392, 220, 48},
                               {294, 280, 50}, {330, 225, 47}, {262, 275, 46}, {220, 470, 43}};
 
+inline constexpr Note growth[]{{330, 130, 48}, {494, 155, 60}, {659, 180, 51}, {740, 175, 46}, {988, 280, 40}};
+
 struct Score {
     const Note* notes;
     unsigned count;
@@ -44,6 +46,10 @@ constexpr Score score(Sound sound) {
         case Sound::yawn: return score(yawn);
         case Sound::cheer: return score(cheer);
         case Sound::lullaby: return score(lullaby);
+        case Sound::branch: return {growth, 2};
+        case Sound::bloom: return {growth, 3};
+        case Sound::bouquet: return {growth, 4};
+        case Sound::fruit: return score(growth);
         case Sound::none: return {nullptr, 0};
     }
     return {nullptr, 0};

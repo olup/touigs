@@ -4,7 +4,7 @@
 cactus. Quand on la penche, il boit à la paille. Quand on souffle, la bougie s'éteint.
 Quand on la berce, il s'endort.
 
-Ce document fixe les règles de la prochaine version. Il remplace
+Ce document décrit les règles de la version jouable avec les sauvegardes `cactus-v8`. Il remplace
 [design-cactus.md](design-cactus.md) quand les deux se contredisent. Les durées
 et les seuils sont des valeurs de départ, à régler sur la carte avec un enfant.
 
@@ -14,7 +14,7 @@ et les seuils sont des valeurs de départ, à régler sur la carte avec un enfan
    refuser.
 2. **Un geste laisse une trace.** On retrouve à la visite suivante quelque chose
    de ce qu'on a fait.
-3. **Jamais de punition.** Une absence donne une histoire. Rien ne meurt, rien
+3. **Jamais de punition.** Mousse fête les retrouvailles. Rien ne meurt, rien
    ne régresse.
 4. **Une visite a une fin.** Elle dure une à trois minutes, puis Mousse bâille.
 5. **Tout se comprend sans lire.**
@@ -63,7 +63,7 @@ bruyant ou absent.
    regard. Jusqu'à un jour, un sourire et un petit saut. Au-delà, il bondit et
    les cœurs montent.
 2. **Le moment.** Le jeu choisit une seule chose : un besoin, une invitation,
-   une surprise, une histoire ou un instant calme.
+   une surprise ou un instant calme.
 3. **Le temps libre.** Sac, gestes et jeux restent ouverts.
 4. **La fatigue douce.** Mousse a trois points d'énergie par visite. Un jeu en
    coûte un. À zéro il bâille et les réactions ralentissent. Il joue encore,
@@ -78,10 +78,7 @@ L'énergie revient après 3 h.
 Un nouveau moment arrive au réveil, si le précédent date d'au moins 3 h. Entre
 les deux, la visite est libre. Le premier cas vrai l'emporte :
 
-1. **Une histoire** quand le nombre de jours partagés atteint sept fois le
-   prochain numéro sur l'étagère. Une absence de plus de trois jours peut
-   aussi en déclencher une. Après le premier souvenir, ce retour laisse
-   passer un autre moment si le précédent était une histoire ou un besoin.
+1. **Une transformation** en attente ou un fruit à offrir. À la naissance, une invitation au câlin, suivie des bulles si l’enfant le caresse.
 2. Un besoin est dû et le moment précédent n'en était pas un : **le besoin**.
 3. Une surprise une fois sur six.
 4. La cachette aux retrouvailles, si Mousse l’a apprise et peut la proposer.
@@ -108,8 +105,7 @@ sur batterie efface l'heure. En veille, l'heure continue.
 À la première mise en route ou après une coupure, Mousse demande **où est le
 soleil**. On penche la boîte pour le faire rouler dans le ciel, entre matin,
 midi, soir et nuit, puis on ne bouge plus pendant 2 s. Le jeu prend 8 h, 13 h,
-19 h ou 22 h. Un toucher sur l’un des quatre symboles suffit aussi. L'absence
-inconnue compte pour 8 h. La carte reprend la date sauvegardée ou celle de
+19 h ou 22 h. Un toucher sur l’un des quatre symboles suffit aussi. Une coupure ne crédite aucune durée inconnue. La carte reprend la date sauvegardée ou celle de
 compilation si elle est plus récente. Les saisons avancent avec cette date
 approximative. Le temps écoulé hors tension reste inconnu.
 
@@ -125,7 +121,7 @@ approximative. Le temps écoulé hors tension reste inconnu.
 Il a rarement soif. La fatigue n'est plus un besoin, elle suit
 l'énergie et le soir. La **bulle de pensée** occupe au moins 22 × 18 pixels, car
 un indice de 6 pixels ne mesure que 2 mm sur l'écran. Toucher la bulle ouvre le
-sac sur le bon objet. Un besoin ignoré attend sans s'aggraver.
+sac sur le bon objet. Un besoin ignoré s’efface à l’écran après 12 s. Après deux demandes sans réponse, Mousse peut prendre une baie ou boire la rosée seul. Cela repousse le besoin sans créditer de journée de soin. Le cœur invite à caresser et la lune à ouvrir le sac sur le plaid.
 
 ### Les petites scènes libres
 
@@ -135,13 +131,13 @@ sac sur le bon objet. Un besoin ignoré attend sans s'aggraver.
   Une caresse le détend et met fin à la blague.
 - **Mémoire.** Après deux visites distinctes où on le trouve, Mousse peut
   se cacher dès les retrouvailles, après au moins trois heures d’absence.
-  Cette fois, la cachette remplace l’invitation. Une histoire, un besoin,
+  Cette fois, la cachette remplace l’invitation. Un besoin,
   une surprise ou une évolution passent en premier et reportent la blague.
   La mémoire reste en sauvegarde. Les animations en cours s’arrêtent au repos.
 - **Gobelet.** Après un débordement, redresser la boîte laisse une flaque
   six secondes. Un toucher fait jaillir des gouttes. Mousse répond de
   l’autre côté 650 ms plus tard.
-- **Bateau.** Sous la pluie, le bateau de l’étagère se pose sur l’eau quand
+- **Bateau.** Sous la pluie, le bateau en bas à gauche rejoint la flaque quand
   on le touche. L’inclinaison le déplace pendant douze secondes. Mousse le
   suit des yeux et le range. Le mouvement ne déclenche aucun bercement.
 - **Chapeau.** Un souffle le fait glisser sur un œil. Un toucher le remet
@@ -179,19 +175,10 @@ plus grosse, une étoile. Les petites restent jouables jusqu’à leur envol.
 
 - **Le hoquet.** Il sursaute toutes les 2 s. Trois remèdes marchent : le
   surprendre avec un coucou, le faire boire, ou le bercer. Il passe seul en une
-  minute. Cela remplace le bobo et le pansement.
+  minute. Le pansement sert à se déguiser.
 - **La plume.** Elle se pose sur son nez. On souffle. Sinon il éternue.
 - **La visite.** Une abeille, un escargot ou une coccinelle passe. On la touche,
   elle fait un tour.
-
-### Les histoires
-
-Après une longue absence, ou tous les sept jours partagés tant que l'étagère
-n'est pas pleine, Mousse a fait quelque chose. Il en garde un **souvenir**, posé sur une étagère derrière lui. C'est la collection du jeu,
-visible sans menu. L'ordre est tiré au sort, sans doublon : une écharpe tricotée,
-une fleur dans un dé à coudre, une guirlande, un coquillage, un bateau en papier,
-une lanterne. La lanterne reste utilisable la nuit. Une fois les six trouvés,
-il change leur arrangement.
 
 ### Les instants calmes
 
@@ -205,37 +192,11 @@ Glissez vers le haut ou le bas pour changer d’objet. Un glissement trop
 court ramène l’objet à sa place. Seul un appui bref au centre permet de
 l’offrir. Pendant le sommeil, le plaid est seul dans le sac.
 
-Douze objets, chacun avec son geste, son effet et sa trace.
+Le [tableau des treize objets](mode-emploi.md#le-sac) précise leurs effets et leurs seuils. L’eau et la baie sont libres. Le pansement se porte comme un vêtement. Le plaid réduit le bercement de dix à quatre demi-balancements.
 
-| Objet | Geste | Ce qui se passe | Trace |
-|---|---|---|---|
-| **Gobelet** | Pencher pour boire, redresser pour arrêter | Il aspire à la paille. Trop, il patauge et ça le fait rire | Terre foncée pendant 6 h |
-| **Baie** | La faire rouler jusqu'à lui | Il la gobe | Toutes les trois baies, il crache une graine qui fleurit le lendemain |
-| **Gâteau** | Souffler la bougie | Il gonfle comme un ballon et flotte selon l'inclinaison pendant 20 s | Moustache de crème jusqu'à la prochaine caresse |
-| **Bulles** | Souffler | Le jeu des bulles | |
-| **Bille** | Pencher | Le jeu de la bille | Elle reste près du pot |
-| **Couverture** | Toucher, puis bercer | Il s'endort | Il dort encore au retour |
-| **Chapeau** | Toucher | Il le porte, à partir de la première branche | Il le garde |
-| **Lanterne** | Toucher, la nuit | Lumière chaude, deux lucioles | Elle reste allumée |
-| **Lunettes** | Incliner la boîte | Le reflet glisse sur les verres | Il les remet au réveil |
-| **Bonnet** | Toucher le pompon | Il rebondit et Mousse rit | Il remplace le chapeau |
-| **Écharpe** | Souffler | Le bout rayé flotte au vent | Il la garde |
-| **Ballon** | Toucher pour l'offrir, puis incliner, souffler ou tapoter | Il flotte au bout d'un ruban et Mousse rit quand il rebondit | Il reste attaché au pot pendant 36 h |
+Les deux réserves affichent leur quantité, y compris à zéro. Un premier gâteau est disponible au départ. Chaque matin franchi à 6 h ajoute une part, dans la limite de deux. On dépense la part à l’extinction de la bougie. Terminer un jeu donne un ballon si le sac et le pot sont libres. Il reste dans le sac sans limite, puis flotte 36 h après son utilisation. Sa place commence par un point d’interrogation et reste connue après la première découverte.
 
-Un mini-jeu terminé dépose un ballon dans le sac s'il n'y en a ni dans le sac
-ni au pot. Il attend aussi longtemps qu'on veut. Les 36 heures commencent
-au moment du cadeau. Pendant les six dernières heures, il descend peu à peu
-et rapetisse. Sa disparition ne change ni l'humeur ni la croissance.
-
-Le gâteau se reconstitue en un jour. La baie et l'eau sont toujours là.
-Le sac ne montre que les objets disponibles. Trois jours partagés, même
-espacés, donnent le bonnet. La première branche donne le chapeau et les
-lunettes. Trouver l'écharpe ou la lanterne sur l'étagère permet de s'en servir.
-
-À l'ouverture, le sac présente une fois chaque cadeau en attente
-(bonnet, lunettes, écharpe ou ballon). Si Mousse a besoin d'un soin ou dort, la surprise attend.
-On peut remettre ou retirer chaque vêtement à volonté. Bonnet et chapeau occupent
-la même place. Les lunettes et l'écharpe vont avec les deux.
+Le premier geste libre de chacune des cinq dernières journées avec un tel geste influe sur le salut. Un geste répété au moins trois fois peut être imité à un retour calme. L’imitation laisse passer deux visites avant de revenir.
 
 ### Ses goûts
 
@@ -249,8 +210,9 @@ accepte quand même. Le jeu ne l'explique jamais.
 | Stade | Âge minimum | Jours de visite |
 |---|---:|---:|
 | Première branche | 14 jours | 4 |
-| Première fleur | 42 jours | 12 |
-| Bouquet | 90 jours | 24 |
+| Première fleur | 42 jours | 10 |
+| Bouquet | 90 jours | 16 |
+| Fruit | 150 jours | 24 |
 
 Une réponse à son invitation, une caresse, des chatouilles, une danse,
 un coucou, une bouchée, une gorgée ou un bercement jusqu’au sommeil comptent
@@ -259,7 +221,9 @@ l’initiative sans attendre de demande. Le changement de stade se joue pendant 
 l'enfant. Un cactus d'une ancienne sauvegarde garde le stade déjà atteint.
 Dans les jeux, le premier échange de bille, le premier pas de l’escargot,
 un coucou réussi ou une bulle éclatée suffit à compter le jour. L’icône
-pour rejouer mémorise le dernier jeu terminé.
+pour rejouer reste disponible cinq secondes.
+
+Le premier soin qui remplit les deux conditions prépare une évolution. La scène attend la fin de l’activité ou le réveil si nécessaire. Au cinquième stade, le fruit devient mûr sur trois journées de soin, puis Mousse le tend. Toucher le fruit libère des graines et laisse une fleur jusqu’au lendemain. Sept nouvelles journées de soin permettent de recommencer.
 
 Pendant le temps libre, la première branche devient une patte qui répond au
 « tape m’en cinq ». Toucher la fleur du haut ou souffler sans chapeau fait apparaître
@@ -273,7 +237,7 @@ le temps. Les gestes rapprochés déclenchent une explosion de cœurs ou d’ét
 
 Neuf sons courts, synthétisés sans fichier, doux et sans stridence : coucou,
 miam, plic, rire, pop, hic, bâillement, bravo, et une berceuse originale de huit
-notes. Le réglage muet est sauvegardé.
+notes. Quatre petites mélodies marquent aussi les évolutions, avec une note de plus à chaque stade. Le réglage muet est sauvegardé.
 
 ## Sur la carte
 
@@ -297,7 +261,7 @@ Vérifiable sur Mac, avec une horloge simulée :
   seul le matin.
 - Chaque geste est reconnu sur une trace simulée, et pas confondu : bercer n'est
   pas secouer, tapoter n'est pas caresser, poser la boîte n'est rien.
-- Une absence de 30 jours donne une histoire, pas une suite de demandes.
+- Une absence de 30 jours donne au plus une demande. La commande `--seasons` vérifie les quatre évolutions et la maturité du fruit sur six mois.
 
 Vérifiable seulement sur la carte : cadence, mémoire, seuils du souffle et du
 bercement, volume, autonomie.

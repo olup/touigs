@@ -15,16 +15,14 @@ dépendances avec `brew install sdl2 pkgconf uv`. Le premier lancement télécha
 Jet et le modèle du panda utilisés par le simulateur.
 
 - `make cactus` lance la partie normale avec sauvegarde.
-- `make playground` ouvre une partie d'essai indépendante, sans lecture ni
-  écriture de la sauvegarde. Les touches de la rangée **1 à 4** relancent
-  l'essai à chaque âge. On commence au bouquet. Essayez **F**, puis touchez
-  les trois lucioles. **J** avance de quatre heures pour essayer les
-  retrouvailles. **B** prépare une visite sous la pluie avec un bateau.
-  Touchez-le en haut à gauche et penchez la boîte avec les flèches.
+- `make playground` ouvre un essai à part, sans lecture ni écriture de votre sauvegarde.
+  **1 à 5** choisissent un âge. **J** avance de quatre heures, **D** d’un jour et **W** d’une semaine.
+  **B** prépare le bateau sous la pluie. Touchez-le en bas à gauche.
+- **V** simule les visites quotidiennes jusqu’au seuil suivant. Attendez la fin du salut,
+  puis caressez Mousse pour le voir grandir. Répétez jusqu’au fruit et utilisez **D**
+  suivi d’une caresse deux fois pour le faire mûrir. Le titre de la fenêtre
+  indique l’âge et les journées de soin.
 
-Mousse vous accueille, puis propose un moment par
-visite espacée d’au moins trois heures. Touchez sa bulle pour l’aider ou
-jouer. Après une longue absence, regardez le souvenir sur son étagère.
 Le [mode d'emploi](docs/mode-emploi.md) explique comment jouer, sur la boîte
 et sur Mac. Les [règles du jeu](docs/gameplay.md) décrivent les gestes, les objets et
 les quatre mini-jeux.
@@ -43,9 +41,10 @@ les quatre mini-jeux.
 Dans le sac, glissez vers le haut ou le bas pour changer d’objet.
 Relâchez, puis touchez le centre pour l’utiliser. Penchez la boîte pour faire rouler la
 baie ou l’aider à boire à la paille. Bercez Mousse avec sa couverture pour le coucher.
-Le gâteau revient après 24 h. Le bonnet arrive au troisième jour partagé,
-le chapeau et les lunettes à la première branche. L’écharpe et la lanterne
-se gagnent sur l’étagère. Touchez à nouveau un accessoire dans le sac pour
+Une part de gâteau revient chaque matin à 6 h. Le pansement est disponible
+dès le début. Le bonnet arrive à trois jours de soin, les lunettes à cinq.
+La branche donne le chapeau, la fleur l’écharpe et le bouquet la lampe.
+Touchez à nouveau un accessoire dans le sac pour
 l’enlever. La tenue reste en mémoire entre deux visites.
 Terminez un mini-jeu pour gagner un ballon. Une fois offert, il flotte au bout
 d'un ruban pendant 36 h. Touchez-le pour le faire rebondir.
@@ -54,14 +53,14 @@ Le simulateur prend l’heure locale du Mac pour la lumière et la météo.
 Quand l’heure est inconnue, penchez la boîte pour placer le soleil puis
 gardez-la immobile deux secondes, ou touchez le symbole voulu. Mousse conserve l’âge, les jours
 partagés et les traces dans `cactus.progress` dans le dossier de données
-Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v6` passent au
-format `cactus-v7` à l’enregistrement. Le simulateur verrouille la partie
+Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v7` passent au
+format `cactus-v8` à l’enregistrement. La copie précédente reste dans `cactus.progress.before-v8.N`. Le simulateur verrouille la partie
 et met les fichiers illisibles de côté sous `cactus.progress.bak.N`.
 
 ### Aperçus et vérifications du cactus
 
 Appuyez sur **G** dans le simulateur pour afficher la première branche.
-Les appuis suivants montrent la première fleur, le bouquet, puis la pousse.
+Les appuis suivants montrent la première fleur, le bouquet, le fruit puis la pousse.
 Le cycle reprend à la première branche. **N** change la lumière, **P** montre
 la pluie, **H** la neige, **U** le ciel d’été et **T** la faim ou la soif.
 Appuyez sur **R** pour revenir à la partie. Les aperçus laissent la progression intacte.
@@ -70,6 +69,8 @@ Compilez le simulateur avec `make build/mousse-panda`.
 
 - `make check-panda` joue les traces synthétiques du cactus, vérifie les
   sauvegardes, mesure la mémoire de `World` et vérifie le rendu du panda.
+- `./build/mousse-panda --seasons` simule 180 jours à quatre fréquences de visite
+  et vérifie les dates des transformations et du premier cadeau.
 - `./build/mousse-panda --life` imprime le calendrier des moments sur 28
   jours, un retour après 30 jours et deux rythmes occasionnels sur 91 jours.
 - `make check-board` teste les entrées, la synthèse audio et les reprises de

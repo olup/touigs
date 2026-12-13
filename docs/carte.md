@@ -113,8 +113,10 @@ Waveshare. Commence sur USB, batterie débranchée.
    PWR. Le jeu doit retrouver sa sauvegarde et redemander l'heure. Si le
    firmware indique une erreur de lecture NVS, conserve la partition avant
    toute intervention. Une session qui rencontre cette erreur bloque les
-   écritures. Une sauvegarde de format illisible peut être recopiée vers une
-   clé `corrupt` numérotée ou non avant que le jeu n'en écrive une nouvelle.
+   écritures. Le jeu écrit et relit la nouvelle partie dans la clé NVS
+   `world8`. En son absence, il lit la clé historique `world` et la conserve
+   pour un retour à l’ancien firmware. Si la sauvegarde est illisible, il
+   tente une copie de secours et désactive les écritures pour la session.
 6. Avec la batterie branchée, relève `BAT_ADC` et `GPIO1_mV` en série.
    `BAT_ADC` est le compte ADC brut. `GPIO1_mV` mesure la broche après le
    pont diviseur. Compare la tension de la broche et celle de la batterie au

@@ -11,7 +11,8 @@ int main() {
     assert(synth.next_sample() == 0);
 
     for (auto sound : {Sound::peekaboo, Sound::munch, Sound::drop, Sound::laugh, Sound::pop,
-                       Sound::hiccup, Sound::yawn, Sound::cheer, Sound::lullaby}) {
+                       Sound::hiccup, Sound::yawn, Sound::cheer, Sound::lullaby, Sound::branch, Sound::bloom,
+                       Sound::bouquet, Sound::fruit}) {
         assert(synth.start(sound));
         unsigned samples = 0;
         unsigned audible = 0;
@@ -28,5 +29,5 @@ int main() {
         assert(std::abs(previous) < 100);
         assert(synth.next_sample() == 0);
     }
-    std::puts("Audio: neuf clips, amplitude douce et transitions bornees");
+    std::puts("Audio: treize clips, amplitude douce et transitions bornees");
 }

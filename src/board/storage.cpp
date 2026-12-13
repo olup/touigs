@@ -22,7 +22,9 @@ namespace board {
 namespace {
 
 constexpr char save_namespace[] = "cactus";
-constexpr char world_key[] = "world";
+// Leave the previous firmware's save untouched, including during the first v8 commit.
+constexpr char world_key[] = "world8";
+constexpr char legacy_key[] = "world";
 constexpr size_t max_save_bytes = 20 * 1024; // Entire default NVS partition.
 
 class Storage {
@@ -57,7 +59,12 @@ LoadedSave load() {
     if (storage.result != ESP_OK) return read_error(storage.result);
 
     size_t size = 0;
-    auto error = nvs_get_blob(storage.handle, world_key, nullptr, &size);
+    const char* key = world_key;
+    auto error = nvs_get_blob(storage.handle, key, nullptr, &size);
+    if (error == ESP_ERR_NVS_NOT_FOUND) {
+        key = legacy_key;
+        error = nvs_get_blob(storage.handle, key, nullptr, &size);
+    }
     if (error == ESP_ERR_NVS_NOT_FOUND) return {State::absent, {}};
     if (error == ESP_ERR_NVS_TYPE_MISMATCH) return {State::unreadable, {}};
     if (error != ESP_OK) return read_error(error);
@@ -65,7 +72,7 @@ LoadedSave load() {
     if (size > max_save_bytes) return read_error(ESP_ERR_NVS_INVALID_LENGTH);
 
     touig::Save bytes(size);
-    error = nvs_get_blob(storage.handle, world_key, bytes.data(), &size);
+    error = nvs_get_blob(storage.handle, key, bytes.data(), &size);
     if (error != ESP_OK) return read_error(error);
     if (size != bytes.size()) return read_error(ESP_ERR_NVS_INVALID_LENGTH);
     const auto state = touig::World::readable(bytes) ? State::readable : State::unreadable;
@@ -73,13 +80,17 @@ LoadedSave load() {
 }
 
 bool store(const touig::Save& save) {
-    if (save.empty()) return false;
+    if (save.empty() || !touig::World::readable(save)) return false;
     const Storage storage(NVS_READWRITE);
     if (storage.result != ESP_OK) {
         Serial.printf("NVS ouverture: %s\n", esp_err_to_name(storage.result));
         return false;
     }
-    return write_blob(storage.handle, world_key, save) == ESP_OK;
+    if (write_blob(storage.handle, world_key, save) != ESP_OK) return false;
+    size_t size = save.size();
+    touig::Save check(size);
+    return nvs_get_blob(storage.handle, world_key, check.data(), &size) == ESP_OK &&
+           size == save.size() && check == save;
 }
 
 bool preserve(const touig::Save& save) {

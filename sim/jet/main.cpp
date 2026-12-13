@@ -187,7 +187,7 @@ void export_demo(Panda& panda) {
 
 template <typename OnEvent, typename Draw, typename Tick = void (*)(uint32_t)>
 void play_window(const char* title, OnEvent on_event, Draw draw,
-                 Tick tick = +[](uint32_t) {}, unsigned display_ms = frame_ms) {
+                 Tick tick = +[](uint32_t) {}, unsigned display_ms = frame_ms, const std::string* status = nullptr) {
     require(SDL_Init(SDL_INIT_VIDEO) == 0, SDL_GetError());
     struct SDLSession { ~SDLSession() { SDL_Quit(); } } session;
     std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
@@ -209,6 +209,7 @@ void play_window(const char* title, OnEvent on_event, Draw draw,
 
     const uint32_t opened = SDL_GetTicks();
     uint32_t last_frame = 0 - display_ms;
+    std::string current_title = title;
     for (;;) {
         const uint32_t now = SDL_GetTicks() - opened;
         SDL_Event event;
@@ -219,6 +220,10 @@ void play_window(const char* title, OnEvent on_event, Draw draw,
             on_event(event, now);
         }
         tick(now);
+        if (status && !status->empty() && *status != current_title) {
+            current_title = *status;
+            SDL_SetWindowTitle(window.get(), current_title.c_str());
+        }
         if (now - last_frame >= display_ms) {
             const auto& frame = draw(now);
             require(SDL_UpdateTexture(texture.get(), nullptr, frame.data(), size * sizeof(uint16_t)) == 0,
@@ -286,7 +291,17 @@ touig::Save load_cactus(const std::filesystem::path& path) {
             throw read_error(errno);
         }
     }
-    if (!contents.empty() && touig::World::readable(contents)) return contents;
+    if (!contents.empty() && touig::World::readable(contents)) {
+        if (contents[8] != '8') {
+            // The next atomic rename replaces the directory entry, not this inode.
+            for (size_t i = 1;; ++i) {
+                const auto backup = path.string() + ".before-v8." + std::to_string(i);
+                if (link(path.c_str(), backup.c_str()) == 0) break;
+                if (errno != EEXIST) throw read_error(errno);
+            }
+        }
+        return contents;
+    }
 
     for (size_t copy = 1;; ++copy) {
         auto backup = path;
@@ -310,6 +325,9 @@ void save_cactus(const std::filesystem::path& path, const touig::Save& bytes) {
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     out.close();
     require(out.good(), "Impossible d’enregistrer la progression du cactus");
+    std::ifstream verify(temporary, std::ios::binary);
+    const touig::Save check(std::istreambuf_iterator<char>{verify}, {});
+    require(check == bytes && touig::World::readable(check), "Sauvegarde temporaire non vérifiable");
     std::filesystem::rename(temporary, path);
 }
 
@@ -487,7 +505,10 @@ public:
     void key(SDL_Keycode key) {
         using namespace touig::detail;
         switch (key) {
-            case SDLK_g: view_.growth = static_cast<Growth>((static_cast<unsigned>(view_.growth) + 1) % 4); break;
+            case SDLK_g:
+                view_.growth = static_cast<Growth>((static_cast<unsigned>(view_.growth) + 1) % mousse::cactus::growth_stages);
+                view_.ripeness = view_.growth == Growth::fruit ? 3 : 0;
+                break;
             case SDLK_n: view_.light = static_cast<Light>((static_cast<unsigned>(view_.light) + 1) % 4); break;
             case SDLK_p: view_.weather = view_.weather == Weather::rain ? Weather::clear : Weather::rain; break;
             case SDLK_h: view_.weather = view_.weather == Weather::snow ? Weather::clear : Weather::snow; break;
@@ -513,15 +534,16 @@ private:
 std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {
     using namespace touig::detail;
     const touig::Clock clock{now, local_seconds()};
+    if (!stage) return std::make_unique<touig::World>(clock);
     auto sample = Session(clock, {}).state();
     sample.growth = static_cast<Growth>(stage);
-    // Keep the first age bare. Later ages can try the complete wardrobe.
-    if (stage) {
-        sample.visit_days = 4;
-        sample.packed_balloon = true;
-        sample.memories = Record{}.memories;
-        sample.memory_count = 1;
-    }
+    const auto& goal = milestones[stage - 1];
+    sample.visit_days = std::max(goal.days, 5u);
+    sample.last_visit_day = goal.age / day;
+    sample.clock.observed_at = sample.last_visit = sample.last_moment = goal.age;
+    sample.clock.needs_at = {goal.age + 3 * day, goal.age + 4 * day, goal.age};
+    sample.knows_balloon = sample.packed_balloon = true;
+    if (sample.growth == Growth::fruit) sample.fruit_days = 3;
     sample.moment = Moment::free;
     sample.tick = 3'100; // Skip the greeting so the new gestures work immediately.
     sample.last_input = sample.tick;
@@ -536,7 +558,7 @@ void play_cactus(bool practice) {
     std::filesystem::path path;
     std::unique_ptr<touig::World> world;
     if (practice) {
-        world = practice_world(0, 3);
+        world = practice_world(0, 0);
     } else {
         const std::unique_ptr<char, decltype(&SDL_free)> directory(SDL_GetPrefPath("Mousse", "Mousse"), SDL_free);
         require(directory != nullptr, SDL_GetError());
@@ -557,7 +579,17 @@ void play_cactus(bool practice) {
     constexpr uint32_t sample_every = 15;
     uint32_t last_update = 0 - sample_every;
     bool asleep = false;
-    play_window(practice ? "Touigs · Essai · 1–4 âge · J visite · B bateau · M sac"
+    std::string status;
+    const auto show_status = [&] {
+        if (!practice) return;
+        const auto record = touig::detail::decode(world->save()).value();
+        constexpr const char* names[] = {"Pousse", "Branche", "Fleur", "Bouquet", "Fruit"};
+        status = std::string("Essai · ") + names[static_cast<unsigned>(record.growth)] + " J+" +
+            std::to_string((record.clock.observed_at - record.clock.born_at) / day) + " · " +
+            std::to_string(record.visit_days) + " j de soin · V étape · D +1j · M sac";
+    };
+    show_status();
+    play_window(practice ? "Touigs · Essai · 1–5 âge · V étape · D jour · M sac"
                          : "Touigs · M sac · S secousse · F souffle · C coucou · K muet",
         [&](const SDL_Event& event, uint32_t now) {
             if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
@@ -574,8 +606,9 @@ void play_cactus(bool practice) {
             if (event.type == SDL_KEYDOWN && !event.key.repeat) {
                 const auto key = event.key.keysym.sym;
                 const bool age_key = event.key.keysym.scancode >= SDL_SCANCODE_1 &&
-                                     event.key.keysym.scancode <= SDL_SCANCODE_4;
-                if (practice && (age_key || key == SDLK_j || key == SDLK_b)) {
+                                     event.key.keysym.scancode <= SDL_SCANCODE_5;
+                if (practice && (age_key || key == SDLK_j || key == SDLK_b || key == SDLK_d ||
+                                 key == SDLK_w || key == SDLK_v)) {
                     preview.key(SDLK_r);
                     audio.clear();
                     s = {};
@@ -588,33 +621,28 @@ void play_cactus(bool practice) {
                         world = practice_world(now, event.key.keysym.scancode - SDL_SCANCODE_1);
                     } else {
                         using namespace touig::detail;
-                        auto sample = decode(world->save()).value();
-                        // Move the practice clock only. Keep the saved-game clock untouched.
-                        const auto next = sample.clock.last_system_at + 4 * hour;
+                        auto saved = world->save();
+                        auto next = decode(saved)->clock.last_system_at;
+                        if (key == SDLK_v) {
+                            saved = practice_visits(saved, next);
+                        } else {
+                            next += key == SDLK_w ? 7 * day : key == SDLK_d ? day : 4 * hour;
+                        }
                         placed = next;
                         placed_at = now;
-                        sample.ended = 1;
-                        sample.clock.asleep = false;
-                        sample.blanket = 0;
-                        // Leave the welcome free for the reunion trick.
-                        sample.clock.observed_at += 4 * hour;
-                        sample.clock.last_system_at = next;
-                        sample.last_moment = sample.clock.observed_at;
-                        sample.has_moment = 1;
                         if (key == SDLK_b) {
+                            auto sample = Session({now, next}, saved).state();
+                            sample.clock.asleep = sample.blanket = 0;
+                            sample.moment = Moment::rainwatch;
+                            sample.weather = Weather::rain;
                             sample.has_date = 1;
                             sample.local_day = next / day;
-                            sample.weather = Weather::rain;
-                            sample.memories = Record{}.memories;
-                            std::swap(sample.memories[0], sample.memories[4]);
-                            if (sample.growth != Growth::sprout) {
-                                std::swap(sample.memories[1], sample.memories[4]);
-                                sample.memory_count = 2;
-                            } else sample.memory_count = 1;
-                            sample.last_visit = sample.last_moment;
+                            sample.tick += 3100;
+                            saved = encode(sample);
                         }
-                        world = std::make_unique<touig::World>(touig::Clock{now, next}, encode(sample));
+                        world = std::make_unique<touig::World>(touig::Clock{now, next}, saved);
                     }
+                    show_status();
                     return;
                 }
                 preview.key(key);
@@ -657,14 +685,17 @@ void play_cactus(bool practice) {
                 placed = result.set_clock;
                 placed_at = now;
             }
-            if (!practice && result.save) save_cactus(path, world->save());
+            if (result.save) {
+                if (practice) show_status();
+                else save_cactus(path, world->save());
+            }
             if (pending_release) {
                 s.finger.reset();
                 pending_release.reset();
             }
             s.bag = s.mute = s.rest = false;
             asleep = result.sleep;
-        }, 50);
+        }, 50, practice ? &status : nullptr);
     if (!practice) save_cactus(path, world->save());
 }
 
@@ -674,6 +705,7 @@ int main(int argc, char** argv) {
     try {
         const auto command = argc == 2 ? std::string_view(argv[1]) : std::string_view();
         if (command == "--cactus" || command == "--playground") play_cactus(command == "--playground");
+        else if (command == "--seasons") touig_seasons();
         else if (command == "--life") touig_life();
         else if (command == "--scenes-frames") touig_scenes();
         else if (command == "--check") {

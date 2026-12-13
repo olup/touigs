@@ -308,7 +308,8 @@ void petting_heart(Frame& f, int x, int y, bool large) {
 }
 
 void petting_hearts(Frame& f, const View& v, int x) {
-    constexpr int tops[] = {23, 20, 20, 18};
+    constexpr int tops[] = {23, 20, 20, 18, 17};
+    static_assert(std::size(tops) == growth_stages);
     const int top = tops[static_cast<unsigned>(v.growth)];
     for (size_t i = 0; i < v.rising_hearts.size(); ++i) {
         if (!v.rising_hearts[i]) continue;
@@ -386,38 +387,31 @@ void bubble(Frame& f, Point p, int r, bool prize) {
     if (prize) star(f, p);
 }
 
-void memory_sprite(Frame& f, Memory item, Point p, int scale = 1) {
-    const int x = p.x - 5 * scale;
-    const int y = p.y - 5 * scale;
-    switch (item) {
-        case Memory::scarf:
-            sprite(f, x, y, {"..111111..", ".12222221.", ".12....21.", ".12222221.", "..1112321.",
-                              "...12321..", "..1322121.", "..1221.131", ".1321..111", ".1.1...1.1"},
-                   {0x3953, 0x7d7e, 0xdebf}, scale);
-            break;
-        case Memory::thimble:
-            sprite(f, x, y, {".....2....", "...22222..", "....232...", ".....3....", "...3.3....",
-                              "....33....", "...11111..", "...14141..", "...11111..", "....111..."},
-                   {0x9dd8, 0xe453, 0x6490, 0xc71b}, scale);
-            break;
-        case Memory::garland:
-            sprite(f, x, y, {"1........1", "111....111", ".21211212.", ".22233222.", "..2.333.2.",
-                              ".....3...."}, {0x8550, 0xdb12, honey}, scale);
-            break;
-        case Memory::shell:
-            sprite(f, x, y, {"...1111...", "..122321..", ".13232321.", ".12323221.", ".13232321.",
-                              "..123321..", "...1111..."}, {0xbc72, 0xf639, 0xdecf}, scale);
-            break;
-        case Memory::boat:
-            sprite(f, x, y, {"....1.....", "....11....", "...1211...", "...12211..", "..122221..",
-                              "1111111111", ".23323332.", "..222222..", "...1111..."}, {0x95b6, paper, 0xbebd}, scale);
-            break;
-        case Memory::lantern:
-            sprite(f, x + scale, y + scale, {"...111...", "..1...1..", "..11111..", ".1122211.",
-                                             ".1233321.", ".1233321.", ".1122211.", "..11111.."},
-                   {0x9b66, 0xe4ce, honey}, scale);
-            break;
+void paper_boat(Frame& f, Point p) {
+    sprite(f, p.x - 5, p.y - 5, {"....1.....", "....11....", "...1211...", "...12211..", "..122221..",
+           "1111111111", ".23323332.", "..222222..", "...1111..."}, {0x248e, paper, 0xf3b4});
+}
+
+void prickly_pear(Frame& f, Point p, unsigned phase, int scale = 1) {
+    const uint16_t skin[] = {0, 0x9e27, 0xfcec, 0xfb51};
+    sprite(f, p.x - 6 * scale, p.y - 7 * scale,
+        {"...22..222..","....2122....","...111111...","..13333331..",".1344333331.",".1343332331.",
+         ".1333233331.",".1333333231.",".1332333331.","..13333231..","..13333331..","...133331...","....1111...."},
+        {0xb16a, 0x4ca9, skin[phase], 0xff99}, scale);
+}
+
+void embroidery(Frame& f, Point p, Growth stage) {
+    if (stage == Growth::fruit) {
+        sprite(f, p.x - 2, p.y - 3, {"1...1",".111.","23332","23332",".222."}, {0x970e, blush, 0xff8e});
+        return;
     }
+    const int x = p.x, y = p.y;
+    line(f, {x, y}, {x, y+2}, 0xbff5);
+    pixel(f, x-1, y-1, 0xbff5);
+    pixel(f, x+1, y-1, 0xbff5);
+    if (stage >= Growth::branch) line(f, {x-2,y}, {x,y+1}, 0xbff5);
+    if (stage >= Growth::blossom) star(f, {x,y-1}, 0xfe55);
+    if (stage >= Growth::bouquet) for (int dx : {-3,3}) pixel(f, x+dx, y, 0xf994);
 }
 
 void rain_pixel(Frame& frame, Point point, const RainPalette& palette, uint16_t color) {
@@ -575,26 +569,7 @@ void horizon(Frame& f, const View& v, unsigned frame, Point shadow_center) {
     else if (v.weather == Weather::snow) draw_snow(f, dark ? night_snow : day_snow, frame);
     else if (v.weather == Weather::partly_cloudy) draw_clouds(f, sky, dark, frame);
 
-    if (v.memory_count) {
-        // Leave the crown free when the bouquet sways beneath the keepsakes.
-        for (int shelf = 0; shelf < 2; ++shelf) {
-            const int count = std::min(3, int(v.memory_count) - shelf * 3);
-            if (count <= 0) break;
-            const int x = shelf_x[shelf * 3] - 5;
-            rect(f, x, 14, 10 * count + 1, 2, dark ? 0x7b10 : 0xb48e);
-            rect(f, x + 3, 16, 2, 2, dark ? 0x630e : 0xa40d);
-            rect(f, x + 10 * count - 4, 16, 2, 2, dark ? 0x630e : 0xa40d);
-        }
-        for (size_t i = 0; i < v.memory_count; ++i) {
-            if (v.trick != Trick::boat || v.memories[i] != Memory::boat)
-                memory_sprite(f, v.memories[i], {shelf_x[i], 9});
-        }
-        if (v.moment == Moment::story) {
-            const int x = shelf_x[v.memory_count - 1];
-            star(f, {x, 3});
-            star(f, {std::min(x + 5, 76), 7}, paper);
-        }
-    } else if (v.weather != Weather::snow && v.weather != Weather::rain) {
+    if (v.weather != Weather::snow && v.weather != Weather::rain) {
         if (dark) {
             moon(f, {68, 11});
             for (const Point p : {Point{12, 13}, Point{22, 7}, Point{57, 14}}) pixel(f, p.x, p.y, honey);
@@ -627,10 +602,10 @@ void draw_balloon(Frame& f, const View& v, unsigned frame, Point anchor) {
     pixel(f, p.x - r + 2, p.y - r + 3, paper);
 }
 
-void draw_label(Frame& frame, std::u32string_view name) {
-    constexpr int bag_label_y = 66;
+void draw_label(Frame& frame, std::u32string_view name, int scale = 2, int bag_label_y = 66, int center = 40) {
     struct Glyph { char32_t letter; std::array<uint8_t, 5> rows; int width = 3; };
     static constexpr Glyph glyphs[] = {
+        {U'J', {7, 1, 1, 5, 2}}, {U'X', {5, 5, 2, 5, 5}},
         {U'A', {2, 5, 7, 5, 5}}, {U'Â', {2, 5, 7, 5, 5}}, {U'B', {6, 5, 6, 5, 6}},
         {U'C', {3, 4, 4, 4, 3}}, {U'D', {6, 5, 5, 5, 6}}, {U'H', {5, 5, 7, 5, 5}},
         {U'É', {7, 4, 6, 4, 7}}, {U'E', {7, 4, 6, 4, 7}}, {U'G', {3, 4, 5, 5, 3}}, {U'M', {17, 27, 21, 17, 17}, 5},
@@ -639,7 +614,6 @@ void draw_label(Frame& frame, std::u32string_view name) {
         {U'S', {3, 4, 2, 1, 6}}, {U'T', {7, 2, 2, 2, 2}}, {U'U', {5, 5, 5, 5, 7}}, {U'V', {5, 5, 5, 5, 2}},
     };
     constexpr uint16_t ink = 0x29a8;
-    constexpr int scale = 2;
     const auto get_glyph = [&](char32_t letter) {
         return std::find_if(std::begin(glyphs), std::end(glyphs),
                             [letter](const Glyph& g) { return g.letter == letter; });
@@ -649,7 +623,7 @@ void draw_label(Frame& frame, std::u32string_view name) {
         const auto glyph = get_glyph(letter);
         if (glyph != std::end(glyphs)) width += glyph->width * scale + 1;
     }
-    int left = (size - width + 1) / 2;
+    int left = center - width / 2;
     for (const auto letter : name) {
         const auto glyph = get_glyph(letter);
         if (glyph == std::end(glyphs)) continue;
@@ -706,8 +680,7 @@ void turning_box(Frame& f, Point p, unsigned frame) {
 }
 
 void thought(Frame& f, const View& v, unsigned frame) {
-    const bool need = is_need(v.moment);
-    if (!need && !is_invitation(v.moment)) return;
+    const bool need = !is_invitation(v.moment);
     const auto [x, y] = thought_center;
     const int w = thought_width;
     const int h = thought_height;
@@ -716,6 +689,13 @@ void thought(Frame& f, const View& v, unsigned frame) {
     disk(f, {x - 11, y + 12}, 2, 2, paper);
     pixel(f, x - 15, y + 14, paper);
     switch (v.moment) {
+        case Moment::cuddle:
+            sprite(f, x - 7, y - 6, {".11.11.","1211111","1111111",".11111.","..111..","...1..."}, {0xec12,0xff59}, 2);
+            break;
+        case Moment::bedtime:
+            disk(f, {x,y}, 9, 9, night.sky);
+            moon(f, {x,y});
+            break;
         case Moment::thirst: drop(f, {x, y}, 2); break;
         case Moment::hunger:
             sprite(f, x - 8, y - 8, {"....33...", "...33....", "..11211..", ".1121111.",
@@ -770,11 +750,9 @@ void water_play(Frame& f, const View& v, unsigned frame) {
     if (sailing) {
         const int x = boat_x(v);
         const int bob = Renderer::lookupSinI(int(frame % 42) * 360 / 42) * 2 / unit;
-        const int slot = int(std::find(v.memories.begin(), v.memories.end(), Memory::boat) - v.memories.begin());
-        const int dock = slot < int(shelf_x.size()) ? shelf_x[slot] : 40;
         const int progress = std::clamp(std::min(age, remaining), 0, 650);
-        const Point boat{dock + (x - dock) * progress / 650, 9 + (58 + bob) * progress / 650};
-        memory_sprite(f, Memory::boat, boat);
+        const Point boat{boat_dock.x + (x - boat_dock.x) * progress / 650, boat_dock.y + (3 + bob) * progress / 650};
+        paper_boat(f, boat);
         if (progress == 650) rect(f, x - 5, boat.y + 4, 10, 1, paper);
     } else if (v.side && age < 1'250) {
         const int phase = age < 650 ? age : age - 650;
@@ -823,7 +801,12 @@ void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth
             if (t % 20 < 12) bubble(f, {68, 47}, 5, false);
         }
         for (size_t i = 0; i < v.bubbles.size(); ++i) {
-            if (v.bubble_mask & (1u << i)) bubble(f, v.bubbles[i], i == 3 ? 9 : 5 + static_cast<int>(i), i == 3);
+            if (!(v.bubble_mask & (1u << i))) continue;
+            bubble(f, v.bubbles[i], i == 3 ? 9 : 5 + static_cast<int>(i), i == 3);
+            if (i == 1 && v.growth >= Growth::blossom) {
+                disk(f, v.bubbles[i], 2, 2, 0xff4a);
+                pixel(f, v.bubbles[i].x, v.bubbles[i].y - 1, paper);
+            }
         }
     }
     if (v.item == Item::water) {
@@ -848,6 +831,11 @@ void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth
                 pixel(f, p.x + static_cast<int>(t % 5) - 2, p.y, paper);
             }
         }
+    }
+    if (v.mood == Mood::drink && v.item == Item::none && v.mood_age < 1200) {
+        const int x = mouth.x + 11;
+        line(f, {x, mouth.y + 4}, {x + 5, mouth.y - 4}, 0xe26e);
+        star(f, {x+6, mouth.y-5}, paper);
     }
     if (v.item == Item::cake) {
         if (!v.phase) {
@@ -894,11 +882,13 @@ void wind_effect(Frame& frame, int age, int top, bool night) {
 }
 
 void personality(Frame& f, const View& v, unsigned t, Point p) {
-    if (v.moment == Moment::story && v.memory_count) {
-        const Point prize{64, 37};
-        disk(f, prize, 13, 12, 0xff5b);
-        memory_sprite(f, v.memories[v.memory_count - 1], {prize.x, prize.y + 2}, 2);
-        star(f, {73, 27});
+    if (v.boat) paper_boat(f, {boat_dock.x, boat_dock.y + int(t / 9 % 2)});
+    if (v.moment == Moment::sip || v.moment == Moment::snack) {
+        const int travel = std::clamp(int(v.scene_age) - 3000, 0, 1400);
+        const Point tip{p.x + 19 - 19 * travel / 1400, p.y - 23 + 26 * travel / 1400};
+        if (v.moment == Moment::sip) drop(f, tip, 1);
+        else sprite(f, tip.x - 3, tip.y - 3, {"...11.",".2222.","232222","222222",".2222.","..22.."},
+                    {0x660d, 0xc30c, paper});
     }
     if (v.moment == Moment::feather) {
         sprite(f, p.x + 3, p.y + 1, {".....11", "...1121", "..1121.", ".1121..", "1121...", ".11...."},
@@ -1051,7 +1041,7 @@ private:
 
 
 bool wears_beanie(const View& v) {
-    return v.beanie && !(v.mood == Mood::peek && v.variant == 1);
+    return v.beanie;
 }
 
 bool wears_hat(const View& view) {
@@ -1098,7 +1088,9 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     const auto stage = static_cast<unsigned>(v.growth);
     struct Framing { int height, width, distance, camera_y, jump, rise; };
     constexpr Framing stages[] = {{105, 51, 355, 15, 35, 46}, {161, 60, 402, 38, 35, 42},
-                                  {206, 67, 456, 74, 29, 33}, {228, 86, 505, 86, 21, 23}};
+                                  {206, 67, 456, 74, 29, 33}, {228, 86, 505, 86, 21, 23},
+                                  {244, 91, 525, 94, 19, 21}};
+    static_assert(std::size(stages) == growth_stages);
     const auto& framing = stages[stage];
     const bool thought_visible = has_thought(v);
     const bool floaty = v.item == Item::cake && v.phase != 0;
@@ -1154,12 +1146,12 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     if (v.trick == Trick::boat) turn = (40 - boat_x(v)) / 2;
     if (v.game == MiniGame::marble) turn = (40 - v.piece.x) / 2;
     if (v.trick == Trick::tickled) turn = -v.side * 8;
-    const bool crowded = thought_visible || v.memory_count;
+    const bool crowded = thought_visible;
     if (v.trick == Trick::tickled && v.trick_age > 480)
         hop -= int(std::min(v.trick_age - 480, 220u)) * 16 / 220;
     // With three flowers, a full jump and maximum tilt can otherwise
     // carry the outer petals beyond the edge of the display.
-    const bool bouquet = v.growth == Growth::bouquet;
+    const bool bouquet = v.growth >= Growth::bouquet;
     const int lean = sway - v.tilt_x / (crowded || bouquet ? 12 : 8);
     const int roll = bouquet ? std::clamp(lean, -18, 18) : lean;
     const int drift = bouquet ? 8 : floaty ? 4 : crowded ? 10 : 5;
@@ -1309,7 +1301,7 @@ Point balloon_center(const View& v, unsigned frame) {
     const int drop = std::max(0, 12 - static_cast<int>(v.balloon_left / (hour / 2)));
     const int x = 12 + swing - v.tilt_x / 10 + gust + lift / 100;
     const int y = 31 + bob + drop + lift * lift / 56000 - bounce - gust / 2;
-    return {std::clamp(x, 7, 23), std::max(v.memory_count ? 25 : 9, y)};
+    return {std::clamp(x, 7, 23), std::max(9, y)};
 }
 
 PlayTargets play_targets(const View& v, unsigned frame) {
@@ -1511,6 +1503,15 @@ void Cactus::model(Item kind, bool serving) {
     item_.vertices.clear();
     item_.triangles.clear();
     switch (kind) {
+        case Item::patch:
+            body_.color = 0xfe93;
+            trim_.color = 0xebef;
+            detail_.color = 0xa2e9;
+            box(item_, 0, 0, 0, 119, 43, 8, body_);
+            box(item_, 0, 0, -6, 48, 42, 6, trim_);
+            for (int x : {-44, -33, 33, 44})
+                for (int y : {-7, 7}) box(item_, x, y, -5, 5, 5, 4, detail_);
+            break;
         case Item::balloon:
             body_.color = 0xf24d;
             trim_.color = 0xfc10;
@@ -1700,22 +1701,30 @@ void Cactus::draw_bag(const View& v) {
         } else {
             model(kind);
         }
-        const bool flat = kind == Item::blanket || kind == Item::glasses;
+        const bool flat = kind == Item::patch || kind == Item::blanket || kind == Item::glasses;
         const Vector3 turn{13 + sway * 5 / unit, flat ? 34 * sway / unit : 16 + phase, kind == Item::blanket ? -12 : 0};
         const int cy = bag_center + offset;
         const int y = static_cast<int>((size / 2 - cy) * 368 / camera_.fovFactor);
         const int lift = kind == Item::beanie ? -31 : kind == Item::cake ? -9 : 0;
-        sun_.intensity = kind == Item::cake && !v.cake_ready ? 72 : 170;
+        const bool unknown = kind == Item::balloon && !v.knows_balloon;
+        const bool empty = (kind == Item::cake && !v.cakes) || (kind == Item::balloon && !v.packed_balloon);
+        sun_.intensity = empty ? 65 : 170;
         if (kind == Item::scarf) draw_scarf({0, y + 10, 0}, turn + Vector3{14, 0, 0}, 51, 0);
-        else render_mesh(*display, {0, y + lift, 0}, turn);
+        else render_mesh(*display, {unknown ? 500 : 0, y + lift, 0}, turn);
         scene_.setClearBuffer(false);
         for (int dy = -18; dy <= 18; ++dy) {
             if (cy + dy < 0 || cy + dy >= 60) continue;
             for (int x = -24; x <= 24; ++x) {
                 auto& out = frame_[(cy + dy) * size + 40 + x];
+                if (empty && out != background) {
+                    const unsigned light = ((out >> 11) + ((out >> 6) & 31) + (out & 31) + 115) / 8;
+                    out = uint16_t(((light + 2) << 11) | (light << 6) | (light - 2));
+                }
                 if (out == background && x * x * 9 + dy * dy * 16 <= 24 * 24 * 9) out = 0xf79c;
             }
         }
+        if (unknown) sprite(frame_, 30, cy - 14,
+            {".111.", "11.11", "...11", "..11.", "..1..", ".....", "..1.."}, {0x9969}, 4);
     };
     draw_slot(v.bag_item, v.bag_offset);
     draw_slot(v.bag_above, v.bag_offset - bag_pitch);
@@ -1736,16 +1745,42 @@ void Cactus::draw_bag(const View& v) {
     }
     rect(frame_, 0, 60, size, 20, background);
     constexpr std::u32string_view labels[] = {
-        U"EAU", U"BAIE", U"GÂTEAU", U"BULLES", U"BILLE", U"PLAID", U"CHAPEAU", U"LAMPE", U"LUNETTES", U"BONNET", U"ÉCHARPE", U"BALLON"
+        U"EAU", U"BAIE", U"GÂTEAU", U"BULLES", U"BILLE", U"PLAID", U"CHAPEAU", U"LAMPE", U"LUNETTES", U"BONNET", U"ÉCHARPE", U"BALLON", U"PANSEMENT"
     };
     static_assert(std::size(labels) == static_cast<unsigned>(Item::none));
-    draw_label(frame_, labels[static_cast<unsigned>(v.bag_item)]);
-    if (v.bag_item == Item::cake) {
-        if (v.cake_ready) sprite(frame_, 68, 10, {".1.", "11.", ".1.", ".1.", "111"}, {ink});
-        else {
-            disk(frame_, {69, 12}, 6, 6, night.sky);
-            moon(frame_, {69, 12});
-        }
+    const auto kind = v.bag_item;
+    const auto group = kind == Item::cake || kind == Item::balloon ? U"DON" :
+        kind == Item::water || kind == Item::berry || kind == Item::blanket ? U"SOIN" :
+        kind == Item::marble || kind == Item::bubbles ? U"JEU" : U"TENUE";
+    draw_label(frame_, group, 1, 6, 12);
+    const bool mystery = kind == Item::balloon && !v.knows_balloon;
+    if (mystery) {
+        for (int i = 0; i < 3; ++i) disk(frame_, {33+i*7, 71}, 2, 2, 0xbacf);
+    } else draw_label(frame_, labels[static_cast<unsigned>(kind)]);
+    if (!mystery && (kind == Item::cake || kind == Item::balloon)) {
+        const unsigned n = kind == Item::cake ? v.cakes : unsigned(v.packed_balloon);
+        const uint16_t color = n ? ink : 0xbacf;
+        sprite(frame_, 60, 9, {"1.1", ".1.", "1.1"}, {color}, 2);
+        if (n == 2) sprite(frame_, 68, 7, {"111","..1","111","1..","111"}, {color}, 2);
+        else if (n) sprite(frame_, 68, 7, {".1.","11.",".1.",".1.","111"}, {color}, 2);
+        else sprite(frame_, 68, 7, {"111","1.1","1.1","1.1","111"}, {color}, 2);
+    }
+    if ((kind == Item::hat && v.hat) || (kind == Item::beanie && v.beanie) ||
+        (kind == Item::scarf && v.scarf) || (kind == Item::glasses && v.glasses) ||
+        (kind == Item::lantern && v.lantern) || (kind == Item::patch && v.patch)) {
+        disk(frame_, {68,12}, 7, 7, 0x450e);
+        sprite(frame_, 64, 10, {".......11","......11.","11...11..",".11.11...","..111...."}, {paper});
+    }
+    if (v.hint && (kind == Item::cake || kind == Item::balloon)) {
+        disk(frame_, {40,30}, 20, 17, 0xffbc);
+        if (kind == Item::cake) {
+            disk(frame_, {40,31-int(v.bag_age%25)/5}, 8, 8, 0xfda4);
+            rect(frame_, 28, 33, 25, 4, 0xb731);
+        } else if (v.balloon_left) {
+            line(frame_, {40,29}, {43,42}, ink);
+            disk(frame_, {40,25}, 7, 8, 0xfb51);
+            rect(frame_, 37, 39, 12, 4, 0xba89);
+        } else bubble(frame_, {40,30}, 12, true);
     }
 }
 
@@ -1814,7 +1849,9 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
             const int breeze = v.mood == Mood::blow && v.mood_age < 1200
                 ? Renderer::lookupSinI(v.mood_age * 180 / 1200) * 74 / unit : 0;
             const auto collar = attached(pose.plant, {0, pose.height * 30 / 100, 0});
-            draw_scarf(collar, pose.plant.rotation, pose.width, breeze + v.tilt_x / 7);
+            const int wind = v.moment == Moment::leaf || v.weather == Weather::partly_cloudy
+                ? Renderer::lookupSinI(int(frame % 60) * 6) * 14 / unit : 0;
+            draw_scarf(collar, pose.plant.rotation, pose.width, breeze + wind + v.tilt_x / 7);
         }
         if (v.glasses) {
             fit_glasses(pose.width);
@@ -1833,15 +1870,16 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
             render_mesh(blossom_, attached(pose.plant, anchor), pose.plant.rotation + Vector3{8, 8, -8});
             const auto pollen = project(anchor);
             pixel(frame_, pollen.x - 1, pollen.y - 1, paper);
+            if (v.ripeness && !v.giving) prickly_pear(frame_, {pollen.x, std::max(8,pollen.y)}, v.ripeness);
         }
-        if (v.waving || stage == 3) {
+        if (v.waving || stage >= 3) {
             const Projection paw_project(pose, left_pose);
             const auto paw = paw_project({-pose.width - 21, pose.height - 25, -24});
             if (v.waving) {
                 line(frame_, {paw.x - 10, paw.y - 5}, {paw.x - 7, paw.y - 4}, 0x986c);
                 line(frame_, {paw.x - 7, paw.y - 10}, {paw.x - 5, paw.y - 7}, 0x986c);
             }
-            if (stage == 3 && !pose.upside_down) {
+            if (stage >= 3 && !pose.upside_down) {
                 petals_.color = 0xf4b8;
                 render_mesh(blossom_, attached(left_pose, {-pose.width - 21, pose.height - 25, -19}),
                             left_pose.rotation + Vector3{12, -8, 12});
@@ -1849,6 +1887,12 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
                 render_mesh(blossom_, attached(pose.plant, {pose.width + 24, pose.height - 57, -18}),
                             pose.plant.rotation + Vector3{10, 4, -15});
             }
+        }
+        if (v.patch && !pose.upside_down) {
+            const Projection paw_project(pose, left_pose);
+            const auto band = stage ? paw_project({-pose.width-19, pose.height-49, -19}) : Point{head.x-9,head.y+5};
+            sprite(frame_, band.x-5, band.y-2, {".111111111.","12224442221","12324442321","12224442221",".111111111."},
+                   {0x91e8,0xfe93,0xec70,0xffbb});
         }
         if (peeking && v.variant == 3) {
             for (int i = 0; i < 7; ++i) {
@@ -1881,6 +1925,7 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
         auto position = pose.pot.position;
         if (v.mood == Mood::blow) position.y += Renderer::lookupSinI((frame % 12) * 30) * 5 / unit;
         render_mesh(item_, position, pose.pot.rotation);
+        embroidery(frame_, pot({0,soil_y-30,-67}), v.growth);
     }
     if (v.seed && !v.flower) disk(frame_, {19, 65}, 2, 1, 0x7a87);
     draw_props(v, frame, mouth, pot({0, soil_y, -59}));
@@ -1900,6 +1945,34 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
         rect(frame_, p.x - 1, p.y - 4, 3, 2, ink);
     }
     if (has_thought(v)) thought(frame_, v, frame);
+    if (!v.blanket && !pose.hiding && v.game == MiniGame::none && (v.care_ms || v.bud)) {
+        const auto p = pot({0,soil_y-40,-66});
+        embroidery(frame_, p, Growth::sprout);
+        if (v.care_ms) star(frame_, {p.x+4,p.y-int(v.care_ms/130)}, 0xffda);
+    }
+    if (v.giving) {
+        prickly_pear(frame_, {fruit_hand.x, fruit_hand.y+int(frame/8%2)}, 3, 2);
+        if (frame % 23 < 12) star(frame_, {9,22});
+        else star(frame_, {25,15});
+    }
+    if (v.sparkle_ms) {
+        const int age = int(v.sparkle_ms);
+        const Point p{62 + Renderer::lookupSinI(age * 360 / 980) * 7 / unit, 52 - age / 22};
+        disk(frame_, p, 2, 2, 0xff4a);
+        for (int dx : {-3,3}) disk(frame_, {p.x+dx,p.y-2-int(frame%2)}, 2, 1, 0xcfff);
+    }
+    if (v.harvest_ms) {
+        for (int i = -2; i <= 2; ++i) {
+            const int t = int(v.harvest_ms);
+            const int x = fruit_hand.x + (i*8+9)*t/1400;
+            const int y = fruit_hand.y - 26*t/400 + t*t/16000;
+            disk(frame_, {x,y}, 1, 1, 0x9b27);
+        }
+    }
+    if (v.mute_progress && !v.mute_banner) {
+        rect(frame_, 30, 5, 20, 3, 0x526d);
+        rect(frame_, 30, 5, int(v.mute_progress/100), 3, paper);
+    }
     if (v.mute_banner) {
         rect(frame_, 29, 3, 22, 11, 0x526d);
         sprite(frame_, 34, 6, {"..11..", ".111..", "1111..", ".111..", "..11.."}, {paper});

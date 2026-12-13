@@ -112,10 +112,12 @@ int main() {
     {
         mousse::cactus::Cactus cactus;
         const auto allocations = count;
-        for (unsigned stage = 0; stage < 4; ++stage) {
+        for (unsigned stage = 0; stage < mousse::cactus::growth_stages; ++stage) {
             View view;
             view.growth = static_cast<Growth>(stage);
             view.mood = Mood::growth;
+            view.patch = true;
+            if (view.growth == Growth::fruit) view.ripeness = 3;
             for (unsigned i = 0; i <= 12; ++i) {
                 view.mood_age = i * 50;
                 cactus.draw(view, i);
@@ -129,7 +131,7 @@ int main() {
             view.hat = view.scarf = view.glasses = view.flower = view.lantern = view.marble = true;
             view.light = Light::night;
             for (auto kind : {Item::water, Item::berry, Item::cake, Item::marble, Item::bubbles,
-                              Item::blanket, Item::lantern, Item::hat, Item::glasses, Item::beanie, Item::scarf, Item::balloon, Item::none}) {
+                              Item::blanket, Item::lantern, Item::hat, Item::glasses, Item::beanie, Item::scarf, Item::balloon, Item::patch, Item::none}) {
                 view.bag_item = kind;
                 cactus.draw(view, 11);
                 auto play = view;

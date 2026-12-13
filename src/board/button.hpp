@@ -39,6 +39,10 @@ public:
         return Press::none;
     }
 
+    uint32_t held_ms(uint32_t now) const {
+        return stable_ && armed_ && !long_sent_ ? now - pressed_at_ : 0;
+    }
+
 private:
     uint32_t changed_at_ = 0;
     uint32_t pressed_at_ = 0;

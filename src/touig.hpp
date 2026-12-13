@@ -30,10 +30,11 @@ struct Senses {
     bool face_down = false;
     bool bag = false;               // PLUS was just pressed.
     bool mute = false;              // MINUS was just held.
+    unsigned mute_progress = 0;     // Time held in milliseconds, capped at 2000.
     bool rest = false;              // PWR was just pressed.
 };
 
-enum class Sound : uint8_t { none, peekaboo, munch, drop, laugh, pop, hiccup, yawn, cheer, lullaby };
+enum class Sound : uint8_t { none, peekaboo, munch, drop, laugh, pop, hiccup, yawn, cheer, lullaby, branch, bloom, bouquet, fruit };
 
 struct Response {
     bool redraw = false;

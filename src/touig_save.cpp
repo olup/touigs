@@ -8,7 +8,8 @@
 namespace touig::detail {
 namespace {
 
-constexpr std::string_view header = "cactus-v7\n";
+constexpr std::string_view header = "cactus-v8\n";
+constexpr std::string_view v7 = "cactus-v7\n";
 constexpr std::string_view v6 = "cactus-v6\n";
 constexpr std::string_view v5 = "cactus-v5\n";
 constexpr std::string_view v4 = "cactus-v4\n";
@@ -44,7 +45,7 @@ void number(Codec& codec, T& value) {
 }
 
 template <typename Codec, typename R>
-void fields(Codec& codec, R& record, int version = 7) {
+void fields(Codec& codec, R& record, int version = 8) {
     const auto put = [&](auto&... values) { (number(codec, values), ...); };
     auto& p = record.clock;
     put(p.born_at, p.observed_at, p.last_system_at, p.quiet_until, p.request, p.asleep, p.wearing_hat);
@@ -69,6 +70,14 @@ void fields(Codec& codec, R& record, int version = 7) {
     if (version >= 5) put(record.hide_visits, record.found_this_visit, a.rematch);
     if (version >= 6) put(record.wearing_glasses, record.wearing_beanie, record.wearing_scarf, record.pending_gifts);
     if (version >= 7) put(record.packed_balloon, record.balloon_until);
+    if (version >= 8) {
+        put(record.patch, record.knows_balloon, record.legacy_glasses, record.growth_pending,
+            record.grew_this_visit, record.first_cuddle, record.cakes, record.last_morning,
+            record.last_item, record.ignored[0], record.ignored[1], record.fruit_days,
+            record.harvested, record.flower_until, record.offer_on_return);
+        for (auto& gesture : record.greetings) put(gesture);
+        put(record.greeting_wait, record.gesture_day, record.replay_at);
+    }
 }
 
 struct Writer {
@@ -142,12 +151,18 @@ bool valid(const Record& r) {
     }
     if (r.balloon_until < 0 || r.balloon_until > c.observed_at + balloon_lifetime ||
         (r.packed_balloon && r.balloon_until > c.observed_at) ||
-        (!r.packed_balloon && ((r.pending_gifts & gift_bit(Item::balloon)) || r.bag_item == Item::balloon)) ||
+        (!r.packed_balloon && (r.pending_gifts & gift_bit(Item::balloon))) ||
         r.activity.item == Item::balloon) return false;
+    if (r.cakes > 2 || r.last_morning < -1 || r.last_item >= Item::none || r.ignored[0] > 2 ||
+        r.ignored[1] > 2 || r.fruit_days > (r.harvested ? 7 : 3) || r.greeting_wait > 2 ||
+        r.gesture_day < -1 || r.replay_at > r.tick || r.flower_until < 0 ||
+        r.flower_until > c.observed_at + day || r.activity.item == Item::patch ||
+        (r.growth_pending && r.growth == Growth::fruit)) return false;
+    for (auto g : r.greetings) if (g > Gesture::long_hide) return false;
     if ((r.wearing_beanie && c.wearing_hat) || r.pending_gifts >= (1u << gifts.size())) return false;
     if (!r.rng || r.last_visit_day < -1 || r.local_day < 0 || r.local_day > INT64_MAX / day || r.day_phase >= day ||
-        r.growth > Growth::bouquet ||
-        r.moment > Moment::humming || r.previous > Moment::humming || r.mood > Mood::hum ||
+        r.growth > Growth::fruit ||
+        r.moment > Moment::snack || r.previous > Moment::snack || r.mood > Mood::hum ||
         r.trace > Gesture::long_hide || r.keepsake > Gesture::long_hide || r.replay > Game::none ||
         r.bag_item > Item::none || r.season > Season::autumn || r.weather > Weather::snow ||
         r.hide_visits > 2 || r.energy > 3 || r.invitation_cursor > r.invitations.size() || r.memory_count > r.memories.size() ||
@@ -203,6 +218,18 @@ struct Legacy {
     }
 };
 
+void upgrade(Record& r) {
+    // Don't turn an already used balloon back into a mystery. Preserve any
+    // pending 24-hour refill before switching to the local morning schedule.
+    r.knows_balloon = true;
+    r.legacy_glasses = r.growth >= Growth::branch || r.wearing_glasses || (r.pending_gifts & gift_bit(Item::glasses));
+    if (r.moment == Moment::story) r.moment = Moment::free;
+    if (r.previous == Moment::story) r.previous = Moment::free;
+    r.cakes = r.clock.refill_at[0] > r.clock.observed_at ? 0 : 1;
+    if (r.cakes) r.clock.refill_at[0] = 0;
+    r.last_morning = morning_at(r.clock.observed_at, r.day_phase);
+}
+
 std::optional<Record> migrate(const Save& bytes) {
     Legacy in{{reinterpret_cast<const char*>(bytes.data()), bytes.size()}};
     const auto version = in.token();
@@ -232,6 +259,7 @@ std::optional<Record> migrate(const Save& bytes) {
     r.last_visit = c.observed_at;
     if (c.asleep) r.wake_at = c.observed_at + 7 * hour;
     r.blanket = c.asleep;
+    upgrade(r);
     return r;
 }
 
@@ -239,7 +267,7 @@ std::optional<Record> migrate(const Save& bytes) {
 
 Save encode(const Record& record) {
     Writer codec;
-    codec.bytes.reserve(416);
+    codec.bytes.reserve(480);
     fields(codec, record);
     codec.number(checksum(codec.bytes.data(), codec.bytes.size()));
     return std::move(codec.bytes);
@@ -249,7 +277,7 @@ std::optional<Record> decode(const Save& bytes) {
     if (bytes.empty()) return Record{};
     if (bytes.size() < header.size()) return migrate(bytes);
     const std::string_view prefix(reinterpret_cast<const char*>(bytes.data()), header.size());
-    const int version = prefix == header ? 7 : prefix == v6 ? 6 : prefix == v5 ? 5 : prefix == v4 ? 4 : 0;
+    const int version = prefix == header ? 8 : prefix == v7 ? 7 : prefix == v6 ? 6 : prefix == v5 ? 5 : prefix == v4 ? 4 : 0;
     if (!version) return migrate(bytes);
     if (bytes.size() < header.size() + sizeof(uint32_t)) return {};
     const auto end = bytes.size() - sizeof(uint32_t);
@@ -261,8 +289,10 @@ std::optional<Record> decode(const Save& bytes) {
     Reader codec{bytes, header.size(), end};
     fields(codec, record, version);
     // Older versions used the slot following the last available item for "none".
-    if (version < 7) {
-        const auto empty = static_cast<Item>(version < 6 ? 8 : 11);
+    if (version < 8) {
+        const auto empty = static_cast<Item>(version < 6 ? 8 : version == 6 ? 11 : 12);
+        if (record.growth > Growth::bouquet || record.moment > Moment::humming ||
+            record.previous > Moment::humming || record.pending_gifts >= 16) return {};
         if (record.bag_item > empty || record.activity.item > empty) return {};
         if (record.bag_item == empty) record.bag_item = Item::none;
         if (record.activity.item == empty) record.activity.item = Item::none;
@@ -270,6 +300,7 @@ std::optional<Record> decode(const Save& bytes) {
     // In v4 every race lasted five steps, including saves already on step four.
     if (version == 4 && record.activity.game == Game::statues) record.activity.rematch = true;
     if (!codec.valid || codec.cursor != end || !valid(record)) return {};
+    if (version < 8) upgrade(record);
     return record;
 }
 

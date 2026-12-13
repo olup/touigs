@@ -163,6 +163,7 @@ Input read_inputs(uint32_t now) {
     Input input;
     auto& senses = input.senses;
     senses.mute = minus_button.poll(digitalRead(minus_pin) == LOW, now) == Press::long_press;
+    senses.mute_progress = minus_button.held_ms(now);
     senses.bag = plus_button.poll(digitalRead(plus_pin) == LOW, now) == Press::down;
 
     const auto power = power_button.poll(digitalRead(power_pin) == LOW, now);
