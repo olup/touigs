@@ -1,11 +1,16 @@
-# Mode d'emploi de Mousse
+# Touigs • Le petit guide de Mousse
 
-Mousse est un petit animal en forme de cactus. **La boîte est son pot** :
-quand on la penche, il penche ; quand on la berce, il s'endort ; quand on
-souffle, ce qui est léger s'envole. Rien ne meurt et rien ne se perd. On peut
-l'oublier une semaine, il aura une histoire à raconter.
+![Mousse avec son ballon, en tenue de fête et endormi sous son plaid](images/bonjour.png)
 
-Les règles détaillées et les seuils sont dans [gameplay.md](gameplay.md).
+Mousse est un petit animal en forme de cactus. Quand vous penchez la boîte,
+il se penche aussi. Quand vous le bercez, il s’endort. Vous pouvez passer
+une semaine sans lui rendre visite. Il gardera ses progrès et aura peut-être
+une histoire à raconter.
+
+[Lire le guide en PDF](guide-touigs.pdf) · [Jouer sur Mac](#sur-mac) · [Consulter les règles détaillées](gameplay.md)
+
+Les captures viennent du simulateur de Touigs. Elles montrent plusieurs âges
+de Mousse et des objets qui se débloquent au fil des visites.
 
 ## La boîte
 
@@ -64,6 +69,8 @@ pour le faire jaillir de ce côté. Essayez aussi de le caresser ou de le laisse
 faire. Après l’avoir trouvé pendant deux visites différentes, vous pourrez
 le retrouver déjà caché à votre arrivée.
 
+![Chatouillé, Mousse rit, se cache dans le pot puis jaillit du côté touché](images/cachette.png)
+
 **Le plouf.** En lui donnant à boire, gardez la boîte penchée jusqu’à ce que
 le gobelet déborde. Redressez-la, puis touchez la flaque. Attendez sa réponse.
 
@@ -87,7 +94,14 @@ Quand une bulle apparaît à droite, **touchez-la**.
 Un besoin ignoré attend sans s'aggraver. Une icône en bas à gauche permet de
 **rejouer** au dernier des quatre jeux terminé.
 
+![La goutte ouvre le sac sur le gobelet. Penchez pour donner à boire. Si le verre déborde, touchez la flaque.](images/boire.png)
+
+*Pour lui donner à boire, touchez la goutte, puis le gobelet. Penchez la boîte
+et redressez-la après la première gorgée. Si le verre déborde, touchez la flaque.*
+
 ## Les quatre jeux
+
+![La bille à ramener, la course de l’escargot, Mousse déguisé en fleur et la bulle étoilée](images/jeux.png)
 
 **La bille.** Il vous envoie la bille. Penchez la boîte pour la ramener dans le
 cercle devant le pot. Trois échanges et il saute de joie. Si l'enfant a du mal,
@@ -120,6 +134,8 @@ Ouvrez-le avec **PLUS** (ou **M** sur Mac). **Balayez** l'écran ou touchez les
 flèches pour changer d'objet. **Touchez l'objet** au centre pour l'utiliser.
 Le sac se referme tout seul. Appuyez de nouveau sur **PLUS** pour sortir les mains vides.
 
+![Les douze objets du sac, du gobelet au ballon](images/sac.png)
+
 Le chiffre **1** indique que le gâteau est prêt. Après le goûter, une petite lune
 prend sa place pendant les 24 heures de recharge.
 
@@ -138,9 +154,20 @@ prend sa place pendant les 24 heures de recharge.
 | **Écharpe** | Une fois trouvée sur l'étagère, souffler pour la faire flotter | Il la garde |
 | **Ballon** | Terminer un mini-jeu puis toucher le ballon dans le sac | Il flotte au-dessus du pot pendant 36 h |
 
-Le ballon attend dans le sac jusqu'au moment de l'offrir. Inclinez la boîte,
+### Un ballon pour Mousse
+
+![Le ballon dans le sac, offert avec des cœurs, en plein rebond puis presque dégonflé](images/ballon.png)
+
+La fin d’un mini-jeu donne un ballon si vous n’en avez pas déjà un dans le sac
+ou attaché au pot. Il peut attendre indéfiniment dans le sac. Les 36 heures
+commencent au moment où vous l’offrez. Inclinez la boîte,
 soufflez pour le faire danser ou touchez-le pour faire rire Mousse. Une fois
 le ballon dégonflé, vous pouvez en gagner un autre en terminant un mini-jeu.
+Pendant les six dernières heures, il rétrécit et flotte de plus en plus bas.
+
+### Habiller Mousse
+
+![Mousse porte le bonnet, les lunettes, l’écharpe sous la neige puis les trois ensemble](images/tenues.png)
 
 Les jours partagés comptent même si on fait de longues pauses. Pour mettre ou
 enlever un accessoire, touchez-le dans le sac. Les lunettes et l'écharpe
@@ -160,6 +187,8 @@ fait une sieste de 2 h. **Deux caresses** le réveillent plus tôt.
 
 ## Grandir et les souvenirs
 
+![De gauche à droite, la pousse, la première branche, la première fleur et le bouquet](images/grandir.png)
+
 Mousse grandit en quatre stades : **pousse**, **première branche** (après
 14 jours et 4 jours de visite), **première fleur** (42 jours, 12 jours de
 visite), **bouquet** (90 jours, 24 jours de visite). Une caresse, des chatouilles, une danse, un coucou, un jeu, une
@@ -174,6 +203,8 @@ Quand Mousse a fini de montrer ce qu'il veut, essayez ses nouveaux tours.
   apparaît. Attrapez-la en la touchant.
 - **Bouquet** — Il libère trois lucioles. Si elles s'envolent, vous pouvez
   recommencer quand vous voulez.
+
+![Les six souvenirs de l’étagère, le bateau sous la pluie et les trois lucioles du bouquet](images/souvenirs.png)
 
 Les jours partagés et les retrouvailles après une absence de plus de trois
 jours peuvent lui donner une histoire à raconter. Il pose alors un **souvenir**
@@ -190,8 +221,7 @@ Pour essayer les tours sans attendre, lancez `make playground`. Les touches de
 la rangée **1 à 4** relancent l’essai à l’âge choisi. La touche **1** donne
 une pousse sans accessoires. Avec **2 à 4**, toutes les tenues sont disponibles
 et un ballon attend dans le sac.
-**J** avance de quatre
-heures en gardant ses habitudes. Essayez la cachette, trouvez-le, appuyez
+**J** avance de quatre heures en gardant ses habitudes. Essayez la cachette, trouvez-le, appuyez
 sur **J**, recommencez puis appuyez encore sur **J**. **B** installe le bateau
 en haut à gauche sous la pluie. Votre vraie partie reste intacte.
 

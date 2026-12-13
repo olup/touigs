@@ -4,6 +4,8 @@ Mousse est un petit animal de poche en forme de cactus. Il boit à la paille,
 a des goûts bien à lui et apprend de nouveaux tours en grandissant. On peut
 s'absenter sans qu'il perde ses progrès.
 
+[Le petit guide de Mousse en PDF](docs/guide-touigs.pdf) · [Mode d’emploi illustré](docs/mode-emploi.md)
+
 ## Jouer sur Mac
 
 Il faut un compilateur C++17, SDL2, pkg-config et uv. Sur Mac, installez les
