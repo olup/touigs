@@ -607,6 +607,26 @@ void horizon(Frame& f, const View& v, unsigned frame, Point shadow_center) {
     }
 }
 
+// The loose ribbon runs behind the plant, so the pot and paws can cover it.
+void draw_balloon(Frame& f, const View& v, unsigned frame, Point anchor) {
+    const auto p = balloon_center(v, frame);
+    const bool dark = v.light == Light::night;
+    const int r = v.balloon_left < 2 * hour ? 4 : v.balloon_left < 5 * hour ? 5 : 6;
+    const int flutter = Renderer::lookupSinI((frame % 60) * 6) * 3 / unit;
+    const Point knot{p.x, p.y + r + 2};
+    const Point bend{(p.x + anchor.x) / 2 - 3 + flutter, (knot.y + anchor.y) / 2 + 2};
+    const uint16_t ribbon = dark ? 0xb4b3 : 0xa32d;
+    line(f, knot, bend, ribbon);
+    line(f, bend, anchor, ribbon);
+    const uint16_t rim = dark ? 0x80e9 : 0xb12b;
+    rect(f, knot.x - 1, knot.y, 3, 1, rim);
+    disk(f, p, r, r + 1, rim);
+    disk(f, {p.x, p.y - 1}, r - 1, r, dark ? 0xd1ce : 0xf24d);
+    disk(f, {p.x - 1, p.y - 2}, r - 2, r - 2, dark ? 0xe291 : 0xfc10);
+    rect(f, p.x - r + 3, p.y - r + 2, 2, 1, paper);
+    pixel(f, p.x - r + 2, p.y - r + 3, paper);
+}
+
 void draw_label(Frame& frame, std::u32string_view name) {
     constexpr int bag_label_y = 63;
     struct Glyph { char32_t letter; std::array<uint8_t, 5> rows; int width = 3; };
@@ -1277,6 +1297,21 @@ bool on_plant_mesh(Point point, PlantMesh mesh, const Projection& project) {
 
 } // namespace
 
+Point balloon_center(const View& v, unsigned frame) {
+    if (Renderer::sin_table[90] == 0) Renderer::initializeTrigTables();
+    const int swing = Renderer::lookupSinI((frame % 90) * 4) * 2 / unit;
+    const int bob = Renderer::lookupSinI((frame % 72) * 5) * 2 / unit;
+    const int gust = v.mood == Mood::blow && v.mood_age < 1200
+        ? Renderer::lookupSinI(v.mood_age * 180 / 1200) * 7 / unit : 0;
+    const int bop = static_cast<int>(v.balloon_bop_ms);
+    const int bounce = Renderer::lookupSinI(bop * 540 / 1000) * (1000 - bop) / (100 * unit);
+    const int lift = 1000 - static_cast<int>(v.balloon_lift_ms);
+    const int drop = std::max(0, 12 - static_cast<int>(v.balloon_left / (hour / 2)));
+    const int x = 12 + swing - v.tilt_x / 10 + gust + lift / 100;
+    const int y = 31 + bob + drop + lift * lift / 56000 - bounce - gust / 2;
+    return {std::clamp(x, 7, 23), std::max(v.memory_count ? 25 : 9, y)};
+}
+
 PlayTargets play_targets(const View& v, unsigned frame) {
     if (Renderer::sin_table[90] == 0) Renderer::initializeTrigTables();
     const auto pose = plant_pose(v, frame);
@@ -1476,6 +1511,16 @@ void Cactus::model(Item kind, bool serving) {
     item_.vertices.clear();
     item_.triangles.clear();
     switch (kind) {
+        case Item::balloon:
+            body_.color = 0xf24d;
+            trim_.color = 0xfc10;
+            detail_.color = 0xff9a;
+            shell(item_, {{60, 0, 1, 1, trim_}, {54, 0, 24, 24, trim_}, {38, 0, 38, 38, body_},
+                          {16, 0, 41, 41, body_}, {-6, 0, 33, 33, body_}, {-28, 0, 6, 6, body_},
+                          {-37, 0, 11, 11, body_}}, 10);
+            box(item_, 0, -49, 0, 4, 27, 4, detail_);
+            box(item_, -16, 40, -30, 8, 13, 6, detail_);
+            break;
         case Item::berry:
             body_.color = 0xe20d;
             trim_.color = 0xfc32;
@@ -1664,7 +1709,7 @@ void Cactus::draw_bag(const View& v) {
         }
     }
     constexpr std::u32string_view labels[] = {
-        U"EAU", U"BAIE", U"GÂTEAU", U"BULLES", U"BILLE", U"PLAID", U"CHAPEAU", U"LAMPE", U"LUNETTES", U"BONNET", U"ÉCHARPE"
+        U"EAU", U"BAIE", U"GÂTEAU", U"BULLES", U"BILLE", U"PLAID", U"CHAPEAU", U"LAMPE", U"LUNETTES", U"BONNET", U"ÉCHARPE", U"BALLON"
     };
     static_assert(std::size(labels) == static_cast<unsigned>(Item::none));
     draw_label(frame_, labels[static_cast<unsigned>(v.bag_item)]);
@@ -1720,6 +1765,7 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
     const Projection pot(pose, pose.pot);
     const Projection ground(pose, {{pose.pot.position.x, 0, 0}, {}});
     horizon(frame_, v, frame, ground({0, soil_y - 84, 0}));
+    if (v.balloon_left) draw_balloon(frame_, v, frame, pot({-68, soil_y - 4, 0}));
     if (v.game == MiniGame::marble) {
         marble_target(frame_, v);
         if (v.piece.y < 69) disk(frame_, {v.piece.x, v.piece.y + 3}, 4, 1, 0xacae);

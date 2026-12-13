@@ -200,7 +200,7 @@ caresse à ce moment-là vaut un gros câlin.
 
 ## Les objets du sac
 
-Onze objets, chacun avec son geste, son effet et sa trace.
+Douze objets, chacun avec son geste, son effet et sa trace.
 
 | Objet | Geste | Ce qui se passe | Trace |
 |---|---|---|---|
@@ -215,15 +215,21 @@ Onze objets, chacun avec son geste, son effet et sa trace.
 | **Lunettes** | Incliner la boîte | Le reflet glisse sur les verres | Il les remet au réveil |
 | **Bonnet** | Toucher le pompon | Il rebondit et Mousse rit | Il remplace le chapeau |
 | **Écharpe** | Souffler | Le bout rayé flotte au vent | Il la garde |
+| **Ballon** | Toucher pour l'offrir, puis incliner, souffler ou tapoter | Il flotte au bout d'un ruban et Mousse rit quand il rebondit | Il reste attaché au pot pendant 36 h |
+
+Un mini-jeu terminé dépose un ballon dans le sac s'il n'y en a ni dans le sac
+ni au pot. Il attend aussi longtemps qu'on veut. Les 36 heures commencent
+au moment du cadeau. Pendant les six dernières heures, il descend peu à peu
+et rapetisse. Sa disparition ne change ni l'humeur ni la croissance.
 
 Le gâteau se reconstitue en un jour. La baie et l'eau sont toujours là.
 Le sac ne montre que les objets disponibles. Trois jours partagés, même
 espacés, donnent le bonnet. La première branche donne le chapeau et les
 lunettes. Trouver l'écharpe ou la lanterne sur l'étagère permet de s'en servir.
 
-Le sac présente chaque nouveau bonnet, paire de lunettes ou écharpe une fois
-à l'ouverture. Si Mousse a besoin d'un soin ou dort, la surprise attend.
-On peut remettre ou retirer chaque pièce à volonté. Bonnet et chapeau occupent
+À l'ouverture, le sac présente une fois chaque cadeau en attente
+(bonnet, lunettes, écharpe ou ballon). Si Mousse a besoin d'un soin ou dort, la surprise attend.
+On peut remettre ou retirer chaque vêtement à volonté. Bonnet et chapeau occupent
 la même place. Les lunettes et l'écharpe vont avec les deux.
 
 ### Ses goûts

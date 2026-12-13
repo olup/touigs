@@ -24,7 +24,7 @@ constexpr Seconds date = 20'000 * day;
 constexpr Seconds afternoon = date + 18 * hour;
 constexpr const char* names[] = {"libre", "soif", "faim", "bille", "statues", "coucou", "bulles",
                                   "hoquet", "plume", "visite", "histoire", "bronze", "pluie", "feuille", "fredonne"};
-constexpr const char* items[] = {"gobelet", "baie", "gâteau", "bulles", "bille", "couverture", "chapeau", "lanterne", "lunettes", "bonnet", "écharpe"};
+constexpr const char* items[] = {"gobelet", "baie", "gâteau", "bulles", "bille", "couverture", "chapeau", "lanterne", "lunettes", "bonnet", "écharpe", "ballon"};
 static_assert(std::size(items) == static_cast<unsigned>(Item::none));
 constexpr const char* memories[] = {"écharpe", "dé à coudre", "guirlande", "coquillage", "bateau", "lanterne"};
 
@@ -483,7 +483,7 @@ void check_games() {
             interaction.breath = 80;
             d.hold(240, interaction);
             expect(d.state().activity.step == 1, "Blowing did not spawn bubbles");
-            expect(World::readable(d.play->save()), "A v6 save during bubble creation failed validation");
+            expect(World::readable(d.play->save()), "A v7 save during bubble creation failed validation");
             d.hold(380);
             d.tap(d.view().bubbles[0]);
             expect(d.state().activity.bubbles[0].popped, "A small bubble resisted the finger");
@@ -504,6 +504,7 @@ void check_games() {
             expect(no_mic.view().game == Game::none, "Bubble game required a microphone");
         }
 
+        expect(d.state().packed_balloon, "Completed game did not earn a balloon");
         expect(d.view().replay == game && d.state().visit_days == 1, "Game did not earn its replay or visit");
         if (game == Game::statues) {
             d.tap(replay_center);
@@ -524,6 +525,7 @@ void check_games() {
         }
         if (game == Game::bubbles) abandon.tap({64, 59});
         abandon.bag();
+        expect(!abandon.state().packed_balloon, "Quitting a game earned a balloon");
         expect(abandon.view().game == Game::none && abandon.view().bag_item == Item::water &&
                abandon.state().energy == 2, "Bag did not abandon the game cleanly");
         abandon.reload();
@@ -813,7 +815,7 @@ void check_time_and_saves() {
         const auto expected = decode(input);
         World migrated({0, version == 3 ? grown + 365 * day : grown}, input);
         const auto output = migrated.save();
-        expect(std::equal(output.begin(), output.begin() + 10, "cactus-v6\n"), "V6 file header missing");
+        expect(std::equal(output.begin(), output.begin() + 10, "cactus-v7\n"), "V7 file header missing");
         auto again = decode(output);
         expect(again && expected && again->growth == Growth::blossom && again->clock.request == Condition::hungry &&
                again->clock.observed_at == expected->clock.observed_at && again->clock.born_at == old &&
@@ -824,11 +826,11 @@ void check_time_and_saves() {
         for (size_t i = 0; i < output.size(); ++i) {
             auto damaged = output;
             damaged[i] ^= 0x80;
-            expect(!World::readable(damaged), "A damaged v6 byte was accepted");
+            expect(!World::readable(damaged), "A damaged v7 byte was accepted");
         }
         auto truncated = output;
         truncated.pop_back();
-        expect(!World::readable(truncated), "Truncated v6 was accepted");
+        expect(!World::readable(truncated), "Truncated v7 was accepted");
     }
     // Frozen v4 save from e8a9f60. Keep the original offsets and checksum.
     Save v4(387, 0);
@@ -857,6 +859,15 @@ void check_time_and_saves() {
            previous->bag_item == Item::none && previous->activity.item == Item::none &&
            migrated->bag_item == Item::none && migrated->activity.item == Item::none,
            "Legacy empty slots turned into glasses or lost progress");
+    // v6 appended the outfit and used slot 11 for "none", now the balloon.
+    Save v6(v5.begin(), v5.end() - 4);
+    v6[8] = '6';
+    v6[260] = v6[272] = 11;
+    v6.insert(v6.end(), {1, 0, 1, 0, 34, 181, 85, 115});
+    const auto dressed = decode(v6);
+    expect(dressed && dressed->wearing_glasses && dressed->wearing_scarf &&
+           dressed->bag_item == Item::none && dressed->activity.item == Item::none &&
+           !dressed->packed_balloon && !dressed->balloon_until, "V6 empty slots turned into balloons");
     v4.back() ^= 1;
     expect(!World::readable(v4), "Damaged v4 progress accepted");
     v4[271] = static_cast<uint8_t>(Game::statues);
@@ -1132,6 +1143,48 @@ void check_shared_days() {
         expect(progress && progress->growth == Growth::branch && progress->memory_count == 3,
                "Growth or keepsakes depended on the choice of ritual");
     }
+}
+
+void check_balloon() {
+    const auto play = [](Driver& d) {
+        d.offer(Item::bubbles);
+        d.tap({61, 58});
+        d.hold(380);
+        d.tap(d.view().bubbles[3]);
+        expect(d.view().game == Game::none, "Bubble game did not finish");
+    };
+    Driver d(fixture());
+    play(d);
+    d.bag();
+    expect(d.view().bag_item == Item::balloon, "The new balloon was not presented");
+    d.bag();
+    play(d);
+    expect(!(d.state().pending_gifts & gift_bit(Item::balloon)), "The same balloon was presented twice");
+    d.rest();
+    constexpr auto given = afternoon + 10 * day;
+    Driver gift(given, d.play->save());
+    gift.hold(3'200);
+    expect(gift.state().packed_balloon && !gift.view().balloon_left, "Packed balloon expired");
+    gift.offer(Item::balloon);
+    expect(!gift.state().packed_balloon && gift.view().balloon_left == 36 * hour &&
+           gift.view().bag_item == Item::none && gift.view().mood == Mood::cheer,
+           "Offering a balloon failed");
+    gift.hold(1'200);
+    gift.tap(mousse::cactus::balloon_center(gift.view(), gift.play->frame()));
+    expect(gift.view().mood == Mood::laugh && gift.view().balloon_bop_ms == 0,
+           "Touching the balloon did not make it bounce");
+    play(gift);
+    expect(!gift.state().packed_balloon, "Another balloon was earned while one was tied to the pot");
+    gift.rest();
+    Driver next(given + 35 * hour, gift.play->save());
+    expect(next.view().balloon_left == hour, "Balloon timer restarted after sleep");
+    next.reload();
+    expect(next.view().balloon_left == hour, "Reload changed balloon lifetime");
+    Driver expired(given + 36 * hour, next.play->save());
+    expect(!expired.view().balloon_left && !expired.state().packed_balloon, "Balloon outlived its deadline");
+    expired.hold(3'200);
+    play(expired);
+    expect(expired.state().packed_balloon, "A new balloon could not be earned");
 }
 
 void check_wardrobe() {
@@ -1741,6 +1794,7 @@ void check_touig() {
     check_games();
     check_items();
     check_shared_days();
+    check_balloon();
     check_wardrobe();
     check_rituals();
     check_companion();
@@ -1832,6 +1886,7 @@ void touig_scenes() {
             case Item::glasses: v.glasses = true; break;
             case Item::beanie: v.beanie = true; break;
             case Item::scarf: v.scarf = true; break;
+            case Item::balloon: v.balloon_left = balloon_lifetime; break;
             case Item::lantern: v.lantern = true; v.light = Light::night; break;
             case Item::none: break;
         }

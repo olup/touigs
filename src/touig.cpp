@@ -292,6 +292,7 @@ bool Session::item_visible(Item item) const {
     if (item == Item::hat || item == Item::glasses) return data_.growth != Growth::sprout;
     if (item == Item::lantern) return collected(data_, Memory::lantern);
     if (item == Item::beanie) return data_.visit_days >= beanie_days;
+    if (item == Item::balloon) return data_.packed_balloon;
     if (item == Item::scarf) return collected(data_, Memory::scarf);
     return item != Item::none;
 }
@@ -346,6 +347,10 @@ void Session::change_activity(Game game, bool rematch) {
 }
 
 void Session::finish_game() {
+    if (!data_.packed_balloon && data_.balloon_until <= time()) {
+        data_.packed_balloon = true;
+        data_.pending_gifts |= gift_bit(Item::balloon);
+    }
     data_.replay = data_.activity.game;
     if (data_.replay == Game::bubbles) {
         std::copy_n(data_.activity.bubbles.begin(), drifting_.size(), drifting_.begin());
@@ -355,7 +360,7 @@ void Session::finish_game() {
     }
     visit_day();
     decline();
-    react(Mood::cheer, Sound::cheer, true);
+    if (data_.replay != Game::peek) react(Mood::cheer, Sound::cheer, true);
 }
 
 void Session::use(Item item) {
@@ -371,7 +376,14 @@ void Session::use(Item item) {
     }
     center_activity();
     data_.bag_item = Item::none;
-    if (item == Item::lantern) {
+    if (item == Item::balloon) {
+        data_.packed_balloon = false;
+        data_.balloon_until = time() + balloon_lifetime;
+        balloon_lift_ = tick();
+        balloon_bop_.reset();
+        react(Mood::cheer, Sound::cheer, true);
+        visit_day();
+    } else if (item == Item::lantern) {
         if (light() == Light::night) {
             data_.lantern = !data_.lantern;
             react(Mood::smile, Sound::drop);
@@ -666,14 +678,13 @@ void Session::release_fireflies() {
 }
 
 void Session::peek() {
-    const bool invited = data_.activity.game == Game::peek || data_.moment == Moment::peek;
     if (data_.moment == Moment::peek) change_activity(Game::peek);
-    if (data_.activity.game == Game::peek) decline();
-    if (invited) data_.replay = Game::peek;
+    const bool invited = data_.activity.game == Game::peek;
+    if (invited) finish_game();
+    else visit_day();
     if (is_invitation(data_.moment) || data_.moment == Moment::hiccup) data_.moment = Moment::free;
     data_.variant = random() % 8;
     if (data_.variant < 7) data_.variant %= 4;
-    visit_day();
     react(Mood::peek, Sound::peekaboo, invited);
     response_.save = true;
 }
@@ -795,6 +806,13 @@ void Session::touch(const Signals& input) {
                 return;
             }
         }
+        return;
+    }
+    if (visible.balloon_left && (!visible.memory_count || input.to.y > 17) &&
+        hit(input.to, mousse::cactus::balloon_center(visible, frame()), 9, 10)) {
+        balloon_bop_ = tick();
+        react(Mood::laugh, Sound::laugh);
+        visit_day();
         return;
     }
     if (is_need(data_.moment) && tick() - data_.greeting >= 3'000 &&
@@ -1168,6 +1186,13 @@ View Session::view() const {
     v.flower = data_.flower;
     v.seed = data_.seed_at != 0;
     v.cake_ready = data_.clock.refill_at[0] <= time();
+    if (data_.balloon_until > time() && a.game == Game::none && a.item == Item::none) {
+        v.balloon_left = data_.balloon_until - time();
+        if (balloon_lift_ && tick() - *balloon_lift_ < 1000)
+            v.balloon_lift_ms = static_cast<unsigned>(tick() - *balloon_lift_);
+        if (balloon_bop_ && tick() - *balloon_bop_ < 1000)
+            v.balloon_bop_ms = static_cast<unsigned>(tick() - *balloon_bop_);
+    }
     v.sun = placing_sun_;
     v.muted = data_.mute;
     v.mute_banner = tick() - data_.mute_at < 1'200 && data_.mute_at != 0;

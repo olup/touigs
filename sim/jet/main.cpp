@@ -518,6 +518,7 @@ std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {
     // Keep the first age bare. Later ages can try the complete wardrobe.
     if (stage) {
         sample.visit_days = 4;
+        sample.packed_balloon = true;
         sample.memories = Record{}.memories;
         sample.memory_count = 1;
     }

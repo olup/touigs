@@ -20,7 +20,7 @@ using Tick = uint64_t;
 
 enum class Light : uint8_t { morning, noon, evening, night };
 enum class Game : uint8_t { marble, statues, peek, bubbles, none };
-enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, glasses, beanie, scarf, none };
+enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, glasses, beanie, scarf, balloon, none };
 enum class Moment : uint8_t {
     free, thirst, hunger, marble, statues, peek, bubbles, hiccup, feather, visitor, story,
     sunbathe, rainwatch, leaf, humming
@@ -33,7 +33,8 @@ enum class Mood : uint8_t {
 enum class Gesture : uint8_t { none, tilt, stroke, tickle, shake, dizzy, rock, blow, peek, long_hide };
 
 constexpr uint16_t beanie_days = 3;
-constexpr std::array<Item, 3> gifts{Item::beanie, Item::scarf, Item::glasses};
+constexpr Seconds balloon_lifetime = 36 * hour;
+constexpr std::array<Item, 4> gifts{Item::beanie, Item::scarf, Item::glasses, Item::balloon};
 constexpr uint8_t gift_bit(Item item) {
     for (unsigned i = 0; i < gifts.size(); ++i)
         if (gifts[i] == item) return 1u << i;
@@ -147,6 +148,8 @@ struct Record {
     bool wearing_beanie = false;
     bool wearing_scarf = false;
     uint8_t pending_gifts = 0;
+    bool packed_balloon = false;
+    Seconds balloon_until = 0;
 };
 
 // A chain of quick gestures, independent of the persistent growth counters.
@@ -203,6 +206,9 @@ struct View {
     bool flower = false;
     bool seed = false;
     bool cake_ready = true;
+    Seconds balloon_left = 0;
+    unsigned balloon_lift_ms = 1000;
+    unsigned balloon_bop_ms = 1000;
     bool sun = false;
     bool muted = false;
     bool mute_banner = false;
@@ -341,7 +347,7 @@ private:
     Chain caresses_, shakes_;
     std::array<std::optional<Tick>, heart_slots> strokes_{};
     size_t next_heart_ = 0;
-    std::optional<Tick> wave_at_;
+    std::optional<Tick> wave_at_, balloon_lift_, balloon_bop_;
     Tick fireflies_at_ = 0;
     uint8_t fireflies_ = 0;
     bool performed_ = false;

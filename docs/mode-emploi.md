@@ -136,6 +136,11 @@ prend sa place pendant les 24 heures de recharge.
 | **Lunettes** | Dès la première branche, incliner la boîte pour déplacer le reflet | Il les enlève pour dormir et les remet au réveil |
 | **Bonnet** | Après trois jours partagés, toucher le pompon pour le faire rire | Il le garde à la place du chapeau |
 | **Écharpe** | Une fois trouvée sur l'étagère, souffler pour la faire flotter | Il la garde |
+| **Ballon** | Terminer un mini-jeu puis toucher le ballon dans le sac | Il flotte au-dessus du pot pendant 36 h |
+
+Le ballon attend dans le sac jusqu'au moment de l'offrir. Inclinez la boîte,
+soufflez pour le faire danser ou touchez-le pour faire rire Mousse. Une fois
+le ballon dégonflé, vous pouvez en gagner un autre en terminant un mini-jeu.
 
 Les jours partagés comptent même si on fait de longues pauses. Pour mettre ou
 enlever un accessoire, touchez-le dans le sac. Les lunettes et l'écharpe
@@ -183,7 +188,8 @@ le réveillent, **K** coupe le son.
 
 Pour essayer les tours sans attendre, lancez `make playground`. Les touches de
 la rangée **1 à 4** relancent l’essai à l’âge choisi. La touche **1** donne
-une pousse sans accessoires. Avec **2 à 4**, toutes les tenues sont disponibles.
+une pousse sans accessoires. Avec **2 à 4**, toutes les tenues sont disponibles
+et un ballon attend dans le sac.
 **J** avance de quatre
 heures en gardant ses habitudes. Essayez la cachette, trouvez-le, appuyez
 sur **J**, recommencez puis appuyez encore sur **J**. **B** installe le bateau

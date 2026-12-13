@@ -8,10 +8,11 @@
 namespace touig::detail {
 namespace {
 
-constexpr std::string_view header = "cactus-v6\n";
+constexpr std::string_view header = "cactus-v7\n";
+constexpr std::string_view v6 = "cactus-v6\n";
 constexpr std::string_view v5 = "cactus-v5\n";
 constexpr std::string_view v4 = "cactus-v4\n";
-static_assert(header.size() == v5.size() && header.size() == v4.size());
+static_assert(header.size() == v6.size() && header.size() == v5.size() && header.size() == v4.size());
 
 uint32_t checksum(const uint8_t* bytes, size_t count) {
     uint32_t crc = 0xffffffffu;
@@ -43,7 +44,7 @@ void number(Codec& codec, T& value) {
 }
 
 template <typename Codec, typename R>
-void fields(Codec& codec, R& record, int version = 6) {
+void fields(Codec& codec, R& record, int version = 7) {
     const auto put = [&](auto&... values) { (number(codec, values), ...); };
     auto& p = record.clock;
     put(p.born_at, p.observed_at, p.last_system_at, p.quiet_until, p.request, p.asleep, p.wearing_hat);
@@ -67,6 +68,7 @@ void fields(Codec& codec, R& record, int version = 6) {
         record.flower, record.ended, record.hearts);
     if (version >= 5) put(record.hide_visits, record.found_this_visit, a.rematch);
     if (version >= 6) put(record.wearing_glasses, record.wearing_beanie, record.wearing_scarf, record.pending_gifts);
+    if (version >= 7) put(record.packed_balloon, record.balloon_until);
 }
 
 struct Writer {
@@ -138,6 +140,10 @@ bool valid(const Record& r) {
     for (const Seconds deadline : {r.wet_until, r.seed_at, r.wake_at}) {
         if (deadline < 0 || deadline > c.observed_at + day) return false;
     }
+    if (r.balloon_until < 0 || r.balloon_until > c.observed_at + balloon_lifetime ||
+        (r.packed_balloon && r.balloon_until > c.observed_at) ||
+        (!r.packed_balloon && ((r.pending_gifts & gift_bit(Item::balloon)) || r.bag_item == Item::balloon)) ||
+        r.activity.item == Item::balloon) return false;
     if ((r.wearing_beanie && c.wearing_hat) || r.pending_gifts >= (1u << gifts.size())) return false;
     if (!r.rng || r.last_visit_day < -1 || r.local_day < 0 || r.local_day > INT64_MAX / day || r.day_phase >= day ||
         r.growth > Growth::bouquet ||
@@ -233,7 +239,7 @@ std::optional<Record> migrate(const Save& bytes) {
 
 Save encode(const Record& record) {
     Writer codec;
-    codec.bytes.reserve(400);
+    codec.bytes.reserve(416);
     fields(codec, record);
     codec.number(checksum(codec.bytes.data(), codec.bytes.size()));
     return std::move(codec.bytes);
@@ -243,7 +249,7 @@ std::optional<Record> decode(const Save& bytes) {
     if (bytes.empty()) return Record{};
     if (bytes.size() < header.size()) return migrate(bytes);
     const std::string_view prefix(reinterpret_cast<const char*>(bytes.data()), header.size());
-    const int version = prefix == header ? 6 : prefix == v5 ? 5 : prefix == v4 ? 4 : 0;
+    const int version = prefix == header ? 7 : prefix == v6 ? 6 : prefix == v5 ? 5 : prefix == v4 ? 4 : 0;
     if (!version) return migrate(bytes);
     if (bytes.size() < header.size() + sizeof(uint32_t)) return {};
     const auto end = bytes.size() - sizeof(uint32_t);
@@ -254,9 +260,9 @@ std::optional<Record> decode(const Save& bytes) {
     Record record;
     Reader codec{bytes, header.size(), end};
     fields(codec, record, version);
-    // In v4 and v5 slot 8 meant no item, both in the bag and in play.
-    if (version < 6) {
-        constexpr Item empty = static_cast<Item>(8);
+    // Older versions used the slot following the last available item for "none".
+    if (version < 7) {
+        const auto empty = static_cast<Item>(version < 6 ? 8 : 11);
         if (record.bag_item > empty || record.activity.item > empty) return {};
         if (record.bag_item == empty) record.bag_item = Item::none;
         if (record.activity.item == empty) record.activity.item = Item::none;

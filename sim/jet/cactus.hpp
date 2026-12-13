@@ -10,6 +10,7 @@
 namespace mousse::cactus {
 
 bool cactus_contains(const touig::detail::View& view, unsigned frame, Point point);
+Point balloon_center(const touig::detail::View& view, unsigned frame);
 struct PlayTargets { Point paw, flower, hat; };
 PlayTargets play_targets(const touig::detail::View& view, unsigned frame);
 
