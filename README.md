@@ -39,15 +39,17 @@ les quatre mini-jeux.
 Dans le sac, balayez l’écran ou touchez les flèches pour changer d’objet.
 Touchez le modèle pour l’utiliser. Penchez la boîte pour faire rouler la
 baie ou l’aider à boire à la paille. Bercez Mousse avec sa couverture pour le coucher.
-Le gâteau revient après 24 h, le chapeau arrive avec la première
-branche et la lanterne se gagne sur l’étagère.
+Le gâteau revient après 24 h. Le bonnet arrive au troisième jour partagé,
+le chapeau et les lunettes à la première branche. L’écharpe et la lanterne
+se gagnent sur l’étagère. Touchez à nouveau un accessoire dans le sac pour
+l’enlever. La tenue reste en mémoire entre deux visites.
 
 Le simulateur prend l’heure locale du Mac pour la lumière et la météo.
 Quand l’heure est inconnue, penchez la boîte pour placer le soleil puis
 gardez-la immobile deux secondes, ou touchez le symbole voulu. Mousse conserve l’âge, les jours
 partagés et les traces dans `cactus.progress` dans le dossier de données
-Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v4` passent au
-format `cactus-v5` à l’enregistrement. Le simulateur verrouille la partie
+Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v5` passent au
+format `cactus-v6` à l’enregistrement. Le simulateur verrouille la partie
 et met les fichiers illisibles de côté sous `cactus.progress.bak.N`.
 
 ### Aperçus et vérifications du cactus

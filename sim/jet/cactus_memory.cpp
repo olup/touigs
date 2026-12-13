@@ -59,6 +59,8 @@ int main() {
     r.clock.last_system_at = local;
     r.clock.needs_at = {3 * day, 4 * day, 30 * hour};
     r.clock.wearing_hat = true;
+    r.wearing_scarf = r.wearing_glasses = true;
+    r.visit_days = 4;
     r.growth = Growth::bouquet;
     r.lantern = 1;
     r.memory_count = 6;
@@ -80,7 +82,7 @@ int main() {
             input.bag = true;
             sample();
             input.bag = false;
-            for (int item = 0; item < 8; ++item) {
+            for (int item = 0; item < static_cast<int>(Item::none); ++item) {
                 for (int angle = 0; angle < 6; ++angle) sample();
                 input.finger = Point{67, 66};
                 sample();
@@ -119,15 +121,17 @@ int main() {
             cactus.draw(view, 18);
             view = {};
             view.growth = static_cast<Growth>(stage);
-            view.hat = view.flower = view.lantern = view.marble = true;
+            view.hat = view.scarf = view.glasses = view.flower = view.lantern = view.marble = true;
             view.light = Light::night;
             for (auto kind : {Item::water, Item::berry, Item::cake, Item::marble, Item::bubbles,
-                              Item::blanket, Item::lantern, Item::hat, Item::none}) {
+                              Item::blanket, Item::lantern, Item::hat, Item::glasses, Item::beanie, Item::scarf, Item::none}) {
                 view.bag_item = kind;
                 cactus.draw(view, 11);
                 auto play = view;
                 play.bag_item = Item::none;
                 play.item = kind;
+                play.beanie = kind == Item::beanie;
+                play.hat = !play.beanie;
                 play.piece = {41, 69};
                 play.blanket = kind == Item::blanket;
                 if (kind == Item::marble) play.game = Game::marble;

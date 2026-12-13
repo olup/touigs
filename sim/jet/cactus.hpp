@@ -23,6 +23,10 @@ public:
 private:
     void render_mesh(Renderer::Object& object, Vector3 position, Vector3 rotation);
     void model(touig::detail::Item item, bool serving = false);
+    void fit_glasses(int width);
+    void fit_hat(bool beanie, int width);
+    void fit_scarf(int width);
+    void draw_scarf(Vector3 centre, Vector3 rotation, int width, int swing);
     void draw_props(const touig::detail::View& view, unsigned frame, Point mouth, Point rim);
     void draw_bag(const touig::detail::View& view);
 
@@ -48,10 +52,16 @@ private:
     Renderer::Material felt_{0xeaaf}, ribbon_{0xfe55}, pompom_{0xffbb};
     Renderer::Material petals_{0xf374}, pollen_{0xfed2};
     Renderer::Material bronze_{0x9b66}, brass_{0xe4ce}, glow_{0xff70};
-    Renderer::Object pot_, trunk_, left_, right_, item_, hat_, blossom_, lamp_;
+    Renderer::Material black_{0x1082}, tint_{0x6e3e}, glint_{0xafff};
+    Renderer::Material wool_{0xe987}, cuff_{0xfb2b}, yarn_{0xfe6d}, knit_{0x2496}, stripe_{0xa77b};
+    Renderer::Object scarf_, tail_;
+    Renderer::Object pot_, trunk_, left_, right_, item_, hat_, blossom_, lamp_, glasses_;
     Renderer::Scene scene_{frame_.data(), buffers_.depth, size, size};
     touig::detail::Item modeled_ = touig::detail::Item::none;
     bool serving_ = false;
+    int hat_width_ = -1;
+    int scarf_width_ = 0;
+    int glasses_width_ = 0;
     int plant_width_ = 0;
     int plant_height_ = 0;
 };

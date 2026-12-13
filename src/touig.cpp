@@ -40,8 +40,8 @@ unsigned month_of(Seconds date) {
     return month < 10 ? month + 3 : month - 9;
 }
 
-bool has_lantern(const Record& data) {
-    return std::find(data.memories.begin(), data.memories.begin() + data.memory_count, Memory::lantern) !=
+bool collected(const Record& data, Memory memory) {
+    return std::find(data.memories.begin(), data.memories.begin() + data.memory_count, memory) !=
            data.memories.begin() + data.memory_count;
 }
 
@@ -187,8 +187,10 @@ void Session::choose_moment(Seconds absence, bool can_hide) {
         (data_.previous != Moment::story && !is_need(data_.previous)));
     if (homecoming || earned) {
         data_.moment = Moment::story;
-        if (data_.memory_count < data_.memories.size()) ++data_.memory_count;
-        else std::rotate(data_.memories.begin(), data_.memories.begin() + 1, data_.memories.end());
+        if (data_.memory_count < data_.memories.size()) {
+            if (data_.memories[data_.memory_count++] == Memory::scarf)
+                data_.pending_gifts |= gift_bit(Item::scarf);
+        } else std::rotate(data_.memories.begin(), data_.memories.begin() + 1, data_.memories.end());
     } else if ((hungry || thirsty) && !is_need(data_.previous) && p.quiet_until <= time()) {
         const bool water = thirsty && (!hungry || p.request == Condition::thirsty ||
                                        (p.request != Condition::hungry && p.needs_at[1] < p.needs_at[0]));
@@ -231,6 +233,7 @@ void Session::visit_day() {
     if (visit_date > data_.last_visit_day) {
         data_.last_visit_day = visit_date;
         if (data_.visit_days < UINT16_MAX) ++data_.visit_days;
+        if (data_.visit_days == beanie_days) data_.pending_gifts |= gift_bit(Item::beanie);
         response_.save = true;
     }
 }
@@ -254,6 +257,7 @@ void Session::progress() {
         data_.activity.game == Game::none && data_.activity.item == Item::none && data_.bag_item == Item::none) {
         start_trick(Trick::none);
         data_.growth = static_cast<Growth>(static_cast<unsigned>(data_.growth) + 1);
+        if (data_.growth == Growth::branch) data_.pending_gifts |= gift_bit(Item::glasses);
         react(Mood::growth, Sound::cheer, true);
         response_.save = true;
     }
@@ -285,8 +289,10 @@ void Session::taste(Item item, Mood mood, Sound sound) {
 
 bool Session::item_visible(Item item) const {
     if (!awake()) return item == Item::blanket;
-    if (item == Item::hat) return data_.growth != Growth::sprout;
-    if (item == Item::lantern) return has_lantern(data_);
+    if (item == Item::hat || item == Item::glasses) return data_.growth != Growth::sprout;
+    if (item == Item::lantern) return collected(data_, Memory::lantern);
+    if (item == Item::beanie) return data_.visit_days >= beanie_days;
+    if (item == Item::scarf) return collected(data_, Memory::scarf);
     return item != Item::none;
 }
 
@@ -353,6 +359,8 @@ void Session::finish_game() {
 }
 
 void Session::use(Item item) {
+    if (!item_visible(item)) return;
+    data_.pending_gifts &= ~gift_bit(item);
     if (item == Item::cake && data_.clock.refill_at[0] > time()) {
         react(Mood::glance, Sound::drop);
         return;
@@ -371,8 +379,18 @@ void Session::use(Item item) {
         } else {
             react(Mood::glance, Sound::drop);
         }
-    } else if (item == Item::hat) {
-        data_.clock.wearing_hat = !data_.clock.wearing_hat;
+    } else if (item == Item::hat || item == Item::beanie || item == Item::glasses || item == Item::scarf) {
+        if (item == Item::hat) {
+            data_.clock.wearing_hat = !data_.clock.wearing_hat;
+            data_.wearing_beanie = false;
+        } else if (item == Item::beanie) {
+            data_.wearing_beanie = !data_.wearing_beanie;
+            data_.clock.wearing_hat = false;
+        } else if (item == Item::glasses) {
+            data_.wearing_glasses = !data_.wearing_glasses;
+        } else {
+            data_.wearing_scarf = !data_.wearing_scarf;
+        }
         react(Mood::smile, Sound::cheer);
         visit_day();
     } else if (item == Item::blanket && !awake()) {
@@ -681,6 +699,7 @@ void Session::advance_trick() {
                 react(Mood::laugh);
             }
             break;
+        case Trick::pompom:
         case Trick::pop:
         case Trick::catch_marble:
             if (age >= 900) start_trick(Trick::none);
@@ -796,11 +815,15 @@ void Session::touch(const Signals& input) {
         data_.moment = Moment::free;
     } else if (visible.replay != Game::none && hit(input.to, replay_center, 9, 8)) {
         change_activity(data_.replay, true);
-    } else if (free_play() && data_.growth >= Growth::branch && visible.mood != Mood::peek) {
+    } else if (free_play() && visible.mood != Mood::peek) {
         const auto targets = mousse::cactus::play_targets(visible, frame());
-        if (data_.growth >= Growth::blossom && hit(input.to, targets.flower, 9, 8)) {
+        if (visible.beanie && hit(input.to, targets.hat, 7, 6)) {
+            start_trick(Trick::pompom);
+            visit_day();
+            react(Mood::laugh, Sound::pop);
+        } else if (data_.growth >= Growth::blossom && hit(input.to, targets.flower, 9, 8)) {
             release_fireflies();
-        } else if (hit(input.to, targets.paw, 8, 9)) {
+        } else if (data_.growth >= Growth::branch && hit(input.to, targets.paw, 8, 9)) {
             start_trick(Trick::none);
             wave_at_ = tick();
             visit_day();
@@ -1009,6 +1032,16 @@ Response Session::update(Clock now, const Senses& s) {
                 data_.bag_item = awake() ? Item::water : Item::blanket;
             } else {
                 data_.bag_item = !awake() ? Item::blanket : data_.moment == Moment::hunger ? Item::berry : Item::water;
+                // Let a new gift be discovered once, without interrupting care or sleep.
+                if (awake() && !is_need(data_.moment)) {
+                    for (auto gift : gifts) {
+                        if ((data_.pending_gifts & gift_bit(gift)) && item_visible(gift)) {
+                            data_.bag_item = gift;
+                            data_.pending_gifts &= ~gift_bit(gift);
+                            break;
+                        }
+                    }
+                }
             }
             data_.bag_at = tick();
             response_.save = true;
@@ -1124,6 +1157,9 @@ View Session::view() const {
     v.asleep = !awake();
     v.tired = !data_.energy;
     v.hat = data_.clock.wearing_hat;
+    v.glasses = awake() && data_.wearing_glasses;
+    v.beanie = data_.wearing_beanie;
+    v.scarf = data_.wearing_scarf;
     v.wet = data_.wet_until > time();
     v.cream = data_.cream;
     v.marble = data_.marble;

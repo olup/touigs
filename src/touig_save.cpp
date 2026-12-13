@@ -8,9 +8,10 @@
 namespace touig::detail {
 namespace {
 
-constexpr std::string_view header = "cactus-v5\n";
-constexpr std::string_view previous_header = "cactus-v4\n";
-static_assert(header.size() == previous_header.size());
+constexpr std::string_view header = "cactus-v6\n";
+constexpr std::string_view v5 = "cactus-v5\n";
+constexpr std::string_view v4 = "cactus-v4\n";
+static_assert(header.size() == v5.size() && header.size() == v4.size());
 
 uint32_t checksum(const uint8_t* bytes, size_t count) {
     uint32_t crc = 0xffffffffu;
@@ -42,7 +43,7 @@ void number(Codec& codec, T& value) {
 }
 
 template <typename Codec, typename R>
-void fields(Codec& codec, R& record, bool legacy = false) {
+void fields(Codec& codec, R& record, int version = 6) {
     const auto put = [&](auto&... values) { (number(codec, values), ...); };
     auto& p = record.clock;
     put(p.born_at, p.observed_at, p.last_system_at, p.quiet_until, p.request, p.asleep, p.wearing_hat);
@@ -64,7 +65,8 @@ void fields(Codec& codec, R& record, bool legacy = false) {
         record.variant, record.visitor_kind, record.mute, record.cream,
         record.marble, record.blanket, record.lantern, record.visit, record.has_moment, record.has_date, record.approximate,
         record.flower, record.ended, record.hearts);
-    if (!legacy) put(record.hide_visits, record.found_this_visit, a.rematch);
+    if (version >= 5) put(record.hide_visits, record.found_this_visit, a.rematch);
+    if (version >= 6) put(record.wearing_glasses, record.wearing_beanie, record.wearing_scarf, record.pending_gifts);
 }
 
 struct Writer {
@@ -136,6 +138,7 @@ bool valid(const Record& r) {
     for (const Seconds deadline : {r.wet_until, r.seed_at, r.wake_at}) {
         if (deadline < 0 || deadline > c.observed_at + day) return false;
     }
+    if ((r.wearing_beanie && c.wearing_hat) || r.pending_gifts >= (1u << gifts.size())) return false;
     if (!r.rng || r.last_visit_day < -1 || r.local_day < 0 || r.local_day > INT64_MAX / day || r.day_phase >= day ||
         r.growth > Growth::bouquet ||
         r.moment > Moment::humming || r.previous > Moment::humming || r.mood > Mood::hum ||
@@ -239,8 +242,9 @@ Save encode(const Record& record) {
 std::optional<Record> decode(const Save& bytes) {
     if (bytes.empty()) return Record{};
     if (bytes.size() < header.size()) return migrate(bytes);
-    const bool legacy = std::equal(previous_header.begin(), previous_header.end(), bytes.begin());
-    if (!legacy && !std::equal(header.begin(), header.end(), bytes.begin())) return migrate(bytes);
+    const std::string_view prefix(reinterpret_cast<const char*>(bytes.data()), header.size());
+    const int version = prefix == header ? 6 : prefix == v5 ? 5 : prefix == v4 ? 4 : 0;
+    if (!version) return migrate(bytes);
     if (bytes.size() < header.size() + sizeof(uint32_t)) return {};
     const auto end = bytes.size() - sizeof(uint32_t);
     Reader tail{bytes, end, bytes.size()};
@@ -249,9 +253,16 @@ std::optional<Record> decode(const Save& bytes) {
     if (crc != checksum(bytes.data(), end)) return {};
     Record record;
     Reader codec{bytes, header.size(), end};
-    fields(codec, record, legacy);
+    fields(codec, record, version);
+    // In v4 and v5 slot 8 meant no item, both in the bag and in play.
+    if (version < 6) {
+        constexpr Item empty = static_cast<Item>(8);
+        if (record.bag_item > empty || record.activity.item > empty) return {};
+        if (record.bag_item == empty) record.bag_item = Item::none;
+        if (record.activity.item == empty) record.activity.item = Item::none;
+    }
     // In v4 every race lasted five steps, including saves already on step four.
-    if (legacy && record.activity.game == Game::statues) record.activity.rematch = true;
+    if (version == 4 && record.activity.game == Game::statues) record.activity.rematch = true;
     if (!codec.valid || codec.cursor != end || !valid(record)) return {};
     return record;
 }

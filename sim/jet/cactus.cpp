@@ -613,7 +613,7 @@ void draw_label(Frame& frame, std::u32string_view name) {
     static constexpr Glyph glyphs[] = {
         {U'A', {2, 5, 7, 5, 5}}, {U'Â', {2, 5, 7, 5, 5}}, {U'B', {6, 5, 6, 5, 6}},
         {U'C', {3, 4, 4, 4, 3}}, {U'D', {6, 5, 5, 5, 6}}, {U'H', {5, 5, 7, 5, 5}},
-        {U'E', {7, 4, 6, 4, 7}}, {U'G', {3, 4, 5, 5, 3}}, {U'M', {17, 27, 21, 17, 17}, 5},
+        {U'É', {7, 4, 6, 4, 7}}, {U'E', {7, 4, 6, 4, 7}}, {U'G', {3, 4, 5, 5, 3}}, {U'M', {17, 27, 21, 17, 17}, 5},
         {U'I', {7, 2, 2, 2, 7}}, {U'L', {4, 4, 4, 4, 7}}, {U'R', {6, 5, 6, 5, 5}},
         {U'N', {9, 13, 11, 9, 9}, 4}, {U'O', {2, 5, 5, 5, 2}}, {U'P', {6, 5, 6, 4, 4}},
         {U'S', {3, 4, 2, 1, 6}}, {U'T', {7, 2, 2, 2, 2}}, {U'U', {5, 5, 5, 5, 7}}, {U'V', {5, 5, 5, 5, 2}},
@@ -641,6 +641,7 @@ void draw_label(Frame& frame, std::u32string_view name) {
                 rect(frame, x, y, scale, scale, ink);
             }
         }
+        if (letter == U'É') sprite(frame, left + 2, bag_label_y - 4, {"..11", ".11.", "11.."}, {ink});
         if (letter == U'Â') sprite(frame, left + 1, bag_label_y - 4, {".11.", "1..1"}, {ink});
         left += glyph->width * scale + 1;
     }
@@ -1029,9 +1030,15 @@ private:
 
 
 
-bool wears_hat(const View& view) {
-    return view.hat || (view.mood == Mood::peek && view.variant == 1);
+bool wears_beanie(const View& v) {
+    return v.beanie && !(v.mood == Mood::peek && v.variant == 1);
 }
+
+bool wears_hat(const View& view) {
+    return view.hat || view.beanie || (view.mood == Mood::peek && view.variant == 1);
+}
+
+int pom_height(int width) { return 34 + width * 39 / 100; }
 
 Pose paw_pose(const PlantPose& pose, const View& v, unsigned frame) {
     auto paw = pose.plant;
@@ -1044,6 +1051,12 @@ Vector3 flower_anchor(const PlantPose& pose, bool hat) {
 }
 
 Pose worn_hat(const PlantPose& pose, const View& v) {
+    if (wears_beanie(v)) {
+        const int age = v.trick == Trick::pompom ? int(std::min(v.trick_age, 900u)) : 900;
+        const int bounce = std::abs(Renderer::lookupSinI(age * 540 / 900)) * (900 - age) / (unit * 65);
+        const Vector3 base{0, pose.height - pose.width / 3 + bounce, -2};
+        return {attached(pose.plant, base), pose.plant.rotation + Vector3{0, 0, 4 + bounce / 2}};
+    }
     const int slide = v.trick == Trick::slipped_hat
         ? std::clamp(std::min(int(v.trick_age) - 200, 3600 - int(v.trick_age)), 0, 450) : 0;
     const auto mix = [slide](int a, int b) { return a + (b - a) * slide / 450; };
@@ -1056,6 +1069,8 @@ Pose worn_hat(const PlantPose& pose, const View& v) {
 }
 
 Point hat_target(const PlantPose& pose, const View& v) {
+    if (wears_beanie(v))
+        return Projection(pose, worn_hat(pose, v))({-5, pom_height(pose.width), 0});
     return Projection(pose, worn_hat(pose, v))({-3, 17, -8});
 }
 
@@ -1143,7 +1158,8 @@ PlantPose plant_pose(const View& v, unsigned frame) {
         int lower = std::max(0, clearance - tip.y) * 5;
         if (wears_hat(v)) {
             const Projection project_hat(pose, worn_hat(pose, v));
-            const int top = project_hat({-9, 53, -4}).y;
+            const int top = wears_beanie(v) ? project_hat({-5, pom_height(pose.width) + 16, -3}).y
+                                            : project_hat({-9, 53, -4}).y;
             lower = std::max(lower, (3 - top) * (framing.distance / 85 + 1));
         }
         if (floaty) pose.plant.position.y -= lower;
@@ -1151,6 +1167,10 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     }
     return pose;
 }
+
+constexpr int eye_offset(int width) { return width * 37 / 100; }
+constexpr int glasses_depth = 8;
+constexpr int glasses_lift = 5;
 
 Point plant_head(const PlantPose& pose, const Projection& project) {
     return project({0, pose.height * 5 / 8, -3 * pose.width / 4});
@@ -1179,17 +1199,24 @@ Point face(Frame& f, const View& v, const PlantPose& pose, const Projection& pro
     if (v.glance) gaze = v.glance;
     const int vertical = pose.upside_down ? -1 : 1;
     for (const int side : {-1, 1}) {
-        const auto cheek = project({side * w * 57 / 100, y - 14, z + 4});
+        const auto cheek = project({side * w * 57 / 100, y - (v.glasses ? w * 36 / 100 : 14), z + 4});
         rect(f, cheek.x - 2, cheek.y, 4, 1, 0xecf1);
         const auto speck = project({side * w * 59 / 100, y + std::min(29, pose.height / 5), z + 6});
         pixel(f, speck.x, speck.y, 0xbed2);
-        const auto center = project({side * w * 37 / 100, y, z});
+        // Keep the eyes legible through the tinted lenses at 80 px.
+        const auto center = project({side * eye_offset(w), y + (v.glasses ? glasses_lift : 0),
+                                     z - (v.glasses ? glasses_depth : 0)});
+        if (v.glasses && std::abs(v.tilt_x) >= 10) {
+            const int glint = std::clamp(v.tilt_x / 20, -2, 2);
+            pixel(f, center.x + glint, center.y - 2, paper);
+            pixel(f, center.x + glint - 1, center.y - 1, 0xafff);
+        }
         const bool wink = v.mood == Mood::grimace && side == 1;
         if (!closed && !wink && v.tired && v.mood == Mood::neutral)
             disk(f, center, 2, 1, ink);
         else eye(f, center, closed || wink, laugh || relaxed, std::clamp(gaze, -1, 1));
     }
-    const auto mouth = project({0, y - 14, z - 2});
+    const auto mouth = project({0, y - (v.glasses ? 22 : 14), z - 2});
     const int mx = mouth.x, my = mouth.y;
     if (v.mood == Mood::yawn || v.mood == Mood::hiccup || laugh || v.mood == Mood::sneeze) {
         disk(f, mouth, 2, 2, ink);
@@ -1305,8 +1332,16 @@ Cactus::Cactus() {
                  {soil_y - 19, 0, 86, 66, rim_}, {soil_y - 24, 0, 78, 60, clay_},
                  {soil_y - 78, 0, 64, 47, clay_}, {soil_y - 84, 0, 55, 39, clay_}}, 12);
     prepare(pot_);
-    party_hat(hat_, felt_, ribbon_, pompom_, true);
-    prepare(hat_);
+    hat_.vertices.reserve(90);
+    hat_.triangles.reserve(160);
+    fit_hat(false, 0);
+    scarf_.vertices.reserve(60);
+    scarf_.triangles.reserve(100);
+    box(tail_, 0, -18, 0, 19, 40, 8, knit_);
+    box(tail_, 0, -22, 0, 20, 6, 10, stripe_);
+    box(tail_, 0, -33, 0, 20, 5, 10, stripe_);
+    for (int x : {-7, 0, 7}) box(tail_, x, -40, 0, 4, 8, 6, knit_);
+    prepare(tail_);
     blossom_mesh(blossom_, petals_, pollen_);
     lamp_.vertices.reserve(80);
     lamp_.triangles.reserve(132);
@@ -1317,7 +1352,9 @@ Cactus::Cactus() {
     box(lamp_, -10, 41, 0, 5, 15, 6, bronze_);
     box(lamp_, 10, 41, 0, 5, 15, 6, bronze_);
     prepare(lamp_);
-    for (auto* object : {&pot_, &trunk_, &left_, &right_, &item_, &hat_, &blossom_, &lamp_}) {
+    glasses_.vertices.reserve(74);
+    glasses_.triangles.reserve(116);
+    for (auto* object : {&pot_, &trunk_, &left_, &right_, &item_, &hat_, &blossom_, &lamp_, &glasses_, &scarf_, &tail_}) {
         object->enabled = object == &item_;
         scene_.addObject(object);
     }
@@ -1352,6 +1389,84 @@ void Cactus::render_mesh(Object& object, Vector3 position, Vector3 rotation) {
     object.enabled = true;
     scene_.render();
     object.enabled = false;
+}
+
+void Cactus::fit_hat(bool beanie, int width) {
+    const int key = beanie ? width : 0;
+    if (hat_width_ == key) return;
+    hat_width_ = key;
+    hat_.vertices.clear();
+    hat_.triangles.clear();
+    if (beanie) {
+        const int h = pom_height(width);
+        const int d = width * 4 / 5;
+        shell(hat_, {{h + 16, -5, 6, 6, yarn_}, {h, -5, 17, 17, yarn_},
+                     {h - 14, -5, 10, 10, wool_}, {h - 18, -3, width * 3 / 5, d * 3 / 5, wool_},
+                     {22, 0, width - 6, d - 5, wool_}, {17, 0, width - 5, d - 4, cuff_},
+                     {14, 0, width + 2, d + 2, cuff_}, {0, 0, width + 2, d + 2, wool_},
+                     {-2, 0, 1, 1, wool_}});
+    } else {
+        party_hat(hat_, felt_, ribbon_, pompom_, true);
+    }
+    prepare(hat_);
+}
+
+void Cactus::fit_scarf(int width) {
+    if (scarf_width_ == width) return;
+    scarf_width_ = width;
+    scarf_.vertices.clear();
+    scarf_.triangles.clear();
+    const int d = width * 3 / 4;
+    shell(scarf_, {{12, 0, width - 9, d - 8, stripe_}, {9, 0, width + 3, d + 5, knit_},
+                   {2, 0, width + 5, d + 6, stripe_}, {-3, 0, width + 5, d + 6, knit_},
+                   {-10, 0, width + 2, d + 4, knit_}, {-12, 0, width - 10, d - 9, stripe_}});
+    scarf_.cullingMode = Renderer::CullingMode::NO_CULLING;
+    prepare(scarf_);
+}
+
+void Cactus::draw_scarf(Vector3 centre, Vector3 rotation, int width, int swing) {
+    fit_scarf(width);
+    render_mesh(scarf_, centre, rotation);
+    scene_.setClearBuffer(false);
+    const auto knot = attached({centre, rotation}, {width / 2, 0, -width * 3 / 4 - 7});
+    render_mesh(tail_, knot, rotation + Vector3{0, 0, 12 + swing});
+}
+
+// Both the slowly turning bag model and the fitted pair use this mesh.
+// Rebuild only as the head changes width. Reserve both buffers at startup.
+void Cactus::fit_glasses(int width) {
+    if (glasses_width_ == width) return;
+    glasses_width_ = width;
+    glasses_.vertices.clear();
+    glasses_.triangles.clear();
+    const int offset = eye_offset(width);
+    const int radius = offset - 2;
+    const int band = std::max(4, width / 13);
+    for (int side : {-1, 1}) {
+        const int x = side * offset;
+        const int base = static_cast<int>(glasses_.vertices.size());
+        for (int ring = 0; ring < 3; ++ring) {
+            const int r = ring == 0 ? radius - band : radius;
+            for (int i = 0; i < 8; ++i) {
+                const int angle = i * 45 + 22;
+                glasses_.addVertex({{x + r * Renderer::lookupCosI(angle) / unit,
+                                       r * Renderer::lookupSinI(angle) / unit, ring == 2 ? 5 : -3}});
+            }
+        }
+        const int centre = base + 24;
+        glasses_.addVertex({{x, 0, -6}});
+        for (int i = 0; i < 8; ++i) {
+            const int a = base + i, b = base + (i + 1) % 8;
+            glasses_.addTriangle(centre, b, a, i == 2 ? &glint_ : &tint_);
+            glasses_.addFace(a, b, b + 8, a + 8, &black_);
+            glasses_.addFace(a + 8, b + 8, b + 16, a + 16, &black_);
+        }
+        const int length = width * 4 / 5;
+        box(glasses_, side * (offset + radius - 4), 4, length / 2, band, band, length, black_);
+    }
+    box(glasses_, 0, 4, -2, 17, band + 1, 7, black_);
+    glasses_.cullingMode = Renderer::CullingMode::NO_CULLING;
+    prepare(glasses_);
 }
 
 void Cactus::model(Item kind, bool serving) {
@@ -1422,7 +1537,10 @@ void Cactus::model(Item kind, bool serving) {
         case Item::hat:
             party_hat(item_, felt_, ribbon_, pompom_, false);
             break;
-        case Item::lantern: break; // The lit lantern can coexist with a held object.
+        case Item::beanie:
+        case Item::scarf:
+        case Item::glasses:
+        case Item::lantern: break; // These can coexist with a held object.
         case Item::none: break;
     }
     prepare(item_);
@@ -1507,7 +1625,20 @@ void Cactus::draw_props(const View& v, unsigned frame, Point mouth, Point rim) {
 }
 
 void Cactus::draw_bag(const View& v) {
-    if (v.bag_item != Item::lantern) model(v.bag_item);
+    Object* display = &item_;
+    if (v.bag_item == Item::glasses) {
+        fit_glasses(88);
+        display = &glasses_;
+    } else if (v.bag_item == Item::beanie) {
+        fit_hat(true, 56);
+        display = &hat_;
+    } else if (v.bag_item == Item::scarf) {
+        display = &scarf_;
+    } else if (v.bag_item == Item::lantern) {
+        display = &lamp_;
+    } else {
+        model(v.bag_item);
+    }
     const bool ready = v.bag_item != Item::cake || v.cake_ready;
     constexpr uint16_t background = 0xeed6;
     scene_.setBackcolor(background);
@@ -1523,8 +1654,9 @@ void Cactus::draw_bag(const View& v) {
     const int phase = static_cast<int>(v.bag_age * 360 / bag_turn_frames);
     const int sway = Renderer::lookupSinI(phase);
     const bool flat = v.bag_item == Item::blanket;
-    render_mesh(v.bag_item == Item::lantern ? lamp_ : item_, {0, 25, 0},
-                {13 + sway * 5 / unit, flat ? 34 * sway / unit : 16 + phase, flat ? -12 : 0});
+    const Vector3 turn{13 + sway * 5 / unit, flat ? 34 * sway / unit : 16 + phase, flat ? -12 : 0};
+    if (v.bag_item == Item::scarf) draw_scarf({0, 35, 0}, turn + Vector3{14, 0, 0}, 51, 0);
+    else render_mesh(*display, {0, v.bag_item == Item::beanie ? -6 : 25, 0}, turn);
     for (int y = -24; y <= 24; ++y) {
         for (int x = -27; x <= 27; ++x) {
             auto& out = frame_[(32 + y) * size + 40 + x];
@@ -1532,13 +1664,13 @@ void Cactus::draw_bag(const View& v) {
         }
     }
     constexpr std::u32string_view labels[] = {
-        U"EAU", U"BAIE", U"GÂTEAU", U"BULLES", U"BILLE", U"PLAID", U"CHAPEAU", U"LAMPE"
+        U"EAU", U"BAIE", U"GÂTEAU", U"BULLES", U"BILLE", U"PLAID", U"CHAPEAU", U"LAMPE", U"LUNETTES", U"BONNET", U"ÉCHARPE"
     };
     static_assert(std::size(labels) == static_cast<unsigned>(Item::none));
     draw_label(frame_, labels[static_cast<unsigned>(v.bag_item)]);
     if (!v.asleep) {
-        sprite(frame_, 6, 65, {"..11", ".11.", "11..", ".11.", "..11"}, {0x9bcd});
-        sprite(frame_, 70, 65, {"11..", ".11.", "..11", ".11.", "11.."}, {0x9bcd});
+        sprite(frame_, 4, 65, {"..11", ".11.", "11..", ".11.", "..11"}, {0x9bcd});
+        sprite(frame_, 72, 65, {"11..", ".11.", "..11", ".11.", "11.."}, {0x9bcd});
     }
     if (v.bag_item == Item::cake) {
         if (ready) sprite(frame_, 68, 10, {".1.", "11.", ".1.", ".1.", "111"}, {ink});
@@ -1606,11 +1738,23 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
     const auto head = plant_head(pose, project);
     auto mouth = head;
     if (!pose.hiding) {
-        mouth = face(frame_, v, pose, project, frame);
         const bool hat = wears_hat(v) && !pose.upside_down;
         // Keep the tiny details legible under the same directional light.
         ambient_.color = night_time ? Renderer::Color{175, 172, 195} : Renderer::Color{221, 216, 226};
+        if (v.scarf) {
+            const int breeze = v.mood == Mood::blow && v.mood_age < 1200
+                ? Renderer::lookupSinI(v.mood_age * 180 / 1200) * 74 / unit : 0;
+            const auto collar = attached(pose.plant, {0, pose.height * 30 / 100, 0});
+            draw_scarf(collar, pose.plant.rotation, pose.width, breeze + v.tilt_x / 7);
+        }
+        if (v.glasses) {
+            fit_glasses(pose.width);
+            const Vector3 bridge{0, pose.height * 5 / 8 + glasses_lift, -3 * pose.width / 4 - glasses_depth};
+            render_mesh(glasses_, attached(pose.plant, bridge), pose.plant.rotation);
+        }
+        mouth = face(frame_, v, pose, project, frame);
         if (hat) {
+            fit_hat(wears_beanie(v), pose.width);
             const auto accessory = worn_hat(pose, v);
             render_mesh(hat_, accessory.position, accessory.rotation);
         }

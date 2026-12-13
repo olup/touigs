@@ -133,6 +133,13 @@ prend sa place pendant les 24 heures de recharge.
 | **Plaid** (couverture) | Toucher, puis bercer | Il dort encore au retour |
 | **Chapeau** | Toucher pour le mettre ou l'enlever. À partir de la première branche | Il le garde |
 | **Lampe** (lanterne) | Toucher, la nuit seulement. Gagnée sur l'étagère | Elle reste allumée |
+| **Lunettes** | Dès la première branche, incliner la boîte pour déplacer le reflet | Il les enlève pour dormir et les remet au réveil |
+| **Bonnet** | Après trois jours partagés, toucher le pompon pour le faire rire | Il le garde à la place du chapeau |
+| **Écharpe** | Une fois trouvée sur l'étagère, souffler pour la faire flotter | Il la garde |
+
+Les jours partagés comptent même si on fait de longues pauses. Pour mettre ou
+enlever un accessoire, touchez-le dans le sac. Les lunettes et l'écharpe
+peuvent se porter ensemble, avec un bonnet ou un chapeau.
 
 Mousse a **un objet préféré** (pluie de cœurs) et **un qu'il n'aime pas**
 (grimace, puis il accepte). À vous de deviner lesquels.
@@ -175,7 +182,9 @@ dans le dossier de données Mousse. **Espace** dit au revoir, **Espace** ou **M*
 le réveillent, **K** coupe le son.
 
 Pour essayer les tours sans attendre, lancez `make playground`. Les touches de
-la rangée **1 à 4** relancent l’essai à l’âge choisi. **J** avance de quatre
+la rangée **1 à 4** relancent l’essai à l’âge choisi. La touche **1** donne
+une pousse sans accessoires. Avec **2 à 4**, toutes les tenues sont disponibles.
+**J** avance de quatre
 heures en gardant ses habitudes. Essayez la cachette, trouvez-le, appuyez
 sur **J**, recommencez puis appuyez encore sur **J**. **B** installe le bateau
 en haut à gauche sous la pluie. Votre vraie partie reste intacte.

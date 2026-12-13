@@ -515,6 +515,12 @@ std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {
     const touig::Clock clock{now, local_seconds()};
     auto sample = Session(clock, {}).state();
     sample.growth = static_cast<Growth>(stage);
+    // Keep the first age bare. Later ages can try the complete wardrobe.
+    if (stage) {
+        sample.visit_days = 4;
+        sample.memories = Record{}.memories;
+        sample.memory_count = 1;
+    }
     sample.moment = Moment::free;
     sample.tick = 3'100; // Skip the greeting so the new gestures work immediately.
     sample.last_input = sample.tick;
@@ -600,7 +606,10 @@ void play_cactus(bool practice) {
                             sample.weather = Weather::rain;
                             sample.memories = Record{}.memories;
                             std::swap(sample.memories[0], sample.memories[4]);
-                            sample.memory_count = 1;
+                            if (sample.growth != Growth::sprout) {
+                                std::swap(sample.memories[1], sample.memories[4]);
+                                sample.memory_count = 2;
+                            } else sample.memory_count = 1;
                             sample.last_visit = sample.last_moment;
                         }
                         world = std::make_unique<touig::World>(touig::Clock{now, next}, encode(sample));

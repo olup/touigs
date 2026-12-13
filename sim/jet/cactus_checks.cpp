@@ -24,7 +24,8 @@ constexpr Seconds date = 20'000 * day;
 constexpr Seconds afternoon = date + 18 * hour;
 constexpr const char* names[] = {"libre", "soif", "faim", "bille", "statues", "coucou", "bulles",
                                   "hoquet", "plume", "visite", "histoire", "bronze", "pluie", "feuille", "fredonne"};
-constexpr const char* items[] = {"gobelet", "baie", "gâteau", "bulles", "bille", "couverture", "chapeau", "lanterne"};
+constexpr const char* items[] = {"gobelet", "baie", "gâteau", "bulles", "bille", "couverture", "chapeau", "lanterne", "lunettes", "bonnet", "écharpe"};
+static_assert(std::size(items) == static_cast<unsigned>(Item::none));
 constexpr const char* memories[] = {"écharpe", "dé à coudre", "guirlande", "coquillage", "bateau", "lanterne"};
 
 void expect(bool passed, const char* message) {
@@ -482,7 +483,7 @@ void check_games() {
             interaction.breath = 80;
             d.hold(240, interaction);
             expect(d.state().activity.step == 1, "Blowing did not spawn bubbles");
-            expect(World::readable(d.play->save()), "A v5 save during bubble creation failed validation");
+            expect(World::readable(d.play->save()), "A v6 save during bubble creation failed validation");
             d.hold(380);
             d.tap(d.view().bubbles[0]);
             expect(d.state().activity.bubbles[0].popped, "A small bubble resisted the finger");
@@ -638,10 +639,13 @@ void check_items() {
     late.hold(1'000);
     late.offer(Item::hat);
     expect(late.view().hat, "Hat did not turn on after first branch");
+    late.offer(Item::glasses);
+    expect(late.view().hat && late.view().glasses && late.view().bag_item == Item::none,
+           "Glasses displaced the hat or left the bag open");
     late.offer(Item::lantern);
     expect(late.view().lantern, "Night lantern did not light");
     late.reload();
-    expect(late.view().hat && late.view().lantern, "Hat or lantern was lost on reload");
+    expect(late.view().hat && late.view().lantern && late.view().glasses, "Accessory was lost on reload");
     late.offer(Item::blanket);
     expect(late.view().blanket && !late.view().asleep, "Blanket skipped the rocking gesture");
     late.hold(1'000);
@@ -652,10 +656,16 @@ void check_items() {
     }
     expect(late.view().asleep, "Blanket and ten half-swings did not put the cactus to sleep");
     late.reload();
-    expect(late.view().asleep, "Cactus did not retain sleep on return");
+    expect(late.view().asleep && !late.view().glasses && late.state().wearing_glasses,
+           "Sleeping should put glasses aside until morning");
     late.local = date + day + 7 * hour;
     late.step();
     expect(!late.view().asleep && !late.view().lantern, "Cactus did not wake in the morning");
+
+    expect(late.view().glasses, "Glasses did not return after waking");
+    late.offer(Item::glasses);
+    late.reload();
+    expect(!late.view().glasses && late.view().hat, "Removing glasses affected the hat");
 
     Driver from_bag(fixture());
     from_bag.offer(Item::bubbles);
@@ -803,7 +813,7 @@ void check_time_and_saves() {
         const auto expected = decode(input);
         World migrated({0, version == 3 ? grown + 365 * day : grown}, input);
         const auto output = migrated.save();
-        expect(std::equal(output.begin(), output.begin() + 10, "cactus-v5\n"), "V5 file header missing");
+        expect(std::equal(output.begin(), output.begin() + 10, "cactus-v6\n"), "V6 file header missing");
         auto again = decode(output);
         expect(again && expected && again->growth == Growth::blossom && again->clock.request == Condition::hungry &&
                again->clock.observed_at == expected->clock.observed_at && again->clock.born_at == old &&
@@ -814,11 +824,11 @@ void check_time_and_saves() {
         for (size_t i = 0; i < output.size(); ++i) {
             auto damaged = output;
             damaged[i] ^= 0x80;
-            expect(!World::readable(damaged), "A damaged v5 byte was accepted");
+            expect(!World::readable(damaged), "A damaged v6 byte was accepted");
         }
         auto truncated = output;
         truncated.pop_back();
-        expect(!World::readable(truncated), "Truncated v5 was accepted");
+        expect(!World::readable(truncated), "Truncated v6 was accepted");
     }
     // Frozen v4 save from e8a9f60. Keep the original offsets and checksum.
     Save v4(387, 0);
@@ -837,6 +847,16 @@ void check_time_and_saves() {
     expect(migrated && migrated->visit_days == 14 && migrated->growth == Growth::blossom && migrated->memory_count == 2 &&
            migrated->clock.wearing_hat && migrated->cream && !migrated->hide_visits && !migrated->found_this_visit &&
            !migrated->activity.rematch, "V4 progress lost on migration");
+    // Same pet in v5, after learning the hiding trick. Both slots are empty.
+    Save v5(v4.begin(), v4.end() - 4);
+    v5[8] = '5';
+    v5.insert(v5.end(), {2, 1, 0, 0x22, 0x37, 0x01, 0x87});
+    const auto previous = decode(v5);
+    expect(previous && previous->hide_visits == 2 && previous->found_this_visit &&
+           previous->clock.wearing_hat && !previous->wearing_glasses &&
+           previous->bag_item == Item::none && previous->activity.item == Item::none &&
+           migrated->bag_item == Item::none && migrated->activity.item == Item::none,
+           "Legacy empty slots turned into glasses or lost progress");
     v4.back() ^= 1;
     expect(!World::readable(v4), "Damaged v4 progress accepted");
     v4[271] = static_cast<uint8_t>(Game::statues);
@@ -1114,6 +1134,113 @@ void check_shared_days() {
     }
 }
 
+void check_wardrobe() {
+    // The same short visit on scattered days earns a hat, not a streak.
+    Save progress;
+    unsigned shared = 0;
+    for (int day_index : {0, 3, 10}) {
+        Driver d(afternoon + day_index * day, progress);
+        d.hold(3'200);
+        d.stroke();
+        d.stroke();
+        expect(d.state().visit_days == ++shared, "Repeated gestures earned an extra day");
+        expect(bool(d.state().pending_gifts & gift_bit(Item::beanie)) == (shared == 3),
+               "Beanie did not unlock on the third shared day");
+        d.rest();
+        progress = d.play->save();
+    }
+    const auto earned = decode(progress);
+    expect(earned && earned->growth == Growth::sprout, "A long break accelerated growth");
+
+    // A single short visit every four days is enough to discover the wardrobe.
+    for (int i = 0; i < 32; ++i) {
+        Driver visit(afternoon + (14 + i * 4) * day, progress);
+        visit.hold(3'200);
+        visit.stroke();
+        visit.rest();
+        progress = visit.play->save();
+    }
+    Driver returning(afternoon + 142 * day, progress);
+    returning.hold(3'200);
+    expect(returning.view().growth == Growth::bouquet && returning.state().memory_count == 6 &&
+               returning.state().visit_days == 35, "Infrequent visits stalled progress");
+    returning.offer(Item::beanie);
+    returning.offer(Item::scarf);
+    returning.offer(Item::glasses);
+    returning.reload();
+    expect(returning.view().beanie && returning.view().scarf && returning.view().glasses,
+           "The outfit did not survive reloading after months of visits");
+
+    auto r = fixture(Moment::thirst);
+    r.visit_days = 3;
+    r.pending_gifts = gift_bit(Item::beanie);
+    Driver d(r);
+    d.hold(500); // Learn the resting position before tipping the cup.
+    d.bag();
+    expect(d.view().bag_item == Item::water, "New clothes took priority over a drink");
+    d.tap({40, 40});
+    Senses sip;
+    sip.tilt_x = 40;
+    d.hold(850, sip);
+    d.step();
+    expect(d.view().wet && d.view().moment == Moment::free, "The drink did not finish");
+    d.reload();
+    d.bag();
+    expect(d.view().bag_item == Item::beanie, "The gift was lost during care");
+    d.tap({40, 40});
+    expect(d.view().beanie && !d.view().hat && !d.state().pending_gifts, "Beanie not equipped");
+    d.hold(1'800);
+    const auto pom = mousse::cactus::play_targets(d.view(), d.play->frame()).hat;
+    d.tap(pom);
+    expect(d.view().trick == Trick::pompom && d.view().mood == Mood::laugh,
+           "Tapping the pompom did not make the sprout laugh");
+    d.hold(940);
+    expect(d.view().trick == Trick::none, "The pompom kept bouncing");
+    d.bag();
+    expect(d.view().bag_item == Item::water, "A gift kept taking over the bag");
+    d.tap({12, 66});
+    expect(d.view().bag_item == Item::beanie, "The sprout could browse locked accessories");
+
+    r = fixture();
+    r.memories = Record{}.memories;
+    r.visit_days = 7;
+    r.ended = 1;
+    Driver story(afternoon + 4 * hour, Driver::anchored(r, afternoon));
+    expect(story.state().moment == Moment::story && story.state().memory_count == 1,
+           "Missing first keepsake");
+    story.bag();
+    expect(story.view().bag_item == Item::scarf, "The keepsake did not unlock the scarf");
+    story.tap({40, 40});
+    story.reload();
+    expect(story.view().scarf, "Scarf was not saved");
+
+    auto grown = fixture();
+    grown.clock.observed_at = 14 * day;
+    grown.visit_days = 4;
+    grown.memories = Record{}.memories;
+    grown.memory_count = 1;
+    Driver outfit(grown);
+    outfit.step();
+    outfit.bag();
+    expect(outfit.view().bag_item == Item::glasses, "Branch did not reveal the glasses");
+    outfit.tap({40, 40});
+    outfit.offer(Item::hat);
+    outfit.offer(Item::scarf);
+    outfit.offer(Item::beanie);
+    outfit.reload();
+    expect(outfit.view().glasses && outfit.view().scarf && outfit.view().beanie && !outfit.view().hat,
+           "Beanie should only replace the party hat");
+    outfit.offer(Item::hat);
+    expect(outfit.view().hat && !outfit.view().beanie && outfit.view().scarf && outfit.view().glasses,
+           "Party hat should only replace the beanie");
+    outfit.offer(Item::scarf);
+    outfit.offer(Item::glasses);
+    outfit.offer(Item::hat);
+    outfit.reload();
+    expect(!outfit.view().hat && !outfit.view().beanie && !outfit.view().scarf && !outfit.view().glasses,
+           "Unable to go back to the original outfit");
+}
+
 void check_rituals() {
     const auto find = [](Driver& d) {
         d.hold(3'100);
@@ -1303,6 +1430,10 @@ void stage_scenes(Growth stage, Draw draw) {
     draw("bulle de pensée", v, 4);
     v = base; v.hat = v.cream = true;
     draw("chapeau et moustache", v, 17);
+    v = base; v.beanie = v.scarf = true; v.glasses = stage >= Growth::branch;
+    draw("bonnet et écharpe", v, 17);
+    v.mood = Mood::laugh; v.trick = Trick::pompom; v.trick_age = v.mood_age = 150;
+    draw("pompon", v, 3);
     v = base; v.asleep = v.blanket = true; v.light = Light::evening; v.tilt_x = -42;
     draw("sous la couverture", v, 17);
     v = base; v.memory_count = 6;
@@ -1610,6 +1741,7 @@ void check_touig() {
     check_games();
     check_items();
     check_shared_days();
+    check_wardrobe();
     check_rituals();
     check_companion();
     check_time_and_saves();
@@ -1697,6 +1829,9 @@ void touig_scenes() {
             case Item::marble: v.game = Game::marble; v.step = 1; v.piece = {18, 68}; break;
             case Item::blanket: v.blanket = true; v.asleep = true; v.light = Light::evening; break;
             case Item::hat: v.hat = true; break;
+            case Item::glasses: v.glasses = true; break;
+            case Item::beanie: v.beanie = true; break;
+            case Item::scarf: v.scarf = true; break;
             case Item::lantern: v.lantern = true; v.light = Light::night; break;
             case Item::none: break;
         }

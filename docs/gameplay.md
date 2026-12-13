@@ -200,7 +200,7 @@ caresse à ce moment-là vaut un gros câlin.
 
 ## Les objets du sac
 
-Huit objets, chacun avec son geste, son effet et sa trace.
+Onze objets, chacun avec son geste, son effet et sa trace.
 
 | Objet | Geste | Ce qui se passe | Trace |
 |---|---|---|---|
@@ -212,10 +212,19 @@ Huit objets, chacun avec son geste, son effet et sa trace.
 | **Couverture** | Toucher, puis bercer | Il s'endort | Il dort encore au retour |
 | **Chapeau** | Toucher | Il le porte, à partir de la première branche | Il le garde |
 | **Lanterne** | Toucher, la nuit | Lumière chaude, deux lucioles | Elle reste allumée |
+| **Lunettes** | Incliner la boîte | Le reflet glisse sur les verres | Il les remet au réveil |
+| **Bonnet** | Toucher le pompon | Il rebondit et Mousse rit | Il remplace le chapeau |
+| **Écharpe** | Souffler | Le bout rayé flotte au vent | Il la garde |
 
-Le gâteau se reconstitue en un jour. La baie et l'eau sont toujours là. Le
-chapeau et la lanterne n'apparaissent qu'une fois gagnés. **Soda, pansement et
-bobo disparaissent.**
+Le gâteau se reconstitue en un jour. La baie et l'eau sont toujours là.
+Le sac ne montre que les objets disponibles. Trois jours partagés, même
+espacés, donnent le bonnet. La première branche donne le chapeau et les
+lunettes. Trouver l'écharpe ou la lanterne sur l'étagère permet de s'en servir.
+
+Le sac présente chaque nouveau bonnet, paire de lunettes ou écharpe une fois
+à l'ouverture. Si Mousse a besoin d'un soin ou dort, la surprise attend.
+On peut remettre ou retirer chaque pièce à volonté. Bonnet et chapeau occupent
+la même place. Les lunettes et l'écharpe vont avec les deux.
 
 ### Ses goûts
 

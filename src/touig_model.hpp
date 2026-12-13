@@ -20,7 +20,7 @@ using Tick = uint64_t;
 
 enum class Light : uint8_t { morning, noon, evening, night };
 enum class Game : uint8_t { marble, statues, peek, bubbles, none };
-enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, none };
+enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, glasses, beanie, scarf, none };
 enum class Moment : uint8_t {
     free, thirst, hunger, marble, statues, peek, bubbles, hiccup, feather, visitor, story,
     sunbathe, rainwatch, leaf, humming
@@ -31,6 +31,14 @@ enum class Mood : uint8_t {
     grumble, scratch, drink, eat, grimace, cheer, hiccup, sneeze, growth, goodbye, hum
 };
 enum class Gesture : uint8_t { none, tilt, stroke, tickle, shake, dizzy, rock, blow, peek, long_hide };
+
+constexpr uint16_t beanie_days = 3;
+constexpr std::array<Item, 3> gifts{Item::beanie, Item::scarf, Item::glasses};
+constexpr uint8_t gift_bit(Item item) {
+    for (unsigned i = 0; i < gifts.size(); ++i)
+        if (gifts[i] == item) return 1u << i;
+    return 0;
+}
 
 constexpr unsigned bag_turn_frames = 160; // Eight seconds at 20 Hz.
 constexpr std::array<Item, 5> tasted{Item::berry, Item::cake, Item::water, Item::bubbles, Item::marble};
@@ -46,7 +54,7 @@ constexpr int marble_goal_half_height = 4;
 constexpr int marble_side(unsigned exchange) { return exchange % 2 ? -1 : 1; }
 
 // Short, interruptible scenes never keep the device awake or survive sleep.
-enum class Trick { none, tickled, hiding, pop, puddle, boat, slipped_hat, catch_marble };
+enum class Trick { none, tickled, hiding, pop, puddle, boat, slipped_hat, catch_marble, pompom };
 constexpr std::array<int, 6> shelf_x{7, 17, 27, 53, 63, 73};
 constexpr Point puddle_center{40, 72};
 constexpr unsigned statue_steps(bool rematch) { return rematch ? 5 : 3; }
@@ -135,6 +143,10 @@ struct Record {
     uint8_t hearts = 0;
     uint8_t hide_visits = 0;
     bool found_this_visit = false;
+    bool wearing_glasses = false;
+    bool wearing_beanie = false;
+    bool wearing_scarf = false;
+    uint8_t pending_gifts = 0;
 };
 
 // A chain of quick gestures, independent of the persistent growth counters.
@@ -180,6 +192,9 @@ struct View {
     bool asleep = false;
     bool tired = false;
     bool hat = false;
+    bool glasses = false;
+    bool beanie = false;
+    bool scarf = false;
     bool wet = false;
     bool cream = false;
     bool marble = false;
