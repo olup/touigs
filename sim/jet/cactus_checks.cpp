@@ -81,9 +81,19 @@ struct Driver {
     void rest() { Senses s; s.rest = true; step(s); hold(660); }
     void reload() { play = std::make_unique<Session>(Clock{ms, local}, play->save()); }
 
+    void swipe(int dy = -28) {
+        Senses s;
+        s.finger = Point{40, 40};
+        step(s);
+        s.finger->y += dy;
+        step(s);
+        step();
+        hold(240);
+    }
+
     void offer(Item item) {
         if (view().bag_item == Item::none) bag();
-        for (unsigned i = 0; view().bag_item != item && i < std::size(items); ++i) tap({67, 66});
+        for (unsigned i = 0; view().bag_item != item && i < std::size(items); ++i) swipe();
         expect(view().bag_item == item, "Bag item is missing");
         tap({40, 40});
     }
@@ -263,7 +273,7 @@ void check_gestures() {
     asleep.reload();
     asleep.bag();
     expect(asleep.view().bag_item == Item::blanket, "Sleeping bag contains more than the blanket");
-    asleep.tap({67, 67});
+    asleep.swipe();
     expect(asleep.view().bag_item == Item::blanket, "Sleeping bag can scroll to other items");
     asleep.bag();
     asleep.hold(340, [] { Senses s; s.motion = 81; return s; }());
@@ -563,6 +573,57 @@ void roll_berry(Driver& d) {
     d.hold(100);
 }
 
+void check_bag_carousel() {
+    Driver d(fixture());
+    d.bag();
+    const auto drag = [&](int x, int y) {
+        Senses touch;
+        touch.finger = Point{x, y};
+        d.step(touch);
+    };
+    expect(d.view().bag_above == Item::blanket && d.view().bag_below == Item::berry,
+           "The strip showed locked items");
+    drag(38, 42);
+    drag(40, 30);
+    expect(d.view().bag_offset == -12 && d.view().bag_item == Item::water, "Bag did not follow finger");
+    drag(42, 16);
+    expect(d.view().bag_item == Item::berry && d.state().bag_item == Item::water,
+           "Preview changed the selection before release");
+    drag(40, 42);
+    d.step();
+    expect(d.view().bag_item == Item::water, "Returning to the start offered or changed the object");
+    for (const Point p : {Point{40, 34}, Point{40, 43}, Point{62, 42}}) {
+        drag(40, 40);
+        drag(p.x, p.y);
+        d.step();
+        d.hold(240);
+        expect(d.view().bag_item == Item::water && !d.view().bag_offset,
+               "Short or horizontal drag offered or changed the object");
+    }
+    d.tap({67, 66});
+    d.tap({40, 5});
+    expect(d.view().bag_item == Item::water, "Tapped a preview or the old arrow");
+    drag(40, 36);
+    drag(40, 26);
+    d.step();
+    expect(d.state().bag_item == Item::berry, "Swipe did not commit on release");
+    d.hold(160);
+    expect(d.view().bag_item == Item::berry && d.view().bag_offset < 0, "Missing gentle rebound");
+    d.hold(80);
+    expect(!d.view().bag_offset, "Bag did not come to rest");
+    d.swipe(28);
+    expect(d.view().bag_item == Item::water, "Downward swipe did not go back");
+    drag(40, 37);
+    drag(42, 10);
+    d.bag();
+    d.step();
+    d.bag();
+    expect(d.view().bag_item == Item::water && !d.view().bag_offset, "Closing the bag left it moving");
+    d.tap({18, 30});
+    expect(d.view().bag_item == Item::none && d.view().item == Item::water,
+           "Wide center tap did not offer the object");
+}
+
 void check_items() {
     Driver thirsty(fixture(Moment::thirst));
     thirsty.hold(1'000);
@@ -676,7 +737,7 @@ void check_items() {
     from_bag.offer(Item::marble);
     expect(from_bag.view().game == Game::marble && from_bag.view().marble, "Bag marble did not start its game");
     from_bag.bag();
-    from_bag.tap({12, 66});
+    from_bag.swipe(28);
     expect(from_bag.view().bag_item == Item::blanket, "A new plant saw locked hat or lantern");
 
     Driver cancel(fixture());
@@ -1251,7 +1312,7 @@ void check_wardrobe() {
     expect(d.view().trick == Trick::none, "The pompom kept bouncing");
     d.bag();
     expect(d.view().bag_item == Item::water, "A gift kept taking over the bag");
-    d.tap({12, 66});
+    d.swipe(28);
     expect(d.view().bag_item == Item::beanie, "The sprout could browse locked accessories");
 
     r = fixture();
@@ -1792,6 +1853,7 @@ void check_touig() {
     check_marble_pace();
     check_gestures();
     check_games();
+    check_bag_carousel();
     check_items();
     check_shared_days();
     check_balloon();
@@ -1872,6 +1934,8 @@ void touig_scenes() {
     for (unsigned i = 0; i < std::size(items); ++i) {
         auto v = base;
         v.bag_item = static_cast<Item>(i);
+        v.bag_above = static_cast<Item>((i + std::size(items) - 1) % std::size(items));
+        v.bag_below = static_cast<Item>((i + 1) % std::size(items));
         draw((std::string("sac, ") + items[i]).c_str(), v);
         v.bag_item = Item::none;
         v.item = static_cast<Item>(i);

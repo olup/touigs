@@ -628,7 +628,7 @@ void draw_balloon(Frame& f, const View& v, unsigned frame, Point anchor) {
 }
 
 void draw_label(Frame& frame, std::u32string_view name) {
-    constexpr int bag_label_y = 63;
+    constexpr int bag_label_y = 66;
     struct Glyph { char32_t letter; std::array<uint8_t, 5> rows; int width = 3; };
     static constexpr Glyph glyphs[] = {
         {U'A', {2, 5, 7, 5, 5}}, {U'Â', {2, 5, 7, 5, 5}}, {U'B', {6, 5, 6, 5, 6}},
@@ -1670,26 +1670,10 @@ void Cactus::draw_props(const View& v, unsigned frame, Point mouth, Point rim) {
 }
 
 void Cactus::draw_bag(const View& v) {
-    Object* display = &item_;
-    if (v.bag_item == Item::glasses) {
-        fit_glasses(88);
-        display = &glasses_;
-    } else if (v.bag_item == Item::beanie) {
-        fit_hat(true, 56);
-        display = &hat_;
-    } else if (v.bag_item == Item::scarf) {
-        display = &scarf_;
-    } else if (v.bag_item == Item::lantern) {
-        display = &lamp_;
-    } else {
-        model(v.bag_item);
-    }
-    const bool ready = v.bag_item != Item::cake || v.cake_ready;
     constexpr uint16_t background = 0xeed6;
     scene_.setBackcolor(background);
     scene_.setClearBuffer(true);
     sun_.color = {255, 246, 232};
-    sun_.intensity = ready ? 170 : 72;
     ambient_.color = {172, 168, 175};
     camera_.setPosition(0, 0, -368);
     camera_.setRotation(0, 0, 0);
@@ -1698,27 +1682,66 @@ void Cactus::draw_bag(const View& v) {
     camera_.farPlane = 2'000;
     const int phase = static_cast<int>(v.bag_age * 360 / bag_turn_frames);
     const int sway = Renderer::lookupSinI(phase);
-    const bool flat = v.bag_item == Item::blanket;
-    const Vector3 turn{13 + sway * 5 / unit, flat ? 34 * sway / unit : 16 + phase, flat ? -12 : 0};
-    if (v.bag_item == Item::scarf) draw_scarf({0, 35, 0}, turn + Vector3{14, 0, 0}, 51, 0);
-    else render_mesh(*display, {0, v.bag_item == Item::beanie ? -6 : 25, 0}, turn);
-    for (int y = -24; y <= 24; ++y) {
-        for (int x = -27; x <= 27; ++x) {
-            auto& out = frame_[(32 + y) * size + 40 + x];
-            if (out == background && x * x * 64 + y * y * 81 <= 27 * 27 * 64) out = 0xf79c;
+    // Project the whole strip into one depth buffer. The pot and sky are
+    // absent in the bag, so successive passes need no extra frame storage.
+    const auto draw_slot = [&](Item kind, int offset) {
+        if (kind == Item::none || std::abs(offset) >= 51) return;
+        Object* display = &item_;
+        if (kind == Item::glasses) {
+            fit_glasses(88);
+            display = &glasses_;
+        } else if (kind == Item::beanie) {
+            fit_hat(true, 56);
+            display = &hat_;
+        } else if (kind == Item::scarf) {
+            display = &scarf_;
+        } else if (kind == Item::lantern) {
+            display = &lamp_;
+        } else {
+            model(kind);
+        }
+        const bool flat = kind == Item::blanket || kind == Item::glasses;
+        const Vector3 turn{13 + sway * 5 / unit, flat ? 34 * sway / unit : 16 + phase, kind == Item::blanket ? -12 : 0};
+        const int cy = bag_center + offset;
+        const int y = static_cast<int>((size / 2 - cy) * 368 / camera_.fovFactor);
+        const int lift = kind == Item::beanie ? -31 : kind == Item::cake ? -9 : 0;
+        sun_.intensity = kind == Item::cake && !v.cake_ready ? 72 : 170;
+        if (kind == Item::scarf) draw_scarf({0, y + 10, 0}, turn + Vector3{14, 0, 0}, 51, 0);
+        else render_mesh(*display, {0, y + lift, 0}, turn);
+        scene_.setClearBuffer(false);
+        for (int dy = -18; dy <= 18; ++dy) {
+            if (cy + dy < 0 || cy + dy >= 60) continue;
+            for (int x = -24; x <= 24; ++x) {
+                auto& out = frame_[(cy + dy) * size + 40 + x];
+                if (out == background && x * x * 9 + dy * dy * 16 <= 24 * 24 * 9) out = 0xf79c;
+            }
+        }
+    };
+    draw_slot(v.bag_item, v.bag_offset);
+    draw_slot(v.bag_above, v.bag_offset - bag_pitch);
+    draw_slot(v.bag_below, v.bag_offset + bag_pitch);
+    // Soften the previews at the edges without dimming the selected item.
+    for (int edge : {0, 59}) {
+        for (int i = 0; i < 9; ++i) {
+            const int row = edge ? edge - i : i;
+            for (int x = 14; x < 66; ++x) {
+                auto& p = frame_[row * size + x];
+                if (p == background) continue;
+                constexpr unsigned rb = 0xf81f, g = 0x07e0;
+                const unsigned a = 6 + i, b = 16 - a;
+                p = ((((p & rb) * a + (background & rb) * b) >> 4) & rb) |
+                    ((((p & g) * a + (background & g) * b) >> 4) & g);
+            }
         }
     }
+    rect(frame_, 0, 60, size, 20, background);
     constexpr std::u32string_view labels[] = {
         U"EAU", U"BAIE", U"GÂTEAU", U"BULLES", U"BILLE", U"PLAID", U"CHAPEAU", U"LAMPE", U"LUNETTES", U"BONNET", U"ÉCHARPE", U"BALLON"
     };
     static_assert(std::size(labels) == static_cast<unsigned>(Item::none));
     draw_label(frame_, labels[static_cast<unsigned>(v.bag_item)]);
-    if (!v.asleep) {
-        sprite(frame_, 4, 65, {"..11", ".11.", "11..", ".11.", "..11"}, {0x9bcd});
-        sprite(frame_, 72, 65, {"11..", ".11.", "..11", ".11.", "11.."}, {0x9bcd});
-    }
     if (v.bag_item == Item::cake) {
-        if (ready) sprite(frame_, 68, 10, {".1.", "11.", ".1.", ".1.", "111"}, {ink});
+        if (v.cake_ready) sprite(frame_, 68, 10, {".1.", "11.", ".1.", ".1.", "111"}, {ink});
         else {
             disk(frame_, {69, 12}, 6, 6, night.sky);
             moon(frame_, {69, 12});

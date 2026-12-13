@@ -200,6 +200,11 @@ caresse à ce moment-là vaut un gros câlin.
 
 ## Les objets du sac
 
+Le sac montre un objet en grand et laisse entrevoir les deux voisins.
+Glissez vers le haut ou le bas pour changer d’objet. Un glissement trop
+court ramène l’objet à sa place. Seul un appui bref au centre permet de
+l’offrir. Pendant le sommeil, le plaid est seul dans le sac.
+
 Douze objets, chacun avec son geste, son effet et sa trace.
 
 | Objet | Geste | Ce qui se passe | Trace |

@@ -41,6 +41,8 @@ constexpr uint8_t gift_bit(Item item) {
     return 0;
 }
 
+constexpr int bag_pitch = 40;
+constexpr int bag_center = 30;
 constexpr unsigned bag_turn_frames = 160; // Eight seconds at 20 Hz.
 constexpr std::array<Item, 5> tasted{Item::berry, Item::cake, Item::water, Item::bubbles, Item::marble};
 constexpr std::array<Point, 4> bubble_origins{{{14, 50}, {65, 63}, {52, 60}, {19, 62}}};
@@ -176,6 +178,9 @@ struct View {
     Game replay = Game::none;
     Item item = Item::none;
     Item bag_item = Item::none;
+    Item bag_above = Item::none;
+    Item bag_below = Item::none;
+    int bag_offset = 0;
     std::array<Memory, 6> memories{};
     std::array<Point, 4> bubbles{};
     uint8_t memory_count = 0;
@@ -329,7 +334,9 @@ private:
     void weather(Seconds local);
     void place_sun(const Signals& input, const Senses& senses);
     bool item_visible(Item item) const;
-    void browse(int direction);
+    Item adjacent(Item item, int direction) const;
+    void move_bag(const Signals& input, std::optional<Point> finger);
+    int bag_offset() const;
     bool awake() const { return !data_.clock.asleep; }
     Light light() const;
     Seconds time() const { return data_.clock.observed_at; }
@@ -363,6 +370,12 @@ private:
     int tilt_x_ = 0;
     int tilt_y_ = 0;
     bool hidden_ = false;
+    struct {
+        std::optional<Point> start;
+        int offset = 0;
+        Tick released = 0;
+        bool can_select = false;
+    } scroll_;
     bool activity_press_ = false;
     bool off_ = false;
     bool fresh_ = true;

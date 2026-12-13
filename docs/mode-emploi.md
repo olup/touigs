@@ -130,9 +130,11 @@ petites pendant qu’elles s’envolent.
 
 ## Le sac
 
-Ouvrez-le avec **PLUS** (ou **M** sur Mac). **Balayez** l'écran ou touchez les
-flèches pour changer d'objet. **Touchez l'objet** au centre pour l'utiliser.
-Le sac se referme tout seul. Appuyez de nouveau sur **PLUS** pour sortir les mains vides.
+Ouvrez-le avec **PLUS** (ou **M** sur Mac). Faites glisser le doigt vers le
+haut pour passer à l’objet suivant, vers le bas pour revenir au précédent.
+Sur Mac, faites le même geste en maintenant le clic. Relâchez pour centrer
+l’objet, puis **touchez le milieu de l’écran** pour l’offrir. Le sac se
+referme tout seul. Appuyez de nouveau sur **PLUS** pour sortir les mains vides.
 
 ![Les douze objets du sac, du gobelet au ballon](images/sac.png)
 

@@ -64,6 +64,7 @@ int main() {
     r.growth = Growth::bouquet;
     r.lantern = 1;
     r.memory_count = 6;
+    r.packed_balloon = true;
     const auto fixture = encode(r);
 
     size_t retained;
@@ -84,7 +85,11 @@ int main() {
             input.bag = false;
             for (int item = 0; item < static_cast<int>(Item::none); ++item) {
                 for (int angle = 0; angle < 6; ++angle) sample();
-                input.finger = Point{67, 66};
+                input.finger = Point{40, 55};
+                sample();
+                input.finger = Point{40, 38};
+                sample();
+                input.finger = Point{40, 24};
                 sample();
                 input.finger.reset();
                 sample();

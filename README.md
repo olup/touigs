@@ -38,8 +38,8 @@ les quatre mini-jeux.
 | **K** | Coupez ou rétablissez le son. |
 | **Espace** | Dites au revoir. Appuyez sur **Espace** ou **M** pour réveiller le simulateur. |
 
-Dans le sac, balayez l’écran ou touchez les flèches pour changer d’objet.
-Touchez le modèle pour l’utiliser. Penchez la boîte pour faire rouler la
+Dans le sac, glissez vers le haut ou le bas pour changer d’objet.
+Relâchez, puis touchez le centre pour l’utiliser. Penchez la boîte pour faire rouler la
 baie ou l’aider à boire à la paille. Bercez Mousse avec sa couverture pour le coucher.
 Le gâteau revient après 24 h. Le bonnet arrive au troisième jour partagé,
 le chapeau et les lunettes à la première branche. L’écharpe et la lanterne

@@ -148,6 +148,7 @@ void Session::begin_visit(Seconds absence) {
     fireflies_ = 0;
     performed_ = false;
     start_trick(Trick::none);
+    scroll_ = {};
     data_.found_this_visit = false;
     data_.visit = 1;
     data_.ended = 0;
@@ -297,14 +298,52 @@ bool Session::item_visible(Item item) const {
     return item != Item::none;
 }
 
-void Session::browse(int direction) {
+Item Session::adjacent(Item item, int direction) const {
     constexpr int count = static_cast<int>(Item::none);
-    int slot = static_cast<int>(data_.bag_item);
+    int slot = static_cast<int>(item);
     do {
         slot = (slot + direction + count) % count;
     } while (!item_visible(static_cast<Item>(slot)));
-    data_.bag_item = static_cast<Item>(slot);
-    data_.bag_at = tick();
+    return static_cast<Item>(slot);
+}
+
+int Session::bag_offset() const {
+    if (scroll_.start || !scroll_.offset) return scroll_.offset;
+    // Glide into place, then settle back from a two-pixel overshoot.
+    const Tick age = tick() - scroll_.released;
+    if (age >= 240) return 0;
+    const int t = static_cast<int>(age);
+    const int bounce = std::clamp(scroll_.offset / 6, -2, 2);
+    if (t >= 150) return -bounce * (240 - t) / 90;
+    return (scroll_.offset + bounce) * (150 - t) * (150 - t) / (150 * 150) - bounce;
+}
+
+void Session::move_bag(const Signals& input, std::optional<Point> finger) {
+    if (input.press) {
+        scroll_.can_select = std::abs(bag_offset()) <= 3 && hit(input.to, {40, bag_center}, 30, 20);
+        scroll_.start = input.to;
+        scroll_.offset = 0;
+    }
+    if (!scroll_.start) return;
+    if (finger) {
+        const int dx = std::abs(finger->x - scroll_.start->x);
+        const int dy = finger->y - scroll_.start->y;
+        // A short drag can spring back, but must never become a gift.
+        if (std::max(dx, std::abs(dy)) >= 3) scroll_.can_select = false;
+        scroll_.offset = awake() && std::abs(dy) >= std::max(3, dx)
+            ? std::clamp(dy, -bag_pitch, bag_pitch) : 0;
+        return;
+    }
+    scroll_.start.reset();
+    scroll_.released = tick();
+    if (!input.release) return;
+    if (std::abs(scroll_.offset) >= 8) {
+        const int direction = scroll_.offset < 0 ? 1 : -1;
+        data_.bag_item = adjacent(data_.bag_item, direction);
+        scroll_.offset += direction * bag_pitch;
+    } else if (input.tap && scroll_.can_select) {
+        use(data_.bag_item);
+    }
 }
 
 void Session::decline() {
@@ -777,22 +816,6 @@ bool Session::touch_trick(const Signals& input, const View& visible) {
 }
 
 void Session::touch(const Signals& input) {
-    if (data_.bag_item != Item::none) {
-        if (!input.release) return;
-        const int dx = input.to.x - input.from.x;
-        const int dy = input.to.y - input.from.y;
-        if (std::max(std::abs(dx), std::abs(dy)) >= 6) {
-            const int axis = std::abs(dy) >= std::abs(dx) ? dy : dx;
-            browse(axis < 0 ? 1 : -1);
-        } else if (input.tap && input.to.y >= 57 && input.to.x <= 20) {
-            browse(-1);
-        } else if (input.tap && input.to.y >= 57 && input.to.x >= 59) {
-            browse(1);
-        } else if (input.tap && hit(input.to, {40, 40}, 23, 32)) {
-            use(data_.bag_item);
-        }
-        return;
-    }
     if (!awake() || !input.tap || data_.activity.game != Game::none || data_.activity.item != Item::none) return;
     const auto visible = view();
     if (touch_trick(input, visible) || trick_ == Trick::hiding) return;
@@ -1037,7 +1060,10 @@ Response Session::update(Clock now, const Senses& s) {
             response_.redraw = true;
         }
         if (s.bag || hidden_ || tick() - fireflies_at_ >= 10'000) fireflies_ = 0;
-        if (s.bag || hidden_) start_trick(Trick::none);
+        if (s.bag || hidden_) {
+            start_trick(Trick::none);
+            scroll_ = {};
+        }
         advance_trick();
         if (in.press && body && awake() && free_play()) {
             glance_ = in.to.x < 40 ? -1 : 1;
@@ -1067,7 +1093,10 @@ Response Session::update(Clock now, const Senses& s) {
         if (in.press) {
             activity_press_ = data_.activity.game != Game::none || data_.activity.item != Item::none;
         }
-        if (!hidden_ && !(in.release && activity_press_)) touch(in);
+        if (!hidden_ && !s.bag && !(in.release && activity_press_)) {
+            if (data_.bag_item != Item::none) move_bag(in, s.finger);
+            else touch(in);
+        }
         if (in.release) activity_press_ = false;
         const bool active = data_.activity.game != Game::none || data_.activity.item != Item::none;
         if (data_.bag_item == Item::none && (!active || data_.activity.started != tick())) {
@@ -1143,6 +1172,17 @@ View Session::view() const {
     v.game = a.game;
     v.item = a.item;
     v.bag_item = data_.bag_item;
+    if (v.bag_item != Item::none && awake()) {
+        // Center the visible strip on the nearest object, even before release.
+        v.bag_offset = bag_offset();
+        if (std::abs(v.bag_offset) > bag_pitch / 2) {
+            const int direction = v.bag_offset < 0 ? 1 : -1;
+            v.bag_item = adjacent(v.bag_item, direction);
+            v.bag_offset += direction * bag_pitch;
+        }
+        v.bag_above = adjacent(v.bag_item, -1);
+        v.bag_below = adjacent(v.bag_item, 1);
+    }
     v.memories = data_.memories;
     v.memory_count = data_.memory_count;
     v.step = a.step;
