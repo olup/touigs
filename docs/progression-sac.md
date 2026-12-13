@@ -1,6 +1,6 @@
 # Le sac de Touigs au fil des visites
 
-**Proposition à tester.** Le [guide du jeu actuel](mode-emploi.md) reste la référence pour la version jouable.
+**Première proposition.** Le [carnet de conception](experience-touigs.md) révise les stocks, les seuils et les tenues. Le [guide du jeu actuel](mode-emploi.md) reste la référence pour la version jouable.
 
 ## Ce que voit l’enfant
 

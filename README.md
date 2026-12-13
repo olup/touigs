@@ -6,6 +6,8 @@ s'absenter sans qu'il perde ses progrès.
 
 [Le petit guide de Mousse en PDF](docs/guide-touigs.pdf) · [Mode d’emploi illustré](docs/mode-emploi.md)
 
+[Carnet de conception illustré](docs/experience-touigs.pdf) · [Proposition de progression sur six mois](docs/experience-touigs.md)
+
 ## Jouer sur Mac
 
 Il faut un compilateur C++17, SDL2, pkg-config et uv. Sur Mac, installez les
