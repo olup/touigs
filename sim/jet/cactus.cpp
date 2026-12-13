@@ -602,10 +602,20 @@ void draw_balloon(Frame& f, const View& v, unsigned frame, Point anchor) {
     pixel(f, p.x - r + 2, p.y - r + 3, paper);
 }
 
-void draw_label(Frame& frame, std::u32string_view name, int scale = 2, int bag_label_y = 66, int center = 40) {
+// Each disc travels with its object, including both neighbours during a swipe.
+constexpr uint16_t bag_disc(Item kind) {
+    switch (kind) {
+        case Item::water: case Item::berry: case Item::blanket: return 0xdfbb; // mint
+        case Item::cake: case Item::balloon: return 0xfeda; // peach
+        case Item::marble: case Item::bubbles: return 0xcf7f; // sky
+        default: return 0xe71f; // lilac
+    }
+}
+
+void draw_label(Frame& frame, std::u32string_view name) {
+    constexpr int scale = 2, bag_label_y = 66, center = 40;
     struct Glyph { char32_t letter; std::array<uint8_t, 5> rows; int width = 3; };
     static constexpr Glyph glyphs[] = {
-        {U'J', {7, 1, 1, 5, 2}}, {U'X', {5, 5, 2, 5, 5}},
         {U'A', {2, 5, 7, 5, 5}}, {U'Â', {2, 5, 7, 5, 5}}, {U'B', {6, 5, 6, 5, 6}},
         {U'C', {3, 4, 4, 4, 3}}, {U'D', {6, 5, 5, 5, 6}}, {U'H', {5, 5, 7, 5, 5}},
         {U'É', {7, 4, 6, 4, 7}}, {U'E', {7, 4, 6, 4, 7}}, {U'G', {3, 4, 5, 5, 3}}, {U'M', {17, 27, 21, 17, 17}, 5},
@@ -1712,6 +1722,7 @@ void Cactus::draw_bag(const View& v) {
         if (kind == Item::scarf) draw_scarf({0, y + 10, 0}, turn + Vector3{14, 0, 0}, 51, 0);
         else render_mesh(*display, {unknown ? 500 : 0, y + lift, 0}, turn);
         scene_.setClearBuffer(false);
+        const auto disc = bag_disc(kind);
         for (int dy = -18; dy <= 18; ++dy) {
             if (cy + dy < 0 || cy + dy >= 60) continue;
             for (int x = -24; x <= 24; ++x) {
@@ -1720,7 +1731,7 @@ void Cactus::draw_bag(const View& v) {
                     const unsigned light = ((out >> 11) + ((out >> 6) & 31) + (out & 31) + 115) / 8;
                     out = uint16_t(((light + 2) << 11) | (light << 6) | (light - 2));
                 }
-                if (out == background && x * x * 9 + dy * dy * 16 <= 24 * 24 * 9) out = 0xf79c;
+                if (out == background && x * x * 9 + dy * dy * 16 <= 24 * 24 * 9) out = disc;
             }
         }
         if (unknown) sprite(frame_, 30, cy - 14,
@@ -1749,10 +1760,6 @@ void Cactus::draw_bag(const View& v) {
     };
     static_assert(std::size(labels) == static_cast<unsigned>(Item::none));
     const auto kind = v.bag_item;
-    const auto group = kind == Item::cake || kind == Item::balloon ? U"DON" :
-        kind == Item::water || kind == Item::berry || kind == Item::blanket ? U"SOIN" :
-        kind == Item::marble || kind == Item::bubbles ? U"JEU" : U"TENUE";
-    draw_label(frame_, group, 1, 6, 12);
     const bool mystery = kind == Item::balloon && !v.knows_balloon;
     if (mystery) {
         for (int i = 0; i < 3; ++i) disk(frame_, {33+i*7, 71}, 2, 2, 0xbacf);

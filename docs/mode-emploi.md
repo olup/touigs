@@ -64,6 +64,10 @@ La bille et les bulles sont toujours dans le sac. Après une partie, la petite i
 
 Appuyez sur **PLUS**, faites glisser le doigt vers le haut ou le bas, relâchez puis touchez le centre pour choisir. Le sac se referme. **PLUS** permet aussi de le fermer sans choisir. Il mémorise le dernier choix. Une demande ou un nouveau cadeau peut l’ouvrir au bon endroit.
 
+Le rond derrière chaque objet change de couleur selon son usage. Le vert menthe regroupe les soins, le pêche les cadeaux, le bleu les jeux et le lilas les accessoires.
+
+![Les quatre couleurs du sac avec l’eau, le gâteau, la bille et le bonnet](images/sac-couleurs.png)
+
 ![Le mystère, un ballon, le stock épuisé, deux gâteaux et une tenue portée](images/stock.png)
 
 - **?** indique un cadeau à découvrir. Un tap fait apparaître une bulle étoilée. Un autre tap lance le jeu.
