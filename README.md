@@ -86,7 +86,11 @@ le son et la veille sur votre exemplaire.
 
 Le simulateur et le firmware partagent les règles de `src/touig.cpp` et le
 rendu Jet de `sim/jet/cactus.cpp`. La carte agrandit chaque pixel de l’image
-80 × 80 en un carré de 3 × 3. La cadence et l’autonomie restent à mesurer.
+80 × 80 en un carré de 3 × 3. Le cactus, ses fleurs, le chapeau, le plaid et
+les objets du sac sont en 3D. Les yeux, les joues et la bouche suivent des
+points de la tête projetés à l’écran. Le jeu dessine leurs expressions en
+pixel art, comme les bulles de pensée et les effets. La cadence et l’autonomie
+restent à mesurer sur la carte.
 
 Les commandes `make launch`, `make firmware` et `make flash` concernent le
 [prototype de la grenouille](docs/prototype-grenouille.md).

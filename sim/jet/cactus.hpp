@@ -21,7 +21,9 @@ public:
     const Frame& draw(const touig::detail::View& view, unsigned frame);
 
 private:
-    void model(touig::detail::Item item);
+    void render_mesh(Renderer::Object& object, Vector3 position, Vector3 rotation);
+    void model(touig::detail::Item item, bool serving = false);
+    void draw_props(const touig::detail::View& view, unsigned frame, Point mouth, Point rim);
     void draw_bag(const touig::detail::View& view);
 
     // On the ESP32-S3, Jet clears both buffers with SIMD stores that round addresses down to
@@ -43,9 +45,13 @@ private:
     Renderer::Material stem_{0x6df0};
     Renderer::Material bud_{0x8672};
     Renderer::Material body_{}, trim_{}, detail_{};
-    Renderer::Object pot_, trunk_, left_, right_, item_;
+    Renderer::Material felt_{0xeaaf}, ribbon_{0xfe55}, pompom_{0xffbb};
+    Renderer::Material petals_{0xf374}, pollen_{0xfed2};
+    Renderer::Material bronze_{0x9b66}, brass_{0xe4ce}, glow_{0xff70};
+    Renderer::Object pot_, trunk_, left_, right_, item_, hat_, blossom_, lamp_;
     Renderer::Scene scene_{frame_.data(), buffers_.depth, size, size};
     touig::detail::Item modeled_ = touig::detail::Item::none;
+    bool serving_ = false;
     int plant_width_ = 0;
     int plant_height_ = 0;
 };

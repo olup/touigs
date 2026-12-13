@@ -1322,6 +1322,9 @@ void stage_scenes(Growth stage, Draw draw) {
         draw(tilt < 0 ? "saut à gauche" : "saut à droite", v, 17);
         v.mood = Mood::neutral; v.item = Item::cake; v.phase = 1; v.scene_age = 1000;
         draw(tilt < 0 ? "gonflé à gauche" : "gonflé à droite", v, 17);
+        v.item = Item::none; v.mood = Mood::laugh; v.trick = Trick::pop;
+        v.trick_age = v.mood_age = 300; v.side = tilt < 0 ? -1 : 1;
+        draw("sortie du pot après la cachette", v, 6);
     }
 }
 
@@ -1350,7 +1353,9 @@ void check_framing() {
                 for (const int index : {i, i * mousse::size, i * mousse::size + mousse::size - 1,
                                         (mousse::size - 1) * mousse::size + i}) {
                     const auto pixel = pixels[index];
-                    if (green(pixel) || pixel == 0xe28e || pixel == 0xe436 || pixel == 0xde5b) {
+                    const int g = (pixel >> 5) & 63;
+                    const bool pink = (pixel >> 11) >= 18 && g < 2 * (pixel >> 11) - 6 && g < 2 * (pixel & 31) - 3;
+                    if (green(pixel) || pink) {
                         throw std::runtime_error(std::string("Cactus clipped in ") + name);
                     }
                 }
@@ -1426,7 +1431,16 @@ void check_companion_art() {
     const auto flower_x = [&] {
         const auto tip = mousse::cactus::play_targets(v, 0).flower;
         const auto& pixels = cactus.draw(v, 0);
-        expect(pixels[tip.y * 80 + tip.x] == 0xfed2, "Flower tap no longer lands on its center");
+        // A lit mesh has different RGB565 shades as it rotates. The golden
+        // centre must stay under the finger throughout the movement.
+        unsigned gold = 0;
+        for (int y = tip.y - 2; y <= tip.y + 2; ++y) {
+            for (int x = tip.x - 2; x <= tip.x + 2; ++x) {
+                const auto color = pixels[y * 80 + x];
+                gold += (color >> 11) >= 23 && ((color >> 5) & 63) >= 36 && (color & 31) < 20;
+            }
+        }
+        expect(gold >= 3, "Flower tap missed the pollen");
         return tip.x;
     };
     const int rest = flower_x();
@@ -1438,11 +1452,55 @@ void check_companion_art() {
     v.hat = true;
     expect(flower_x() > rest, "The party hat covered the flower");
 
+    for (auto stage : {Growth::sprout, Growth::branch, Growth::blossom, Growth::bouquet}) {
+        for (int tilt : {-100, 0, 100}) {
+            v = {};
+            v.growth = stage;
+            v.hat = true;
+            v.tilt_x = tilt;
+            v.tilt_y = -100;
+            v.mood = Mood::reunion;
+            v.mood_age = 300;
+            const auto& jump = cactus.draw(v, 17);
+            expect(std::all_of(jump.begin(), jump.begin() + 80, [&](auto p) { return p == jump[0]; }),
+                   "Hat left the frame during a jump");
+            v.mood = Mood::blow;
+            v.mood_age = 850;
+            v.trick = Trick::slipped_hat;
+            v.trick_age = 850;
+            const auto tap = mousse::cactus::play_targets(v, 17).hat;
+            const auto& slipped = cactus.draw(v, 17);
+            expect(tap.x >= 3 && tap.y >= 3 && tap.x < 77 && tap.y < 77, "Slipped hat is unreachable");
+            int felt = 0;
+            for (int y = tap.y - 3; y <= tap.y + 3; ++y) {
+                for (int x = tap.x - 3; x <= tap.x + 3; ++x) {
+                    const auto p = slipped[y * 80 + x];
+                    felt += (p >> 11) >= 20 && ((p >> 5) & 63) < 30;
+                }
+            }
+            expect(felt >= 8, "Slipped hat left its touch target");
+        }
+    }
+
     v = {};
     v.mood = Mood::eat;
     v.mood_age = 100;
     const Frame bite = cactus.draw(v, 0);
-    expect(std::count(bite.begin(), bite.end(), 0xc30c) >= 10, "No berry on its way to the mouth");
+    const auto berry_pixels = [](const Frame& pixels, int y0, int y1) {
+        unsigned count = 0;
+        for (int y = y0; y < y1; ++y) {
+            for (int x = 33; x <= 47; ++x) {
+                const auto c = pixels[y * 80 + x];
+                count += (c >> 11) >= 19 && ((c >> 5) & 63) < 23 && (c & 31) >= 9;
+            }
+        }
+        return count;
+    };
+    expect(berry_pixels(bite, 41, 58) >= 10, "No berry on its way to the mouth");
+    v.mood_age = 250;
+    const auto& last_bite = cactus.draw(v, 0);
+    expect(berry_pixels(last_bite, 30, 45) > 3 && !berry_pixels(last_bite, 49, 58),
+           "Berry did not reach the mouth");
     v.mood_age = 500;
     const auto& crumbs = cactus.draw(v, 0);
     expect(std::count(crumbs.begin(), crumbs.end(), 0xc30c) == 3, "Missing berry crumbs");
@@ -1498,6 +1556,17 @@ void check_marble_art() {
     };
     expect(at(right, 9) == at(left, -9) && at(right, 9) != at(left, 9) && at(left, -9) != at(right, -9),
            "Marble target stayed on the same side");
+    v.piece = {40, 62};
+    const Frame behind = cactus.draw(v, 0);
+    v.piece = {40, 72};
+    const Frame in_front = cactus.draw(v, 0);
+    for (int y = 60; y <= 64; ++y) {
+        for (int x = 38; x <= 42; ++x) {
+            expect(behind[y * 80 + x] == in_front[y * 80 + x], "Marble showed through the pot");
+        }
+    }
+    const auto centre = in_front[72 * 80 + 40];
+    expect((centre & 31) > (centre >> 11), "Rolling marble missed the catch zone");
 }
 
 void check_scarf_art() {

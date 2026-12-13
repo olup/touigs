@@ -117,9 +117,31 @@ int main() {
             view.phase = 1;
             view.scene_age = 1000;
             cactus.draw(view, 18);
+            view = {};
+            view.growth = static_cast<Growth>(stage);
+            view.hat = view.flower = view.lantern = view.marble = true;
+            view.light = Light::night;
+            for (auto kind : {Item::water, Item::berry, Item::cake, Item::marble, Item::bubbles,
+                              Item::blanket, Item::lantern, Item::hat, Item::none}) {
+                view.bag_item = kind;
+                cactus.draw(view, 11);
+                auto play = view;
+                play.bag_item = Item::none;
+                play.item = kind;
+                play.piece = {41, 69};
+                play.blanket = kind == Item::blanket;
+                if (kind == Item::marble) play.game = Game::marble;
+                if (kind == Item::bubbles) play.game = Game::bubbles;
+                cactus.draw(play, 12);
+                if (kind == Item::cake) {
+                    play.phase = 1;
+                    play.mood = Mood::eat;
+                    cactus.draw(play, 13);
+                }
+            }
         }
         if (count != allocations) {
-            std::fprintf(stderr, "draw a alloué %zu fois durant la croissance ou le gonflement\n", count - allocations);
+            std::fprintf(stderr, "draw a alloué %zu fois pendant la croissance, le repas ou les changements d’accessoires\n", count - allocations);
             return 1;
         }
     }

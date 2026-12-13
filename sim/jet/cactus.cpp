@@ -153,6 +153,67 @@ void prepare(Object& object) {
     object.calculateBoundingBox();
 }
 
+// The bag and the worn hat share a profile. Put the pivot at the brim
+// when worn, so it can tip without lifting off the head.
+void party_hat(Object& hat, Material& felt, Material& ribbon, Material& pompom, bool worn) {
+    shell(hat, {{62, -14, 2, 2, pompom}, {53, -13, 14, 13, pompom}, {42, -12, 8, 8, felt},
+                {14, -5, 25, 21, ribbon}, {-1, -3, 29, 24, felt}, {-23, 0, 41, 34, ribbon},
+                {-38, 0, 43, 36, felt}, {-39, 0, 1, 1, felt}}, worn ? 8 : 10);
+    if (worn) {
+        for (auto& vertex : hat.vertices) {
+            auto& p = vertex.position;
+            p = {p.x * 3 / 4, (p.y + 38) * 53 / 100, p.z * 3 / 4};
+        }
+    }
+}
+
+void blossom_mesh(Object& flower, Material& petals, Material& pollen) {
+    // Shallow, faceted petals. Each has a raised tip and shares its rim
+    // with the underside, so the complete flower costs 72 triangles.
+    flower.vertices.reserve(48);
+    flower.triangles.reserve(72);
+    const auto petal = [&](int x, int y, int z, int radius, Material& material) {
+        const auto base = static_cast<uint16_t>(flower.vertices.size());
+        flower.addVertex({{x, y, z - 6}});
+        flower.addVertex({{x, y, z + 6}});
+        for (int i = 0; i < 6; ++i) {
+            flower.addVertex({{x + radius * Renderer::lookupCosI(60 * i) / unit,
+                               y + radius * Renderer::lookupSinI(60 * i) / unit, z}});
+        }
+        for (int i = 0; i < 6; ++i) {
+            const int a = base + 2 + i, b = base + 2 + (i + 1) % 6;
+            flower.addTriangle(base, b, a, &material);
+            flower.addTriangle(base + 1, a, b, &material);
+        }
+    };
+    for (int i = 0; i < 5; ++i) {
+        const int angle = i * 72 + 90;
+        petal(Renderer::lookupCosI(angle) * 16 / unit, Renderer::lookupSinI(angle) * 16 / unit,
+              -3, 12, petals);
+    }
+    petal(0, 0, -10, 12, pollen);
+    prepare(flower);
+}
+
+// A curved textile panel over the front half of the pot, with a folded
+// top edge and alternating short and long ends along the bottom.
+void drape(Object& cloth, Material& fabric, Material& stripe, Material& hem) {
+    constexpr int columns = 11;
+    constexpr int heights[] = {11, 10, 4, -7, -13, -23, -29};
+    Material* bands[] = {&hem, &stripe, &fabric, &stripe, &fabric, &hem};
+    for (int row = 0; row < int(std::size(heights)); ++row) {
+        for (int col = 0; col < columns; ++col) {
+            const int angle = 220 + 10 * col;
+            const int y = soil_y + heights[row] - (row == 6 && col % 2 ? 6 : 0);
+            const int depth = row ? 77 : 56;
+            cloth.addVertex({ring_vertex({y, 0, 92, depth}, angle)});
+            if (!row || !col) continue;
+            const int i = row * columns + col;
+            cloth.addFace(i - columns - 1, i - columns, i, i - 1, bands[row - 1]);
+        }
+    }
+}
+
 void pixel(Frame& frame, int x, int y, uint16_t color) {
     if (x >= 0 && x < size && y >= 0 && y < size) frame[y * size + x] = color;
 }
@@ -271,16 +332,6 @@ void moon(Frame& f, Point p, int scale = 1) {
            {"..11...", ".11....", "11.....", "11.....", "111...1", ".11111.", "..111.."}, {honey}, scale);
 }
 
-void flower(Frame& f, Point p, int r, uint16_t petal) {
-    for (int i = 0; i < 5; ++i) {
-        const auto angle = 72 * i + 18;
-        disk(f, {p.x + Renderer::lookupCosI(angle) * r / unit, p.y + Renderer::lookupSinI(angle) * r / unit},
-             r, r, petal);
-    }
-    disk(f, p, r, r, honey);
-    pixel(f, p.x - 1, p.y - 1, paper);
-}
-
 void marble(Frame& f, Point p, int r) {
     disk(f, p, r, r, 0x53b5);
     disk(f, {p.x - 1, p.y - 1}, r - 1, r - 1, 0x8df8);
@@ -335,44 +386,6 @@ void bubble(Frame& f, Point p, int r, bool prize) {
     if (prize) star(f, p);
 }
 
-void item_sprite(Frame& f, Item item, Point p, int scale = 1, bool lit = true) {
-    const int x = p.x - 4 * scale;
-    const int y = p.y - 4 * scale;
-    switch (item) {
-        case Item::water:
-            sprite(f, x, y, {"..444....", "....4....", ".3333333.", ".1222221.", "..13221..",
-                              "..13221..", "..12221..", "..11111.."}, {0x3256, 0x561e, 0xdfff, 0xe26e}, scale);
-            break;
-        case Item::berry:
-            sprite(f, x, y, {"....33...", "...33....", "..11211..", ".1121111.", ".1121111.",
-                              "..11111..", "...111...", "....1...."}, {0xc30c, 0xf6b8, 0x660d}, scale);
-            break;
-        case Item::cake:
-            sprite(f, x, y, {lit ? "....3...." : ".........", lit ? "...33...." : ".........",
-                              "....4....", "..11111..", ".1313131.", ".2222222.", "..11111..", "..22222.."},
-                   {0xed14, 0xab05, honey, 0x8b19}, scale);
-            break;
-        case Item::bubbles:
-            sprite(f, x, y, {"..111....", "..111.33.", ".22222.3.", ".23332...", ".23232...",
-                              ".23332...", ".22222...", "..222...."}, {0xcaf5, 0x5c39, 0xbbdf}, scale);
-            break;
-        case Item::marble: marble(f, p, 4 * scale); break;
-        case Item::blanket:
-            sprite(f, x, y, {".2222222.", "211311112", "211111312", "222222222", "213111112",
-                              "211113112", ".2222222.", ".1.1.1.1."}, {0x659b, 0x4b94, 0xc6ff}, scale);
-            break;
-        case Item::hat:
-            sprite(f, x, y, {"..3......", "..31.....", "..111....", "..1211...", ".111211..",
-                              ".1111111.", "222222222", "........."}, {0xe28e, 0xf5b2, paper}, scale);
-            break;
-        case Item::lantern:
-            sprite(f, x, y, {"...111...", "..1...1..", "..11111..", ".1122211.", ".1233321.",
-                              ".1233321.", ".1122211.", "..11111.."}, {0x9b66, 0xe4ce, lit ? honey : uint16_t{0xaf1b}}, scale);
-            break;
-        case Item::none: break;
-    }
-}
-
 void memory_sprite(Frame& f, Memory item, Point p, int scale = 1) {
     const int x = p.x - 5 * scale;
     const int y = p.y - 5 * scale;
@@ -399,7 +412,11 @@ void memory_sprite(Frame& f, Memory item, Point p, int scale = 1) {
             sprite(f, x, y, {"....1.....", "....11....", "...1211...", "...12211..", "..122221..",
                               "1111111111", ".23323332.", "..222222..", "...1111..."}, {0x95b6, paper, 0xbebd}, scale);
             break;
-        case Memory::lantern: item_sprite(f, Item::lantern, p, scale); break;
+        case Memory::lantern:
+            sprite(f, x + scale, y + scale, {"...111...", "..1...1..", "..11111..", ".1122211.",
+                                             ".1233321.", ".1233321.", ".1122211.", "..11111.."},
+                   {0x9b66, 0xe4ce, honey}, scale);
+            break;
     }
 }
 
@@ -679,7 +696,11 @@ void thought(Frame& f, const View& v, unsigned frame) {
     pixel(f, x - 15, y + 14, paper);
     switch (v.moment) {
         case Moment::thirst: drop(f, {x, y}, 2); break;
-        case Moment::hunger: item_sprite(f, Item::berry, {x, y}, 2); break;
+        case Moment::hunger:
+            sprite(f, x - 8, y - 8, {"....33...", "...33....", "..11211..", ".1121111.",
+                                    ".1121111.", "..11111..", "...111...", "....1...."},
+                   {0xc30c, 0xf6b8, 0x660d}, 2);
+            break;
         case Moment::marble: marble(f, {x, y}, 7); break;
         case Moment::statues: snail(f, {x, y}, false, 2); break;
         case Moment::peek: peek_icon(f, {x, y}, frame, 2); break;
@@ -705,11 +726,6 @@ void marble_target(Frame& f, const View& v) {
         line(f, {x - 2 * side, y + dy}, {x + side * inner, y + dy}, 0xf6d1);
         line(f, {x + side * inner, y + dy}, {x + side * outer, y + dy}, 0xb3a7);
     }
-}
-
-void rolling_marble(Frame& f, Point p) {
-    disk(f, {p.x, p.y + 3}, 4, 1, 0xacae);
-    marble(f, p, 4);
 }
 
 constexpr int bite_ms = 300;
@@ -751,11 +767,14 @@ void water_play(Frame& f, const View& v, unsigned frame) {
     }
 }
 
+Point cup_center(const View& v) {
+    return {62 + std::clamp(v.tilt_x / 25, -3, 3), v.phase >= 3 ? 48 : 58};
+}
+
 void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth) {
     if (v.trick == Trick::boat || v.trick == Trick::puddle) water_play(f, v, t);
     if (v.game == MiniGame::marble) {
         for (int i = 0; i < 3; ++i) disk(f, {13 + i * 5, 76}, 1, 1, i < v.step ? 0x9345 : 0xbcb0);
-        if (v.piece.y >= 69) rolling_marble(f, v.piece);
     }
     if (v.game == MiniGame::statues) {
         const int y = 70;
@@ -780,7 +799,6 @@ void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth
     }
     if (v.game == MiniGame::bubbles || v.bubble_mask) {
         if (!v.bubble_mask) {
-            item_sprite(f, Item::bubbles, {63, 63}, 2);
             if (t % 20 < 12) bubble(f, {68, 47}, 5, false);
         }
         for (size_t i = 0; i < v.bubbles.size(); ++i) {
@@ -788,13 +806,11 @@ void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth
         }
     }
     if (v.item == Item::water) {
-        const int x = 62 + std::clamp(v.tilt_x / 25, -3, 3);
-        const int y = v.phase >= 3 ? 48 : 58;
-        item_sprite(f, Item::water, {x, y}, 2);
         if (v.phase >= 3) {
-            line(f, mouth, {x - 4, y - 8}, 0xe26e);
+            const auto [x, y] = cup_center(v);
+            line(f, mouth, {x - 3, y - 9}, 0xe26e);
             const int step = 9 - int(t % 10);
-            pixel(f, mouth.x + (x - 4 - mouth.x) * step / 10, mouth.y + (y - 8 - mouth.y) * step / 10, paper);
+            pixel(f, mouth.x + (x - 3 - mouth.x) * step / 10, mouth.y + (y - 9 - mouth.y) * step / 10, paper);
         }
         if (v.mood == Mood::drink && v.mood_age < 850) {
             const int step = v.mood_age / 100;
@@ -812,10 +828,8 @@ void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth
             }
         }
     }
-    if (v.item == Item::berry) item_sprite(f, Item::berry, v.piece);
     if (v.item == Item::cake) {
         if (!v.phase) {
-            item_sprite(f, Item::cake, {63, 60}, 2);
             if (t % 6 < 3) star(f, {66, 49});
         } else line(f, pot_bottom, {pot_bottom.x - 2, pot_bottom.y + 7}, 0xb48e);
     }
@@ -823,13 +837,7 @@ void gameplay(Frame& f, const View& v, unsigned t, Point pot_bottom, Point mouth
     if (v.mood == Mood::eat) {
         const bool cake = v.item == Item::cake;
         const int age = v.mood_age;
-        if (age < bite_ms) {
-            const Point from = cake ? Point{63, 60} : Point{40, 65};
-            const int arc = Renderer::lookupSinI(age * 180 / bite_ms) * 7 / unit;
-            item_sprite(f, cake ? Item::cake : Item::berry,
-                        {mouth.x + (from.x - mouth.x) * (bite_ms - age) / bite_ms,
-                         mouth.y + (from.y - mouth.y) * (bite_ms - age) / bite_ms - arc}, 1, false);
-        } else if (age < 1200) {
+        if (age >= bite_ms && age < 1200) {
             const int step = (age - bite_ms) / 100;
             for (int side : {-1, 0, 1}) {
                 const int x = mouth.x + side * (step + 3);
@@ -986,6 +994,14 @@ struct Rotation {
     }
 };
 
+Vector3 attached(const Pose& parent, Vector3 local) {
+    float x = local.x, y = local.y, z = local.z;
+    Rotation(parent.rotation.x).apply(y, z);
+    Rotation(parent.rotation.y).apply(z, x);
+    Rotation(parent.rotation.z).apply(x, y);
+    return parent.position + Vector3{int(x), int(y), int(z)};
+}
+
 class Projection {
 public:
     Projection(const PlantPose& plant, const Pose& pose)
@@ -1025,6 +1041,22 @@ Pose paw_pose(const PlantPose& pose, const View& v, unsigned frame) {
 
 Vector3 flower_anchor(const PlantPose& pose, bool hat) {
     return {hat ? pose.width * 2 / 3 : pose.width / 3, pose.height - (hat ? 27 : 4), -3 * pose.width / 4 - 4};
+}
+
+Pose worn_hat(const PlantPose& pose, const View& v) {
+    const int slide = v.trick == Trick::slipped_hat
+        ? std::clamp(std::min(int(v.trick_age) - 200, 3600 - int(v.trick_age)), 0, 450) : 0;
+    const auto mix = [slide](int a, int b) { return a + (b - a) * slide / 450; };
+    const Vector3 base{mix(v.growth >= Growth::blossom ? -19 : -5, -pose.width * 37 / 100),
+                       mix(pose.height - 9, pose.height * 5 / 8 - 7),
+                       mix(-pose.width / 3, -pose.width * 3 / 4 - 20)};
+    const int wobble = v.mood == Mood::blow && v.mood_age < 700
+        ? Renderer::lookupSinI(v.mood_age * 360 / 700) * 8 / unit : 0;
+    return {attached(pose.plant, base), pose.plant.rotation + Vector3{-5, 0, mix(6, 23) + wobble}};
+}
+
+Point hat_target(const PlantPose& pose, const View& v) {
+    return Projection(pose, worn_hat(pose, v))({-3, 17, -8});
 }
 
 PlantPose plant_pose(const View& v, unsigned frame) {
@@ -1090,8 +1122,13 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     const bool crowded = thought_visible || v.memory_count;
     if (v.trick == Trick::tickled && v.trick_age > 480)
         hop -= int(std::min(v.trick_age - 480, 220u)) * 16 / 220;
-    const int roll = sway - v.tilt_x / (crowded ? 12 : 8);
-    const int x = v.tilt_x / (floaty ? 4 : crowded ? 10 : 5) - (thought_visible ? 36 : 0);
+    // With three flowers, a full jump and maximum tilt can otherwise
+    // carry the outer petals beyond the edge of the display.
+    const bool bouquet = v.growth == Growth::bouquet;
+    const int lean = sway - v.tilt_x / (crowded || bouquet ? 12 : 8);
+    const int roll = bouquet ? std::clamp(lean, -18, 18) : lean;
+    const int drift = bouquet ? 8 : floaty ? 4 : crowded ? 10 : 5;
+    const int x = v.tilt_x / drift - (thought_visible ? 36 : 0);
     const int swell = v.mood == Mood::growth ? static_cast<int>(std::min(v.mood_age, 600u)) / 25 - 24 : 0;
     const int height = framing.height + swell - 8 * inflation / inflate_ms;
     PlantPose pose{{{x, floaty ? 0 : hop, 0}, {0, 0, -v.tilt_x / 13}},
@@ -1103,7 +1140,12 @@ PlantPose plant_pose(const View& v, unsigned frame) {
         const Projection project(pose, pose.plant);
         const auto tip = project({0, height, -5});
         const int clearance = wears_hat(v) ? 12 : stage >= 2 ? 7 : 2;
-        const int lower = std::max(0, clearance - tip.y) * 5;
+        int lower = std::max(0, clearance - tip.y) * 5;
+        if (wears_hat(v)) {
+            const Projection project_hat(pose, worn_hat(pose, v));
+            const int top = project_hat({-9, 53, -4}).y;
+            lower = std::max(lower, (3 - top) * (framing.distance / 85 + 1));
+        }
         if (floaty) pose.plant.position.y -= lower;
         else pose.camera.y += lower;
     }
@@ -1112,14 +1154,6 @@ PlantPose plant_pose(const View& v, unsigned frame) {
 
 Point plant_head(const PlantPose& pose, const Projection& project) {
     return project({0, pose.height * 5 / 8, -3 * pose.width / 4});
-}
-
-Point hat_brim(const PlantPose& pose, const Projection& project, const View& v) {
-    const auto brim = project({v.growth >= Growth::blossom ? -14 : 0, pose.height - 19, -pose.width / 3});
-    if (v.trick != Trick::slipped_hat) return brim;
-    const auto eye = project({-pose.width * 37 / 100, pose.height * 5 / 8, -3 * pose.width / 4});
-    const int slide = std::clamp(std::min(int(v.trick_age) - 200, 3600 - int(v.trick_age)), 0, 450);
-    return {brim.x + (eye.x - brim.x) * slide / 450, brim.y + (eye.y + 2 - brim.y) * slide / 450};
 }
 
 // Keep the features in the same local coordinates as the sculpted head.
@@ -1222,7 +1256,7 @@ PlayTargets play_targets(const View& v, unsigned frame) {
     const Projection project(pose, pose.plant);
     const Projection paw(pose, paw_pose(pose, v, frame));
     return {paw({-pose.width - 18, pose.height - 49, -10}),
-            project(flower_anchor(pose, wears_hat(v))), hat_brim(pose, project, v)};
+            project(flower_anchor(pose, wears_hat(v))), hat_target(pose, v)};
 }
 
 bool cactus_contains(const View& v, unsigned frame, Point point) {
@@ -1271,7 +1305,20 @@ Cactus::Cactus() {
                  {soil_y - 19, 0, 86, 66, rim_}, {soil_y - 24, 0, 78, 60, clay_},
                  {soil_y - 78, 0, 64, 47, clay_}, {soil_y - 84, 0, 55, 39, clay_}}, 12);
     prepare(pot_);
-    for (auto* object : {&pot_, &trunk_, &left_, &right_, &item_}) {
+    party_hat(hat_, felt_, ribbon_, pompom_, true);
+    prepare(hat_);
+    blossom_mesh(blossom_, petals_, pollen_);
+    lamp_.vertices.reserve(80);
+    lamp_.triangles.reserve(132);
+    shell(lamp_, {{38, 0, 2, 2, brass_}, {29, 0, 37, 34, bronze_}, {19, 0, 30, 27, glow_},
+                  {-2, 0, 35, 32, glow_}, {-23, 0, 29, 25, bronze_}, {-34, 0, 37, 33, brass_},
+                  {-44, 0, 29, 28, bronze_}}, 8);
+    box(lamp_, 0, 48, 0, 24, 5, 6, bronze_);
+    box(lamp_, -10, 41, 0, 5, 15, 6, bronze_);
+    box(lamp_, 10, 41, 0, 5, 15, 6, bronze_);
+    prepare(lamp_);
+    for (auto* object : {&pot_, &trunk_, &left_, &right_, &item_, &hat_, &blossom_, &lamp_}) {
+        object->enabled = object == &item_;
         scene_.addObject(object);
     }
     constexpr size_t bag_faces = 160;
@@ -1286,12 +1333,12 @@ Cactus::Cactus() {
     item_.triangles.resize(queue_bound, {0, 1, 2, &body_});
     item_.cullingMode = Renderer::CullingMode::NO_CULLING;
     prepare(item_);
-    for (auto* object : {&pot_, &trunk_, &left_, &right_}) object->enabled = false;
     camera_.setPosition(0, 0, -350);
     camera_.setFOV(camera_fov, size);
     camera_.nearPlane = 16;
     camera_.farPlane = 2'000;
     scene_.prepareFrame();
+    item_.enabled = false;
     item_.cullingMode = Renderer::CullingMode::CULL_BACKFACES;
     item_.vertices.clear();
     item_.triangles.clear();
@@ -1299,27 +1346,36 @@ Cactus::Cactus() {
     draw(View{}, 0);
 }
 
-void Cactus::model(Item kind) {
-    if (modeled_ == kind) return;
+void Cactus::render_mesh(Object& object, Vector3 position, Vector3 rotation) {
+    object.setPosition(position);
+    object.setRotation(rotation);
+    object.enabled = true;
+    scene_.render();
+    object.enabled = false;
+}
+
+void Cactus::model(Item kind, bool serving) {
+    if (modeled_ == kind && serving_ == serving) return;
+    serving_ = serving;
     modeled_ = kind;
     item_.vertices.clear();
     item_.triangles.clear();
     switch (kind) {
         case Item::berry:
-            body_.color = 0xd32f;
-            trim_.color = 0xed14;
-            detail_.color = 0x762c;
+            body_.color = 0xe20d;
+            trim_.color = 0xfc32;
+            detail_.color = 0x76ec;
             shell(item_, {{33, 0, 5, 5, trim_}, {29, 0, 29, 26, trim_}, {12, 0, 44, 37, body_},
                           {-14, 0, 37, 31, body_}, {-43, 0, 8, 7, trim_}, {-45, 0, 1, 1, trim_}});
             box(item_, 0, 35, 0, 8, 25, 8, detail_);
             shell(item_, {{52, 23, 1, 1, detail_}, {43, 15, 17, 8, detail_}, {37, 6, 2, 1, detail_}}, 6);
             break;
         case Item::water:
-            body_.color = 0x4599;
+            body_.color = 0x45bc;
             trim_.color = 0x9efe;
             detail_.color = 0xf3b5;
-            shell(item_, {{26, 0, 1, 1, trim_}, {26, 0, 40, 40, trim_}, {18, 0, 40, 40, body_},
-                          {16, 0, 37, 37, body_}, {-36, 0, 29, 29, trim_}, {-42, 0, 27, 27, body_}}, 10);
+            shell(item_, {{26, 0, 1, 1, trim_}, {26, 0, 40, 40, trim_}, {15, 0, 40, 40, body_},
+                          {13, 0, 37, 37, body_}, {-36, 0, 29, 29, trim_}, {-42, 0, 27, 27, body_}}, 10);
             box(item_, 3, 41, 0, 8, 34, 8, detail_);
             box(item_, -9, 54, 0, 26, 8, 8, detail_);
             break;
@@ -1330,6 +1386,7 @@ void Cactus::model(Item kind) {
             shell(item_, {{36, -4, 1, 1, trim_}, {24, -2, 26, 24, trim_}, {4, 0, 48, 47, trim_},
                           {-9, 0, 44, 42, body_}, {-15, 0, 42, 40, body_},
                           {-50, 0, 30, 30, body_}, {-52, 0, 1, 1, body_}}, 9);
+            if (serving) break; // The bite has no lit candle.
             box(item_, 0, 40, 0, 9, 24, 9, detail_);
             shell(item_, {{70, 5, 1, 1, detail_}, {58, 0, 9, 8, detail_}, {49, 0, 1, 1, detail_}}, 6);
             break;
@@ -1354,38 +1411,103 @@ void Cactus::model(Item kind) {
             body_.color = 0x4cfa;
             trim_.color = 0x9efe;
             detail_.color = 0xffbd;
+            if (serving) {
+                drape(item_, body_, trim_, detail_);
+                break;
+            }
             box(item_, 0, 0, 0, 99, 71, 21, body_);
             for (const int y : {-28, 4, 28}) box(item_, 0, y, 0, 101, 9, 25, trim_);
             for (int x = -37; x <= 38; x += 15) box(item_, x, -38, 0, 7, 11, 8, detail_);
             break;
         case Item::hat:
-            body_.color = 0xeaaf;
-            trim_.color = 0xfe55;
-            detail_.color = 0xffbb;
-            shell(item_, {{62, -14, 1, 1, detail_}, {53, -13, 11, 10, detail_}, {44, -12, 6, 6, body_},
-                          {10, -5, 25, 21, trim_}, {1, -3, 29, 24, body_}, {-27, 0, 41, 34, trim_},
-                          {-38, 0, 43, 36, body_}, {-39, 0, 1, 1, body_}});
+            party_hat(item_, felt_, ribbon_, pompom_, false);
             break;
-        case Item::lantern:
-            body_.color = 0x9b66;
-            trim_.color = 0xe4ce;
-            detail_.color = 0xff70;
-            shell(item_, {{38, 0, 2, 2, trim_}, {29, 0, 37, 34, body_}, {19, 0, 30, 27, detail_},
-                          {-2, 0, 35, 32, detail_}, {-23, 0, 29, 25, body_}, {-34, 0, 37, 33, trim_},
-                          {-44, 0, 29, 28, body_}}, 8);
-            box(item_, 0, 48, 0, 24, 5, 6, body_);
-            box(item_, -10, 41, 0, 5, 15, 6, body_);
-            box(item_, 10, 41, 0, 5, 15, 6, body_);
-            break;
+        case Item::lantern: break; // The lit lantern can coexist with a held object.
         case Item::none: break;
     }
     prepare(item_);
 }
 
+void Cactus::draw_props(const View& v, unsigned frame, Point mouth, Point rim) {
+    // Props travel along screen-space game paths. Back-project their centres
+    // so the same meshes can roll and spin without changing collision rules.
+    const bool bite = v.mood == Mood::eat && v.mood_age < bite_ms;
+    const bool rolling = v.game == MiniGame::marble;
+    const bool bottle = v.game == MiniGame::bubbles && !v.bubble_mask;
+    const bool catching = v.trick == Trick::catch_marble;
+    const bool resting = v.marble && v.game == MiniGame::none && v.item == Item::none &&
+                         !v.blanket && !bite && v.trick == Trick::none;
+    const bool cake = v.item == Item::cake && !v.phase;
+    if (!bite && !rolling && !bottle && !catching && !resting && !cake &&
+        v.item != Item::water && v.item != Item::berry && !v.lantern && !v.flower) return;
+
+    camera_.setPosition(0, 0, 0);
+    camera_.setRotation(0, 0, 0);
+    // The far lane passes behind the pot. Close-up props get their own
+    // depth pass after the character, just like the held items in the bag.
+    if (!rolling || v.piece.y >= 69) std::fill_n(buffers_.depth, std::size(buffers_.depth), uint16_t{0xffff});
+    const auto at = [](Point p, int depth) {
+        const float k = depth / focal_length;
+        return Vector3{int((p.x - size / 2) * k), int((size / 2 - p.y) * k), depth};
+    };
+    const auto place = [&](Item kind, Point p, int depth, Vector3 rotation, bool serving = false) {
+        model(kind, serving);
+        render_mesh(item_, at(p, depth), rotation);
+    };
+
+    const bool lamp_left = v.lantern && (v.item == Item::water || v.item == Item::cake || v.game == MiniGame::bubbles);
+    if (v.flower && !lamp_left && !rolling && v.item != Item::berry) {
+        line(frame_, {19, 70}, {19, 65}, 0x6550);
+        petals_.color = 0xf4b7;
+        render_mesh(blossom_, at({19, 65}, 515), {15, 14, 8});
+    }
+    if (v.lantern && !rolling && v.item != Item::berry) {
+        const int x = lamp_left ? 14 : 65;
+        const int glow = Renderer::lookupSinI(int(frame % 60) * 6) * 2 / unit;
+        disk(frame_, {x, 62}, 11 + glow, 11 + glow, 0x52ed);
+        disk(frame_, {x, 62}, 9, 9, 0x9450);
+        ambient_.color = {255, 222, 155};
+        render_mesh(lamp_, at({x, 62}, 535), {7, 16, 0});
+        for (int i = 0; i < 2; ++i) {
+            const int phase = static_cast<int>(frame % 90) * 4 + i * 180;
+            star(frame_, {x + Renderer::lookupCosI(phase) * 11 / unit,
+                          49 + Renderer::lookupSinI(phase) * 6 / unit}, honey);
+        }
+    }
+    ambient_.color = {213, 212, 224};
+    if (rolling) {
+        if (v.piece.y >= 69) disk(frame_, {v.piece.x, v.piece.y + 3}, 4, 1, 0xacae);
+        place(Item::marble, v.piece, 960, {14, 12, -v.piece.x * 12});
+    } else if (catching) {
+        const int age = std::min(int(v.trick_age), 650);
+        const int lift = Renderer::lookupSinI(age * 180 / 650) * 13 / unit;
+        if (age < 650) place(Item::marble, {rim.x, 72 + (rim.y - 72) * age / 650 - lift},
+                             960, {10, 0, -age / 2});
+        else sparkle(frame_, rim.x, rim.y - 4, honey);
+    } else if (v.item == Item::water) {
+        place(Item::water, cup_center(v), 488, {6, 12, v.phase >= 3 ? 10 : 0});
+    } else if (v.item == Item::berry) {
+        place(Item::berry, v.piece, 715, {15, 20, (14 - v.piece.x) * 11});
+    } else if (cake) {
+        place(Item::cake, {63, 60}, 570, {7, 12, 0});
+    } else if (bite) {
+        const bool sweet = v.item == Item::cake;
+        const Point from = sweet ? Point{63, 60} : Point{40, 65};
+        const int age = v.mood_age;
+        const int arc = Renderer::lookupSinI(age * 180 / bite_ms) * 7 / unit;
+        place(sweet ? Item::cake : Item::berry,
+              {mouth.x + (from.x - mouth.x) * (bite_ms - age) / bite_ms,
+               mouth.y + (from.y - mouth.y) * (bite_ms - age) / bite_ms - arc},
+              (sweet ? 570 : 715) + age * 2, {12, age / 2, -age / 4}, sweet);
+    } else if (bottle) {
+        place(Item::bubbles, {63, 63}, 540, {9, 9, 0});
+    } else if (resting) {
+        place(Item::marble, {54, 72}, 1210, {18, 5, 25});
+    }
+}
+
 void Cactus::draw_bag(const View& v) {
-    model(v.bag_item);
-    for (auto* o : {&pot_, &trunk_, &left_, &right_}) o->enabled = false;
-    item_.enabled = true;
+    if (v.bag_item != Item::lantern) model(v.bag_item);
     const bool ready = v.bag_item != Item::cake || v.cake_ready;
     constexpr uint16_t background = 0xeed6;
     scene_.setBackcolor(background);
@@ -1401,9 +1523,8 @@ void Cactus::draw_bag(const View& v) {
     const int phase = static_cast<int>(v.bag_age * 360 / bag_turn_frames);
     const int sway = Renderer::lookupSinI(phase);
     const bool flat = v.bag_item == Item::blanket;
-    item_.setRotation(13 + sway * 5 / unit, flat ? 34 * sway / unit : 16 + phase, flat ? -12 : 0);
-    item_.setPosition(0, 25, 0);
-    scene_.render();
+    render_mesh(v.bag_item == Item::lantern ? lamp_ : item_, {0, 25, 0},
+                {13 + sway * 5 / unit, flat ? 34 * sway / unit : 16 + phase, flat ? -12 : 0});
     for (int y = -24; y <= 24; ++y) {
         for (int x = -27; x <= 27; ++x) {
             auto& out = frame_[(32 + y) * size + 40 + x];
@@ -1452,8 +1573,6 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
     sun_.intensity = night_time ? v.lantern ? 151 : 89 : v.weather == Weather::rain ? 126 : 156;
     ambient_.color = night_time ? Renderer::Color{131, 140, 164} : Renderer::Color{176, 179, 176};
     soil_.color = v.wet ? 0x5a46 : 0x8b29;
-    pot_.setPosition(pose.pot.position);
-    pot_.setRotation(pose.pot.rotation);
     if (plant_width_ != pose.width || plant_height_ != pose.height) {
         plant_width_ = pose.width;
         plant_height_ = pose.height;
@@ -1462,13 +1581,7 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
         shape_plant(left_, shape.paw(), bud_);
         shape_plant(right_, shape.arm(), bud_);
     }
-    for (auto* object : {&trunk_, &left_, &right_}) {
-        object->setRotation(pose.plant.rotation);
-        object->setPosition(pose.plant.position);
-    }
     const auto left_pose = paw_pose(pose, v, frame);
-    left_.setPosition(left_pose.position);
-    for (auto* object : {&pot_, &trunk_, &left_, &right_, &item_}) object->enabled = false;
     scene_.setBackcolor(landscape(v).sky);
     scene_.setClearBuffer(true);
     scene_.render();
@@ -1477,29 +1590,17 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
     horizon(frame_, v, frame, ground({0, soil_y - 84, 0}));
     if (v.game == MiniGame::marble) {
         marble_target(frame_, v);
-        if (v.piece.y < 69) rolling_marble(frame_, v.piece);
+        if (v.piece.y < 69) disk(frame_, {v.piece.x, v.piece.y + 3}, 4, 1, 0xacae);
     }
 
     // One mesh per pass keeps the triangle queue small. The depth buffer
     // stays in place so the pot and plant still occlude one another.
     scene_.setClearBuffer(false);
-    pot_.enabled = true;
-    scene_.render();
-    pot_.enabled = false;
+    render_mesh(pot_, pose.pot.position, pose.pot.rotation);
     if (!pose.hiding) {
-        trunk_.enabled = true;
-        scene_.render();
-        trunk_.enabled = false;
-        if (stage >= 1) {
-            left_.enabled = true;
-            scene_.render();
-            left_.enabled = false;
-        }
-        if (stage >= 2) {
-            right_.enabled = true;
-            scene_.render();
-            right_.enabled = false;
-        }
+        render_mesh(trunk_, pose.plant.position, pose.plant.rotation);
+        if (stage >= 1) render_mesh(left_, left_pose.position, left_pose.rotation);
+        if (stage >= 2) render_mesh(right_, pose.plant.position, pose.plant.rotation);
     }
     const Projection project(pose, pose.plant);
     const auto head = plant_head(pose, project);
@@ -1507,9 +1608,18 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
     if (!pose.hiding) {
         mouth = face(frame_, v, pose, project, frame);
         const bool hat = wears_hat(v) && !pose.upside_down;
+        // Keep the tiny details legible under the same directional light.
+        ambient_.color = night_time ? Renderer::Color{175, 172, 195} : Renderer::Color{221, 216, 226};
+        if (hat) {
+            const auto accessory = worn_hat(pose, v);
+            render_mesh(hat_, accessory.position, accessory.rotation);
+        }
         if (stage >= 2 && !pose.upside_down) {
-            const auto blossom = project(flower_anchor(pose, hat));
-            flower(frame_, blossom, 3, 0xebd3);
+            const auto anchor = flower_anchor(pose, hat);
+            petals_.color = 0xfb94;
+            render_mesh(blossom_, attached(pose.plant, anchor), pose.plant.rotation + Vector3{8, 8, -8});
+            const auto pollen = project(anchor);
+            pixel(frame_, pollen.x - 1, pollen.y - 1, paper);
         }
         if (v.waving || stage == 3) {
             const Projection paw_project(pose, left_pose);
@@ -1518,17 +1628,14 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
                 line(frame_, {paw.x - 10, paw.y - 5}, {paw.x - 7, paw.y - 4}, 0x986c);
                 line(frame_, {paw.x - 7, paw.y - 10}, {paw.x - 5, paw.y - 7}, 0x986c);
             }
-            if (stage == 3) {
-                flower(frame_, paw, 2, 0xe436);
-                flower(frame_, project({pose.width + 24, pose.height - 57, -24}), 2, 0xde5b);
+            if (stage == 3 && !pose.upside_down) {
+                petals_.color = 0xf4b8;
+                render_mesh(blossom_, attached(left_pose, {-pose.width - 21, pose.height - 25, -19}),
+                            left_pose.rotation + Vector3{12, -8, 12});
+                petals_.color = 0xe65d;
+                render_mesh(blossom_, attached(pose.plant, {pose.width + 24, pose.height - 57, -18}),
+                            pose.plant.rotation + Vector3{10, 4, -15});
             }
-        }
-        if (hat) {
-            const auto brim = hat_brim(pose, project, v);
-            sprite(frame_, brim.x - 6, brim.y - 10,
-                   {"...22........", "..2332.......", "...22........", "...111.......", "...1111......",
-                    "...12111.....", "..1122211....", "..11112211...", ".1111111111..", "2222222222222",
-                    ".22222222222."}, {0xe28e, 0xfe55, paper});
         }
         if (peeking && v.variant == 3) {
             for (int i = 0; i < 7; ++i) {
@@ -1557,38 +1664,13 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
         eye(frame_, {peek.x + 4, peek.y}, false, false, 0);
     }
     if (v.blanket) {
-        const int dy = v.mood == Mood::blow ? static_cast<int>(frame % 3) : 0;
-        const auto hem = pot({0, soil_y + 7, -61});
-        sprite(frame_, hem.x - 11, hem.y - 4 + dy,
-               {".333333333333333333333.", "31111111111111111111113", "31222222222222222222213",
-                "31131113111311131113113", "31111111111111111111113", "31222222222222222222213",
-                ".333333333333333333333.", "..1.1.1.1.1.1.1.1.1.1.."}, {0x4cfa, 0x9efe, paper});
+        model(Item::blanket, true);
+        auto position = pose.pot.position;
+        if (v.mood == Mood::blow) position.y += Renderer::lookupSinI((frame % 12) * 30) * 5 / unit;
+        render_mesh(item_, position, pose.pot.rotation);
     }
-    if (v.flower || v.seed) {
-        const Point p{19, 65};
-        if (v.flower) {
-            line(frame_, {p.x, 70}, p, 0x6550);
-            flower(frame_, p, 2, 0xf4b7);
-        } else disk(frame_, p, 2, 1, 0x7a87);
-    }
-    if (v.lantern) {
-        const int glow = Renderer::lookupSinI(int(frame % 60) * 6) * 2 / unit;
-        disk(frame_, {65, 62}, 12 + glow, 12 + glow, 0x52ed);
-        disk(frame_, {65, 62}, 10, 10, 0x9450);
-        item_sprite(frame_, Item::lantern, {65, 62}, 2);
-        for (int i = 0; i < 2; ++i) {
-            const int phase = static_cast<int>(frame % 90) * 4 + i * 180;
-            star(frame_, {63 + Renderer::lookupCosI(phase) * 11 / unit,
-                          49 + Renderer::lookupSinI(phase) * 6 / unit}, honey);
-        }
-    }
-    if (v.trick == Trick::catch_marble) {
-        const auto rim = pot({0, soil_y, -59});
-        const int age = std::min(int(v.trick_age), 650);
-        const int lift = Renderer::lookupSinI(age * 180 / 650) * 13 / unit;
-        if (age < 650) marble(frame_, {rim.x, 72 + (rim.y - 72) * age / 650 - lift}, 4);
-        else sparkle(frame_, rim.x, rim.y - 4, honey);
-    } else if (v.marble && v.game != MiniGame::marble) marble(frame_, {54, 72}, 3);
+    if (v.seed && !v.flower) disk(frame_, {19, 65}, 2, 1, 0x7a87);
+    draw_props(v, frame, mouth, pot({0, soil_y, -59}));
     personality(frame_, v, frame, head);
     const auto base = pose.floaty ? project({0, 0, -26}) : Point{};
     gameplay(frame_, v, frame, base, mouth);
