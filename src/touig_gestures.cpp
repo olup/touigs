@@ -85,7 +85,6 @@ Signals Gestures::sample(Tick t, unsigned dt, const Senses& s, Context context, 
             out.long_hide = tucked_ = true;
         }
     } else if (hide_at_) {
-        out.peek = !tucked_ && t - *hide_at_ >= 800 && t - *hide_at_ <= 30'000;
         out.long_hide = !tucked_ && t - *hide_at_ > 30'000;
         hide_at_.reset();
         tucked_ = false;
@@ -167,7 +166,7 @@ Signals Gestures::sample(Tick t, unsigned dt, const Senses& s, Context context, 
         }
     }
     finger_ = finger;
-    out.activity |= out.press || out.release || out.stroke || out.blow || out.rock || out.peek ||
+    out.activity |= out.press || out.release || out.stroke || out.blow || out.rock ||
                     s.bag || s.mute || s.rest;
     return out;
 }

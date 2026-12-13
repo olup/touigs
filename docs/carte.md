@@ -94,7 +94,7 @@ Waveshare. Commence sur USB, batterie débranchée.
    la répartition des allocations.
 2. Au premier démarrage, choisis l'heure en inclinant la carte puis en la
    laissant immobile deux secondes. Vérifie `heure_connue=1`. Essaie une
-   caresse, le bercement, la secousse, le coucou en retournant la carte et un
+   caresse, le bercement, la secousse, la mise au lit après 30 s écran en bas et un
    jeu au souffle. Vérifie qu'un bruit bref ne déclenche pas ce dernier.
 3. Modifie un état observable, par exemple le réglage muet. Appuie brièvement
    sur PWR et laisse l'écran s'éteindre. Réveille la carte avec PLUS. Le
@@ -114,8 +114,8 @@ Waveshare. Commence sur USB, batterie débranchée.
    firmware indique une erreur de lecture NVS, conserve la partition avant
    toute intervention. Une session qui rencontre cette erreur bloque les
    écritures. Le jeu écrit et relit la nouvelle partie dans la clé NVS
-   `world8`. En son absence, il lit la clé historique `world` et la conserve
-   pour un retour à l’ancien firmware. Si la sauvegarde est illisible, il
+   `world9`. En son absence, il cherche d’abord `world8`, puis `world`. Il conserve
+   ces clés pour un retour à l’ancien firmware. Si la sauvegarde est illisible, il
    tente une copie de secours et désactive les écritures pour la session.
 6. Avec la batterie branchée, relève `BAT_ADC` et `GPIO1_mV` en série.
    `BAT_ADC` est le compte ADC brut. `GPIO1_mV` mesure la broche après le

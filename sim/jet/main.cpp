@@ -292,10 +292,10 @@ touig::Save load_cactus(const std::filesystem::path& path) {
         }
     }
     if (!contents.empty() && touig::World::readable(contents)) {
-        if (contents[8] != '8') {
+        if (contents[8] != '9') {
             // The next atomic rename replaces the directory entry, not this inode.
             for (size_t i = 1;; ++i) {
-                const auto backup = path.string() + ".before-v8." + std::to_string(i);
+                const auto backup = path.string() + ".before-v9." + std::to_string(i);
                 if (link(path.c_str(), backup.c_str()) == 0) break;
                 if (errno != EEXIST) throw read_error(errno);
             }
@@ -537,6 +537,11 @@ std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {
     if (!stage) return std::make_unique<touig::World>(clock);
     auto sample = Session(clock, {}).state();
     sample.growth = static_cast<Growth>(stage);
+    // M immediately previews a toy from this stage, using normal bag controls.
+    for (const auto& game : games) if (game.stage == sample.growth) {
+        sample.last_item = game.toy;
+        break;
+    }
     const auto& goal = milestones[stage - 1];
     sample.visit_days = std::max(goal.days, 5u);
     sample.last_visit_day = goal.age / day;
@@ -590,7 +595,7 @@ void play_cactus(bool practice) {
     };
     show_status();
     play_window(practice ? "Touigs · Essai · 1–5 âge · V étape · D jour · M sac"
-                         : "Touigs · M sac · S secousse · F souffle · C coucou · K muet",
+                         : "Touigs · M sac · S secousse · F souffle · C dodo · K muet",
         [&](const SDL_Event& event, uint32_t now) {
             if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
                 s.finger = Point{event.button.x, event.button.y};

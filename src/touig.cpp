@@ -179,7 +179,7 @@ void Session::begin_visit(Seconds absence) {
              (is_calm(data_.moment) || data_.moment == Moment::free)) {
         for (auto g : data_.greetings) {
             if (g == Gesture::none || std::count(data_.greetings.begin(), data_.greetings.end(), g) < 3) continue;
-            react(g == Gesture::stroke ? Mood::stroke : g == Gesture::peek ? Mood::peek : Mood::dance,
+            react(g == Gesture::stroke ? Mood::stroke : Mood::dance,
                   Sound::none, g == Gesture::stroke);
             data_.greeting_wait = 2;
             break;
@@ -230,17 +230,19 @@ void Session::choose_moment(bool can_hide) {
                       : static_cast<Moment>(static_cast<unsigned>(Moment::sunbathe) + random() % 3);
         if (data_.moment == Moment::rainwatch && data_.weather != Weather::rain) data_.moment = Moment::humming;
     } else {
-        if (data_.invitation_cursor == data_.invitations.size()) {
-            const auto last = data_.invitations.back();
-            shuffle(data_.invitations, [&] { return random(); });
-            if (data_.has_moment && data_.invitations.front() == last) {
-                std::swap(data_.invitations.front(), data_.invitations[1]);
-            }
-            data_.invitation_cursor = 0;
+        auto& deck = data_.invitations;
+        auto& cursor = data_.invitation_cursor;
+        if (cursor == deck.size()) {
+            const auto last = deck.back();
+            shuffle(deck, [&] { return random(); });
+            // Keep locked games before the cursor. Bubbles are always available.
+            cursor = 0;
+            for (size_t i = 0; i < deck.size(); ++i)
+                if (!unlocked(deck[i], data_.growth)) std::swap(deck[cursor++], deck[i]);
+            if (cursor + 1u < deck.size() && deck[cursor] == last)
+                std::swap(deck[cursor], deck[cursor + 1]);
         }
-        const auto invitation = data_.invitations[data_.invitation_cursor++];
-        data_.moment = static_cast<Moment>(static_cast<unsigned>(Moment::marble) +
-                                          static_cast<unsigned>(invitation));
+        data_.moment = games[static_cast<unsigned>(deck[cursor++])].invitation;
     }
     data_.previous = data_.moment;
     data_.has_moment = 1;
@@ -335,6 +337,12 @@ void Session::progress() {
         const auto& goal = milestones[static_cast<unsigned>(data_.growth)];
         data_.growth = static_cast<Growth>(static_cast<unsigned>(data_.growth) + 1);
         data_.grew_this_visit = true;
+        // Let Mousse introduce his new game at the next play invitation.
+        auto& deck = data_.invitations;
+        data_.invitation_cursor = deck.size();
+        for (size_t i = deck.size(); i-- > 0;)
+            if (games[static_cast<unsigned>(deck[i])].stage == data_.growth)
+                std::swap(deck[i], deck[--data_.invitation_cursor]);
         data_.growth_pending = false;
         if (data_.growth == Growth::fruit) data_.fruit_days = 1;
         if (!(goal.gift == Item::scarf && collected(data_, Memory::scarf)) &&
@@ -373,6 +381,7 @@ void Session::taste(Item item, Mood mood, Sound sound) {
 
 bool Session::item_visible(Item item) const {
     if (!awake()) return item == Item::blanket;
+    if (auto game = toy_game(item); game != Game::none) return unlocked(game, data_.growth);
     if (item == Item::hat) return data_.growth >= Growth::branch;
     if (item == Item::glasses) return data_.visit_days >= 5 || data_.legacy_glasses;
     if (item == Item::lantern) return data_.growth >= Growth::bouquet || collected(data_, Memory::lantern);
@@ -445,15 +454,30 @@ void Session::center_activity() {
 }
 
 void Session::change_activity(Game game, bool rematch) {
+    if (!unlocked(game, data_.growth)) return;
+    drifting_active_ = false;
+    data_.replay_at = 0;
     center_activity();
     data_.activity = {};
     auto& a = data_.activity;
     a.game = game;
-    a.rematch = game == Game::statues && rematch;
+    a.rematch = rematch;
     a.started = a.phase_at = tick();
     a.duration = game == Game::statues ? 1'500 + random() % 2'501 : 0;
-    a.x = marble_goal.x * marble_scale;
-    a.y = marble_goal.y * marble_scale;
+    if (game == Game::marble) {
+        a.x = marble_goal.x * marble_scale;
+        a.y = marble_goal.y * marble_scale;
+    } else if (game == Game::melody) {
+        a.notes[0] = random() % 3;
+        for (size_t i = 1; i < a.notes.size(); ++i)
+            a.notes[i] = (a.notes[i - 1] + 1 + random() % 2) % 3;
+    } else if (game == Game::ladybug) {
+        a.lane = random() % 3;
+        a.pair = a.lane == 1 ? random() % 2 : a.lane / 2;
+    } else if (game == Game::harvest) {
+        a.x = 40;
+        a.lane = random() % 2 ? 0 : 2;
+    }
     data_.bag_item = Item::none;
     if (!is_need(data_.moment)) data_.moment = Moment::free;
     if (data_.energy) --data_.energy;
@@ -486,7 +510,7 @@ void Session::finish_game() {
     }
     visit_day();
     decline();
-    if (data_.replay != Game::peek) react(Mood::cheer, Sound::cheer, true);
+    react(Mood::cheer, Sound::cheer, true);
 }
 
 void Session::use(Item item) {
@@ -504,8 +528,8 @@ void Session::use(Item item) {
         return;
     }
     hint_at_.reset();
-    if (item == Item::bubbles || item == Item::marble) {
-        change_activity(item == Item::bubbles ? Game::bubbles : Game::marble);
+    if (auto game = toy_game(item); game != Game::none) {
+        change_activity(game);
         return;
     }
     center_activity();
@@ -630,9 +654,9 @@ void Session::game(const Signals& input, const Senses& s, unsigned dt) {
             }
             break;
         }
-        case Game::peek:
-            if (input.peek) peek();
-            break;
+        case Game::melody: melody(input); break;
+        case Game::ladybug: ladybug(input); break;
+        case Game::harvest: harvest(input); break;
         case Game::bubbles: {
             if (input.blow || (input.press && a.step == 0)) {
                 if (a.step == 0) react(Mood::blow);
@@ -812,18 +836,6 @@ void Session::release_fireflies() {
     react(Mood::blow);
 }
 
-void Session::peek() {
-    if (data_.moment == Moment::peek) change_activity(Game::peek);
-    const bool invited = data_.activity.game == Game::peek;
-    if (invited) finish_game();
-    else visit_day();
-    if (is_invitation(data_.moment) || data_.moment == Moment::hiccup) data_.moment = Moment::free;
-    data_.variant = random() % 8;
-    if (data_.variant < 7) data_.variant %= 4;
-    react(Mood::peek, Sound::peekaboo, invited);
-    response_.save = true;
-}
-
 void Session::start_trick(Trick trick, int side) {
     trick_ = trick;
     trick_at_ = tick();
@@ -959,7 +971,7 @@ void Session::touch(const Signals& input) {
         react(Mood::stroke, Sound::none, true);
     } else if (visible.replay != Game::none && hit(input.to, replay_center, 9, 8)) {
         change_activity(data_.replay, true);
-    } else if (free_play() && visible.mood != Mood::peek) {
+    } else if (free_play()) {
         const auto targets = mousse::cactus::play_targets(visible, frame());
         if (visible.beanie && hit(input.to, targets.hat, 7, 6)) {
             start_trick(Trick::pompom);
@@ -979,9 +991,9 @@ void Session::touch(const Signals& input) {
 void Session::gesture(const Signals& in) {
     const auto previous = data_.trace;
     const bool loose = data_.activity.game == Game::none && data_.activity.item == Item::none;
-    if (loose && (in.stroke || in.tickle || in.shake || in.peek || in.blow || in.rock)) {
+    if (loose && (in.stroke || in.tickle || in.shake || in.blow || in.rock)) {
         start_trick(Trick::none);
-        if (!in.peek && is_invitation(data_.moment)) {
+        if (is_invitation(data_.moment)) {
             data_.moment = Moment::free;
             response_.save = true;
         }
@@ -989,7 +1001,6 @@ void Session::gesture(const Signals& in) {
     if (awake() && loose) {
         if (in.stroke) remember(Gesture::stroke);
         else if (in.shake) remember(Gesture::shake);
-        else if (in.peek) remember(Gesture::peek);
         else if (in.tickle) remember(Gesture::tickle);
     }
     if (in.stroke && (loose || (data_.activity.item == Item::cake && data_.activity.phase))) {
@@ -1046,10 +1057,6 @@ void Session::gesture(const Signals& in) {
             release_fireflies();
         }
     }
-    if (in.peek && awake()) {
-        data_.trace = Gesture::peek;
-        if (loose) peek();
-    }
     if (in.long_hide) {
         data_.trace = Gesture::long_hide;
         if (awake()) visit_day();
@@ -1069,7 +1076,7 @@ void Session::gesture(const Signals& in) {
             tuck();
         }
     } else if (in.activity && !in.press && !in.release && !in.shake && !in.dizzy &&
-               !in.blow && !in.peek && (std::abs(in.x) >= 15 || std::abs(in.y) >= 15)) {
+               !in.blow && (std::abs(in.x) >= 15 || std::abs(in.y) >= 15)) {
         data_.trace = Gesture::tilt;
     }
     if (data_.trace != previous) response_.save = true;
@@ -1224,8 +1231,7 @@ Response Session::update(Clock now, const Senses& s) {
         const bool active = data_.activity.game != Game::none || data_.activity.item != Item::none;
         if (data_.bag_item == Item::none && (!active || data_.activity.started != tick())) {
             gesture(in);
-            if (awake() && data_.activity.game != Game::none &&
-                (data_.activity.game == Game::peek || !hidden_)) game(in, s, dt);
+            if (awake() && data_.activity.game != Game::none && !hidden_) game(in, s, dt);
             if (data_.activity.item != Item::none && !hidden_) object(in, dt);
         }
         const auto age = tick() - data_.moment_started;
@@ -1299,7 +1305,7 @@ View Session::view() const {
     v.moment = tick() - data_.greeting >= 3'000 && awake() ? data_.moment : Moment::free;
     v.replay = awake() && data_.replay_at && tick() - data_.replay_at < 5'000 && tick() - data_.greeting >= 3'000 && data_.moment != Moment::visitor &&
         !is_invitation(data_.moment) ? data_.replay : Game::none;
-    v.mood = mood_age < (data_.mood_at == data_.greeting ? 3'000 : data_.mood == Mood::peek ? 2'400 : 1'650)
+    v.mood = mood_age < (data_.mood_at == data_.greeting ? 3'000 : 1'650)
         ? data_.mood : Mood::neutral;
     v.mood_age = static_cast<unsigned>(std::min<Tick>(mood_age, 3'000));
     v.scene_age = static_cast<unsigned>(std::min<Tick>(tick() - (a.game != Game::none || a.item != Item::none
@@ -1336,18 +1342,16 @@ View Session::view() const {
     if (v.growth == Growth::fruit) {
         const auto days = data_.fruit_days;
         v.ripeness = data_.harvested ? (days >= 7 ? 3 : days >= 5 ? 2 : days >= 3 ? 1 : 0) : days;
-        v.giving = v.ripeness == 3 && free_play() && !has_thought(v) && trick_ == Trick::none && !fireflies_;
+        v.giving = v.replay == Game::none && v.ripeness == 3 && free_play() && !has_thought(v) && trick_ == Trick::none && !fireflies_;
     } else {
         const auto& goal = milestones[static_cast<unsigned>(v.growth)];
         v.bud = data_.visit_days + 1u >= goal.days && time() - data_.clock.born_at + 7 * day >= goal.age;
     }
     v.boat = v.replay == Game::none && !boat_played_ && v.weather == Weather::rain && free_play() && trick_ == Trick::none &&
              !fireflies_ && !v.giving && tick() - data_.greeting < 15'000;
-    if (v.giving) v.replay = Game::none;
     v.step = a.step;
     v.phase = a.phase;
     if (a.item == Item::water && (std::abs(tilt_x_) >= 24 || std::abs(tilt_y_) >= 24)) v.phase += 3;
-    v.variant = data_.variant;
     v.visitor_kind = data_.visitor_kind;
     v.sun_slot = static_cast<uint8_t>(sun_slot_);
     v.sun_progress = sun_still_ ? static_cast<unsigned>(std::min<Tick>(tick() - *sun_still_, 2'000)) : 0;
@@ -1355,6 +1359,18 @@ View Session::view() const {
     v.tilt_y = tilt_y_;
     v.piece = {a.x / 256, a.y / 256};
     v.rematch = a.rematch;
+    v.length = a.length;
+    v.lane = a.lane;
+    v.pair = a.pair;
+    if (a.game == Game::melody) {
+        if (a.phase == 1 && v.scene_age < 580) v.note = a.notes[a.step];
+        if ((a.phase == 2 || a.phase == 4) && a.step && v.scene_age < 300) v.note = a.notes[a.step - 1];
+    }
+    if (a.game == Game::harvest) {
+        v.golden = a.golden;
+        v.falling_gold = a.falling_gold;
+        v.piece = {a.x, 6 + int(std::min(v.scene_age, fall_ms(a.rematch)) * 56 / fall_ms(a.rematch))};
+    }
     v.trick = trick_;
     v.trick_age = static_cast<unsigned>(std::min<Tick>(tick() - trick_at_, 12'000));
     v.side = side_;
@@ -1375,8 +1391,7 @@ View Session::view() const {
     v.tired = !data_.energy || v.moment == Moment::bedtime;
     v.hat = data_.clock.wearing_hat;
     v.glasses = awake() && data_.wearing_glasses;
-    v.beanie = data_.wearing_beanie || (v.mood == Mood::peek && v.variant == 1 &&
-                                         data_.visit_days >= beanie_days && !data_.clock.wearing_hat);
+    v.beanie = data_.wearing_beanie;
     v.scarf = data_.wearing_scarf;
     v.wet = data_.wet_until > time();
     v.cream = data_.cream;

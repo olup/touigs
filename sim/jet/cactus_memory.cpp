@@ -131,7 +131,7 @@ int main() {
             view.hat = view.scarf = view.glasses = view.flower = view.lantern = view.marble = true;
             view.light = Light::night;
             for (auto kind : {Item::water, Item::berry, Item::cake, Item::marble, Item::bubbles,
-                              Item::blanket, Item::lantern, Item::hat, Item::glasses, Item::beanie, Item::scarf, Item::balloon, Item::patch, Item::none}) {
+                              Item::blanket, Item::lantern, Item::hat, Item::glasses, Item::beanie, Item::scarf, Item::balloon, Item::patch, Item::statues, Item::melody, Item::ladybug, Item::harvest, Item::none}) {
                 view.bag_item = kind;
                 cactus.draw(view, 11);
                 auto play = view;
@@ -142,8 +142,7 @@ int main() {
                 play.hat = !play.beanie;
                 play.piece = {41, 69};
                 play.blanket = kind == Item::blanket;
-                if (kind == Item::marble) play.game = Game::marble;
-                if (kind == Item::bubbles) play.game = Game::bubbles;
+                play.game = toy_game(kind);
                 cactus.draw(play, 12);
                 if (kind == Item::cake) {
                     play.phase = 1;

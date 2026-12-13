@@ -4,7 +4,7 @@
 cactus. Quand on la penche, il boit à la paille. Quand on souffle, la bougie s'éteint.
 Quand on la berce, il s'endort.
 
-Ce document décrit les règles de la version jouable avec les sauvegardes `cactus-v8`. Il remplace
+Ce document décrit les règles de la version jouable avec les sauvegardes `cactus-v9`. Il remplace
 [design-cactus.md](design-cactus.md) quand les deux se contredisent. Les durées
 et les seuils sont des valeurs de départ, à régler sur la carte avec un enfant.
 
@@ -31,7 +31,7 @@ Chaque capteur porte un verbe, et ce verbe veut toujours dire la même chose.
 | **Secouer** | Accéléromètre | Il danse. Trop longtemps, il a le tournis | Il grogne sans se réveiller | S |
 | **Bercer** | Accéléromètre | Il bâille, puis s'endort | Il sourit en dormant | Flèches en alternance |
 | **Souffler** | Micro | Il plisse les yeux, ce qui est léger s'envole | La couverture ondule | F |
-| **Cacher**, écran contre la table | Accéléromètre | Coucou au retour | Rien | C maintenu |
+| **Cacher**, écran contre la table | Accéléromètre | Dodo après 30 s | Rien | C maintenu |
 | **Ouvrir le sac** | PLUS | Le sac | Le sac, couverture seule | M |
 | **Couper le son** | MINUS, appui long | Petit bandeau | Pareil | K |
 | **Dire au revoir** | PWR | Il ferme les yeux, l'écran s'éteint | Pareil | Espace |
@@ -50,8 +50,7 @@ Reconnaissance, à partir d'une mesure au moins toutes les 20 ms :
   avec une période de 0,8 à 2,5 s et `motion` sous 50. Quatre demi-balancements
   le font bâiller, dix l'endorment.
 - **Souffle.** `breath` au-dessus de 55 pendant 200 ms.
-- **Coucou.** Écran vers le bas entre 0,8 et 30 s, puis retourné. Au-delà de
-  30 s, il s'endort.
+- **Écran vers le bas.** Après 30 s, il s’endort. Un retournement bref ne donne aucun soin.
 
 Le micro ne sert qu'à mesurer un niveau. Aucun son n'est enregistré ni envoyé.
 Chaque jeu au souffle se termine aussi en touchant l'écran, pour un micro
@@ -83,8 +82,7 @@ les deux, la visite est libre. Le premier cas vrai l'emporte :
 3. Une surprise une fois sur six.
 4. La cachette aux retrouvailles, si Mousse l’a apprise et peut la proposer.
 5. Un instant calme une fois sur quatre, jamais deux fois de suite.
-6. Sinon, une invitation tirée d’un paquet mélangé. On joue tout le
-   paquet avant de répéter une invitation.
+6. Sinon, une invitation tirée parmi les jeux débloqués. Chaque évolution donne la priorité aux nouveaux jeux. Ensuite, Mousse propose tous les jeux disponibles avant de remélanger le paquet.
 
 Le hasard vient d'une graine sauvegardée, pour des tests reproductibles.
 
@@ -147,9 +145,7 @@ sac sur le bon objet. Un besoin ignoré s’efface à l’écran après 12 s. Ap
 
 ### Les invitations
 
-Mousse montre un objet pendant 12 s. Le toucher lance le jeu. On peut aussi
-répondre au coucou en retournant la boîte directement. Si on préfère un autre
-geste ou qu’on attend, Mousse range son invitation.
+Mousse montre un objet pendant 12 s. Le toucher lance le jeu. On peut aussi le choisir dans le sac. La pousse connaît les bulles. La branche ajoute la bille et les statues, la fleur la mélodie, le bouquet les pots et le fruit le panier. Un geste libre ou un peu d’attente suffit pour décliner.
 
 **La bille.** Il pousse une bille. On penche pour la lui renvoyer dans une zone
 large. Il la rattrape et change légèrement la direction. Trois échanges, puis il
@@ -164,18 +160,18 @@ il faut rester immobile. Si ça bouge, l'escargot rentre dans sa coquille, Mouss
 l’invitation et cinq en choisissant de rejouer. Mousse ferme les yeux pendant
 1,5 à 4 s et les ouvre pendant 1,5 à 2,5 s, avec 400 ms de grâce.
 
-**Coucou.** On le cache contre la table. Au retour, il a changé : caché derrière
-le pot, avec un chapeau, à l'envers, déguisé en fleur, ou absent une seconde
-avant de surgir. Une variante rare sur huit.
+**Mélodie.** Trois notes sur trois grandes zones tactiles. La note qui monte et le mouvement de Mousse indiquent la même position. Après la démonstration, trois flèches invitent à répéter la phrase. Mousse la reprend après une erreur ou huit secondes d’hésitation. Chaque réussite ajoute une note, de deux à trois, quatre ou cinq selon le stade.
+
+**Pots.** La coccinelle se montre 1,8 s. Deux pots voisins échangent leur place en 1,2 s. Après deux échanges, l’enfant choisit un pot. Une erreur révèle le pot vide et laisse les autres en place. La revanche comporte quatre échanges de 850 ms.
+
+**Panier.** L’inclinaison déplace le panier. L’enfant attrape trois baies rouges puis, à la revanche, deux baies et un fruit doré. Les fruits mettent 2,7 s à tomber, puis 2,1 s à la revanche. Une erreur conserve les prises. La récolte du jeu ne consomme aucun objet et le fruit offert par Mousse attend la fin de la revanche.
 
 **Les bulles.** On souffle, des bulles montent. On les éclate au doigt. Dans la
 plus grosse, une étoile. Les petites restent jouables jusqu’à leur envol.
 
 ### Les surprises
 
-- **Le hoquet.** Il sursaute toutes les 2 s. Trois remèdes marchent : le
-  surprendre avec un coucou, le faire boire, ou le bercer. Il passe seul en une
-  minute. Le pansement sert à se déguiser.
+- **Le hoquet.** Il sursaute toutes les 2 s. Boire ou être bercé l’apaise. Il passe seul en une minute.
 - **La plume.** Elle se pose sur son nez. On souffle. Sinon il éternue.
 - **La visite.** Une abeille, un escargot ou une coccinelle passe. On la touche,
   elle fait un tour.
@@ -192,7 +188,7 @@ Glissez vers le haut ou le bas pour changer d’objet. Un glissement trop
 court ramène l’objet à sa place. Seul un appui bref au centre permet de
 l’offrir. Pendant le sommeil, le plaid est seul dans le sac.
 
-Le [tableau des treize objets](mode-emploi.md#le-sac) précise leurs effets et leurs seuils. L’eau et la baie sont libres. Le pansement se porte comme un vêtement. Le plaid réduit le bercement de dix à quatre demi-balancements.
+Le [tableau des dix-sept objets](mode-emploi.md#le-sac) précise leurs effets et leurs seuils. L’eau et la baie sont libres. Le pansement se porte comme un vêtement. Le plaid réduit le bercement de dix à quatre demi-balancements.
 
 Les deux réserves affichent leur quantité, y compris à zéro. Un premier gâteau est disponible au départ. Chaque matin franchi à 6 h ajoute une part, dans la limite de deux. On dépense la part à l’extinction de la bougie. Terminer un jeu donne un ballon si le sac et le pot sont libres. Il reste dans le sac sans limite, puis flotte 36 h après son utilisation. Sa place commence par un point d’interrogation et reste connue après la première découverte.
 
@@ -215,12 +211,11 @@ accepte quand même. Le jeu ne l'explique jamais.
 | Fruit | 150 jours | 24 |
 
 Une réponse à son invitation, une caresse, des chatouilles, une danse,
-un coucou, une bouchée, une gorgée ou un bercement jusqu’au sommeil comptent
+une bouchée, une gorgée ou un bercement jusqu’au sommeil comptent
 chacun pour un jour partagé, une seule fois par date. On peut prendre
 l’initiative sans attendre de demande. Le changement de stade se joue pendant une visite, devant
 l'enfant. Un cactus d'une ancienne sauvegarde garde le stade déjà atteint.
-Dans les jeux, le premier échange de bille, le premier pas de l’escargot,
-un coucou réussi ou une bulle éclatée suffit à compter le jour. L’icône
+Dans les jeux, un échange de bille, un pas d’escargot, une bulle éclatée, une première note correcte, une coccinelle retrouvée ou une première prise au panier suffisent pour la journée. L’icône
 pour rejouer reste disponible cinq secondes.
 
 Le premier soin qui remplit les deux conditions prépare une évolution. La scène attend la fin de l’activité ou le réveil si nécessaire. Au cinquième stade, le fruit devient mûr sur trois journées de soin, puis Mousse le tend. Toucher le fruit libère des graines et laisse une fleur jusqu’au lendemain. Sept nouvelles journées de soin permettent de recommencer.
@@ -237,7 +232,7 @@ le temps. Les gestes rapprochés déclenchent une explosion de cœurs ou d’ét
 
 Neuf sons courts, synthétisés sans fichier, doux et sans stridence : coucou,
 miam, plic, rire, pop, hic, bâillement, bravo, et une berceuse originale de huit
-notes. Quatre petites mélodies marquent aussi les évolutions, avec une note de plus à chaque stade. Le réglage muet est sauvegardé.
+notes. Quatre petites mélodies marquent aussi les évolutions, avec une note de plus à chaque stade. La mélodie utilise trois notes distinctes. Le réglage muet est sauvegardé.
 
 ## Sur la carte
 
@@ -254,7 +249,7 @@ notes. Quatre petites mélodies marquent aussi les évolutions, avec une note de
 Vérifiable sur Mac, avec une horloge simulée :
 
 - À une visite par jour pendant 28 jours, 14 besoins au plus, jamais deux de
-  suite, au moins 6 invitations, et les quatre jeux proposés.
+  suite, au moins 6 invitations, et les trois jeux accessibles dans les 28 premiers jours proposés.
 - À trois visites par jour ou une tous les trois jours, aucun type de moment ne
   disparaît.
 - Le coucher quotidien ne supprime ni besoin ni invitation, et il se réveille

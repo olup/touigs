@@ -19,11 +19,11 @@ using mousse::cactus::hour;
 using Tick = uint64_t;
 
 enum class Light : uint8_t { morning, noon, evening, night };
-enum class Game : uint8_t { marble, statues, peek, bubbles, none };
-enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, glasses, beanie, scarf, balloon, patch, none };
+enum class Game : uint8_t { marble, statues, melody, bubbles, ladybug, harvest, none };
+enum class Item : uint8_t { water, berry, cake, bubbles, marble, blanket, hat, lantern, glasses, beanie, scarf, balloon, patch, statues, melody, ladybug, harvest, none };
 enum class Moment : uint8_t {
-    free, thirst, hunger, marble, statues, peek, bubbles, hiccup, feather, visitor, story,
-    sunbathe, rainwatch, leaf, humming, cuddle, bedtime, sip, snack
+    free, thirst, hunger, marble, statues, melody, bubbles, hiccup, feather, visitor, story,
+    sunbathe, rainwatch, leaf, humming, cuddle, bedtime, sip, snack, ladybug, harvest
 };
 enum class Memory : uint8_t { scarf, thimble, garland, shell, boat, lantern };
 enum class Mood : uint8_t {
@@ -35,8 +35,38 @@ enum class Gesture : uint8_t { none, tilt, stroke, tickle, shake, dizzy, rock, b
 constexpr uint16_t beanie_days = 3;
 constexpr Seconds balloon_lifetime = 36 * hour;
 constexpr std::array<Item, 6> gifts{Item::beanie, Item::scarf, Item::glasses, Item::balloon, Item::hat, Item::lantern};
-constexpr std::array<Item, 13> bag_order{Item::water, Item::berry, Item::cake, Item::balloon,
-    Item::bubbles, Item::marble, Item::blanket, Item::patch, Item::beanie, Item::glasses, Item::hat,
+struct Play {
+    Moment invitation;
+    Item toy;
+    Growth stage;
+};
+// Indexed by Game. The bag, invitations and replay all use this schedule.
+constexpr Play games[] = {
+    {Moment::marble, Item::marble, Growth::branch},
+    {Moment::statues, Item::statues, Growth::branch},
+    {Moment::melody, Item::melody, Growth::blossom},
+    {Moment::bubbles, Item::bubbles, Growth::sprout},
+    {Moment::ladybug, Item::ladybug, Growth::bouquet},
+    {Moment::harvest, Item::harvest, Growth::fruit}
+};
+static_assert(std::size(games) == static_cast<size_t>(Game::none));
+constexpr bool unlocked(Game game, Growth stage) {
+    return game < Game::none && stage >= games[static_cast<unsigned>(game)].stage;
+}
+constexpr Game offered(Moment m) {
+    for (unsigned i = 0; i < std::size(games); ++i)
+        if (games[i].invitation == m) return static_cast<Game>(i);
+    return Game::none;
+}
+constexpr Game toy_game(Item item) {
+    for (unsigned i = 0; i < std::size(games); ++i)
+        if (games[i].toy == item) return static_cast<Game>(i);
+    return Game::none;
+}
+
+constexpr std::array<Item, 17> bag_order{Item::water, Item::berry, Item::cake, Item::balloon,
+    Item::bubbles, Item::marble, Item::statues, Item::melody, Item::ladybug, Item::harvest,
+    Item::blanket, Item::patch, Item::beanie, Item::glasses, Item::hat,
     Item::scarf, Item::lantern};
 static_assert(bag_order.size() == static_cast<size_t>(Item::none));
 struct Milestone { Seconds age; unsigned days; Item gift; Sound sound; };
@@ -78,6 +108,13 @@ struct Bubble {
     uint8_t popped = 0;
 };
 
+constexpr int lane_x(int lane) { return 14 + 26 * lane; }
+constexpr int lane_at(int x) { return x < 27 ? 0 : x < 53 ? 1 : 2; }
+constexpr unsigned last_phrase(Growth stage) { return stage >= Growth::fruit ? 5 : stage >= Growth::bouquet ? 4 : 3; }
+constexpr unsigned swaps(bool rematch) { return rematch ? 4 : 2; }
+constexpr unsigned swap_ms(bool rematch) { return rematch ? 850 : 1200; }
+constexpr unsigned fall_ms(bool rematch) { return rematch ? 2100 : 2700; }
+
 struct Activity {
     Game game = Game::none;
     Item item = Item::none;
@@ -93,6 +130,12 @@ struct Activity {
     uint8_t phase = 0;
     std::array<Bubble, 4> bubbles{};
     bool rematch = false;
+    std::array<uint8_t, 5> notes{};
+    uint8_t length = 2;
+    uint8_t lane = 0;
+    uint8_t pair = 0;
+    uint8_t golden = 0;
+    bool falling_gold = false;
 };
 
 // Count local 06:00 boundaries relative to the pet's clock, without
@@ -132,14 +175,15 @@ struct Record {
     Gesture keepsake = Gesture::none;
     Game replay = Game::none;
     Item bag_item = Item::none;
-    std::array<Game, 4> invitations{Game::marble, Game::statues, Game::peek, Game::bubbles};
+    std::array<Game, std::size(games)> invitations{Game::marble, Game::statues, Game::melody,
+                                                     Game::bubbles, Game::ladybug, Game::harvest};
     std::array<Memory, 6> memories{Memory::scarf, Memory::thimble, Memory::garland, Memory::shell,
                                   Memory::boat, Memory::lantern};
     Activity activity{};
     Season season = Season::spring;
     Weather weather = Weather::clear;
     uint8_t energy = 3;
-    uint8_t invitation_cursor = 4;
+    uint8_t invitation_cursor = std::size(games);
     uint8_t memory_count = 0;
     uint8_t berry_count = 0;
     uint8_t favorite = 0;
@@ -221,7 +265,6 @@ struct View {
     uint8_t bubble_mask = 0;
     uint8_t step = 0;
     uint8_t phase = 0;
-    uint8_t variant = 0;
     uint8_t visitor_kind = 0;
     uint8_t sun_slot = 0;
     unsigned mood_age = 0;
@@ -231,6 +274,12 @@ struct View {
     int tilt_x = 0;
     int tilt_y = 0;
     Point piece{};
+    int note = -1;
+    unsigned length = 2;
+    int lane = 0;
+    int pair = 0;
+    unsigned golden = 0;
+    bool falling_gold = false;
     bool asleep = false;
     bool tired = false;
     bool hat = false;
@@ -295,7 +344,6 @@ struct Signals {
     bool shake = false;
     bool dizzy = false;
     bool blow = false;
-    bool peek = false;
     bool long_hide = false;
     bool rock = false;
     bool tilt_ready = false;
@@ -362,7 +410,10 @@ private:
     void react(Mood mood, Sound sound = Sound::none, bool hearts = false);
     void center_activity();
     void change_activity(Game game, bool rematch = false);
-    void peek();
+    void melody(const Signals& input);
+    void ladybug(const Signals& input);
+    void harvest(const Signals& input);
+    void next_fruit();
     void start_trick(Trick trick, int side = 0);
     void advance_trick();
     bool touch_trick(const Signals& input, const View& visible);
@@ -440,12 +491,12 @@ Save encode(const Record& record);
 std::optional<Record> decode(const Save& bytes);
 
 constexpr bool is_need(Moment m) { return m == Moment::thirst || m == Moment::hunger; }
-constexpr bool is_invitation(Moment m) { return m >= Moment::marble && m <= Moment::bubbles; }
+constexpr bool is_invitation(Moment m) { return offered(m) != Game::none; }
 constexpr bool has_thought(const View& v) {
     return (is_need(v.moment) || is_invitation(v.moment) || v.moment == Moment::cuddle || v.moment == Moment::bedtime) && v.item == Item::none && v.game == Game::none;
 }
 constexpr bool is_calm(Moment m) { return m >= Moment::sunbathe && m <= Moment::bedtime; }
-constexpr Game offered(Moment m) { return static_cast<Game>(static_cast<int>(m) - static_cast<int>(Moment::marble)); }
+
 constexpr Point bubble_position(unsigned index, Tick age) {
     const auto p = bubble_origins[index];
     const int drift = static_cast<int>((age / 100 + index * 6) % 24);

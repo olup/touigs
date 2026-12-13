@@ -41,24 +41,34 @@ Il peut avoir faim après trois jours et soif après quatre jours. Il range sa d
 - **Caresses et secousses.** Des gestes rapprochés font éclater des cœurs ou des étoiles. Les secousses prolongées lui donnent le tournis. Il peut aussi apprendre à vous saluer en imitant votre geste préféré.
 - **Chatouilles.** Tapotez son ventre quatre fois rapidement pendant un moment libre. Quand il se cache, touchez un côté du pot pour le faire surgir. Après deux visites où vous l’avez trouvé, il peut commencer la blague lui-même.
 - **La flaque.** Laissez le gobelet déborder, redressez la boîte, touchez la flaque et attendez sa réponse.
-- **Le hoquet.** Une gorgée, un coucou ou quatre demi-balancements l’arrêtent. Il passe aussi tout seul. Soufflez sur la plume avant qu’elle ne le fasse éternuer et touchez les petits visiteurs.
+- **Le hoquet.** Une gorgée ou quatre demi-balancements l’arrêtent. Il passe aussi tout seul. Soufflez sur la plume avant qu’elle ne le fasse éternuer et touchez les petits visiteurs.
 - **Le bateau.** Quand il apparaît en bas à gauche sous la pluie, touchez-le puis inclinez la boîte. Il repart au bout de douze secondes.
 
 ![Chatouillé, caché et retrouvé](images/cacher.png)
 
-## Les quatre jeux
+## Les six jeux
 
-![La bille, les statues, le coucou et les bulles](images/jouer.png)
+Touchez la bulle de Mousse pour accepter une invitation ou choisissez un objet sur un rond bleu dans le sac. Chaque nouveau jeu reste disponible. **PLUS** permet d’arrêter à tout moment. Après une partie, touchez l’icône en bas à gauche dans les cinq secondes pour rejouer. Après trois jeux, Mousse bâille. On peut continuer à jouer. Il retrouve son énergie après trois heures.
 
-**Bille.** Penchez la boîte pour la ramener dans le cercle devant le pot. Trois échanges suffisent. Si vous avez du mal, le bord vous aide à renvoyer la bille.
+![Les bulles, la bille et les statues](images/jouer.png)
 
-**Un, deux, trois, cactus !** Remuez doucement quand il ferme les yeux pour faire avancer l’escargot. Dès qu’il regarde, arrêtez-vous. L’escargot se cache si vous bougez. Il garde ses pas. Trois pas suffisent, cinq pour la revanche.
+**Pousse · Bulles.** Soufflez ou touchez l’écran. Éclatez la grosse bulle étoilée. Les petites restent jouables pendant leur envol.
 
-**Coucou.** Retournez l’écran contre la table une seconde et relevez-le. Mousse peut surgir déguisé. Il faut jouer sur invitation pour gagner le ballon avec un coucou.
+**Branche · Bille.** Penchez la boîte pour ramener la bille dans le cercle devant le pot. Trois échanges suffisent. Si vous avez du mal, le bord vous aide à renvoyer la bille.
 
-**Bulles.** Soufflez ou touchez l’écran. Éclatez la grosse bulle étoilée. Les petites restent jouables pendant leur envol. Le micro mesure le niveau sonore sans enregistrer la voix.
+**Branche · Statues.** Remuez doucement quand Mousse ferme les yeux pour faire avancer l’escargot. Dès qu’il regarde, arrêtez-vous. L’escargot se cache si vous bougez. Il garde ses pas. Trois pas suffisent, cinq pour la revanche.
 
-La bille et les bulles sont toujours dans le sac. Après une partie, la petite icône en bas à gauche permet de rejouer quelques secondes. Après trois jeux, Mousse bâille. On peut encore jouer. Il retrouve son énergie après trois heures.
+![Mousse chante à droite puis au milieu. Les flèches invitent à répondre.](images/melodie.png)
+
+**Fleur · Mélodie.** Mousse se penche ou saute en chantant. Regardez quelles notes se soulèvent. Quand les trois flèches apparaissent, touchez les notes dans le même ordre. En cas d’hésitation, Mousse répète la phrase. Il commence avec deux notes et va jusqu’à trois à la fleur, quatre au bouquet et cinq au fruit. Le jeu fonctionne aussi en mode muet.
+
+![La coccinelle se cache puis les pots échangent leurs places](images/pots.png)
+
+**Bouquet · Pots.** Suivez des yeux le pot qui cache la coccinelle. Quand les trois pots s’arrêtent, touchez celui que vous avez suivi. Il est vide ? Essayez un autre pot. À la revanche, les pots font quatre échanges au lieu de deux et accélèrent un peu.
+
+![Le panier se déplace sous la baie. Une coche indique la première prise.](images/panier.png)
+
+**Fruit · Panier.** Les trois dessins du haut montrent ce que Mousse demande. Penchez la boîte vers la gauche ou la droite et gardez le panier sous la baie jusqu’à la coche. Redressez la boîte pour laisser passer un fruit. La première commande est de trois baies rouges. À la revanche, attrapez deux baies rouges et un fruit doré, dans l’ordre que vous voulez. Une erreur laisse les fruits déjà attrapés dans le panier.
 
 ## Le sac
 
@@ -80,7 +90,11 @@ Le rond derrière chaque objet change de couleur selon son usage. Le vert menthe
 | Baie | La faire rouler jusqu’à lui. Après trois baies, une graine fleurit le lendemain | À volonté |
 | Gâteau | Souffler sur la bougie ou la toucher pour utiliser une part. Il flotte 20 s. Une caresse essuie la crème | Une part au départ, puis une par matin à 6 h, deux au maximum |
 | Ballon | Terminer un mini-jeu, puis toucher le ballon dans le sac | Un seul, dans le sac ou au pot |
-| Bulles et bille | Accès direct aux deux jeux | À volonté |
+| Bulles | Souffler puis toucher l’étoile | Pousse |
+| Bille et statues | Pencher ou remuer la boîte | Branche |
+| Mélodie | Rejouer les notes | Fleur |
+| Pots | Retrouver la coccinelle | Bouquet |
+| Panier | Attraper les fruits demandés | Fruit |
 | Plaid | Il raccourcit le bercement et sa broderie change avec l’âge | À volonté |
 | Pansement | Un autocollant à mettre et à enlever | Dès le début |
 | Bonnet | Toucher le pompon | Trois journées de soin |
@@ -107,7 +121,7 @@ Avec son plaid, bercez Mousse en changeant quatre fois de côté. Sans plaid, co
 
 ![Pousse, branche, fleur, bouquet et fruit](images/grandir-v8.png)
 
-Le premier soin réussi de la journée fait apparaître une petite pousse sur le pot. Une caresse, une danse, un coucou, un premier échange de jeu, une bouchée, une gorgée ou un bercement jusqu’au sommeil suffisent. Changer sa tenue n’ajoute aucun jour. Les journées de soin restent acquises et peuvent être espacées.
+Le premier soin réussi de la journée fait apparaître une petite pousse sur le pot. Une caresse, une danse, un premier échange de jeu, une bouchée, une gorgée ou un bercement jusqu’au sommeil suffisent. Changer sa tenue n’ajoute aucun jour. Les journées de soin restent acquises et peuvent être espacées.
 
 | Stade | Âge minimal | Jours de soin | Nouveau tour |
 |---|---|---|---|
@@ -141,6 +155,8 @@ Lancez `make playground` pour ouvrir une partie indépendante. Son titre indique
 | **W** | Revenir une semaine plus tard |
 | **V** | Simuler des visites avec une caresse par jour jusqu’au seuil suivant. Attendre le salut puis caresser soi-même pour voir l’évolution |
 | **B** | Essayer le bateau sous la pluie |
+
+Pour essayer un jeu, choisissez un âge puis ouvrez le sac avec **M**. À partir de **2**, il s’ouvre sur le premier jeu de ce stade. **3** propose la mélodie, **4** les pots et **5** le panier. Cliquez au centre. Utilisez la souris pour les notes et les pots, les flèches gauche et droite pour le panier.
 
 Pour voir toute la croissance, partez de **1**, puis alternez **V** et une caresse quatre fois. Au stade du fruit, faites **D** et une caresse deux fois. Touchez ensuite le fruit. Les touches J, D et W seules ne donnent aucun soin.
 

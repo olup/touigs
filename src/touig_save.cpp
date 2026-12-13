@@ -8,7 +8,8 @@
 namespace touig::detail {
 namespace {
 
-constexpr std::string_view header = "cactus-v8\n";
+constexpr std::string_view header = "cactus-v9\n";
+constexpr std::string_view v8 = "cactus-v8\n";
 constexpr std::string_view v7 = "cactus-v7\n";
 constexpr std::string_view v6 = "cactus-v6\n";
 constexpr std::string_view v5 = "cactus-v5\n";
@@ -45,7 +46,7 @@ void number(Codec& codec, T& value) {
 }
 
 template <typename Codec, typename R>
-void fields(Codec& codec, R& record, int version = 8) {
+void fields(Codec& codec, R& record, int version = 9) {
     const auto put = [&](auto&... values) { (number(codec, values), ...); };
     auto& p = record.clock;
     put(p.born_at, p.observed_at, p.last_system_at, p.quiet_until, p.request, p.asleep, p.wearing_hat);
@@ -57,7 +58,7 @@ void fields(Codec& codec, R& record, int version = 8) {
         record.growth, record.moment, record.previous, record.visit_started, record.moment_started,
         record.last_input, record.greeting, record.bag_at, record.mood_at, record.mute_at, record.goodbye_at, record.visitor_at,
         record.mood, record.trace, record.keepsake, record.replay, record.bag_item);
-    for (auto& game : record.invitations) put(game);
+    for (size_t i = 0; i < (version < 9 ? 4 : record.invitations.size()); ++i) put(record.invitations[i]);
     for (auto& memory : record.memories) put(memory);
     auto& a = record.activity;
     put(a.game, a.item, a.started, a.phase_at, a.duration, a.x, a.y, a.vx, a.vy, a.charge, a.step, a.phase);
@@ -77,6 +78,10 @@ void fields(Codec& codec, R& record, int version = 8) {
             record.harvested, record.flower_until, record.offer_on_return);
         for (auto& gesture : record.greetings) put(gesture);
         put(record.greeting_wait, record.gesture_day, record.replay_at);
+    }
+    if (version >= 9) {
+        for (auto& note : a.notes) put(note);
+        put(a.length, a.lane, a.pair, a.golden, a.falling_gold);
     }
 }
 
@@ -162,7 +167,7 @@ bool valid(const Record& r) {
     if ((r.wearing_beanie && c.wearing_hat) || r.pending_gifts >= (1u << gifts.size())) return false;
     if (!r.rng || r.last_visit_day < -1 || r.local_day < 0 || r.local_day > INT64_MAX / day || r.day_phase >= day ||
         r.growth > Growth::fruit ||
-        r.moment > Moment::snack || r.previous > Moment::snack || r.mood > Mood::hum ||
+        r.moment > Moment::harvest || r.previous > Moment::harvest || r.mood > Mood::hum ||
         r.trace > Gesture::long_hide || r.keepsake > Gesture::long_hide || r.replay > Game::none ||
         r.bag_item > Item::none || r.season > Season::autumn || r.weather > Weather::snow ||
         r.hide_visits > 2 || r.energy > 3 || r.invitation_cursor > r.invitations.size() || r.memory_count > r.memories.size() ||
@@ -174,6 +179,19 @@ bool valid(const Record& r) {
         if (flag > 1) return false;
     }
     const auto& a = r.activity;
+    if ((a.game != Game::none && !unlocked(a.game, r.growth)) ||
+        (r.replay != Game::none && !unlocked(r.replay, r.growth)) ||
+        (is_invitation(r.moment) && !unlocked(offered(r.moment), r.growth))) return false;
+    for (size_t i = r.invitation_cursor; i < r.invitations.size(); ++i)
+        if (!unlocked(r.invitations[i], r.growth)) return false;
+    for (auto note : a.notes) if (note > 2) return false;
+    if (a.lane > 2 || a.pair > 2 || a.length < 2 || a.length > 5) return false;
+    if (a.game == Game::melody && (a.phase > 4 || a.length > last_phrase(r.growth) ||
+        a.step > a.length || ((a.phase == 1 || a.phase == 2) && a.step >= a.length))) return false;
+    if (a.game == Game::ladybug && (a.phase > 4 || (a.phase < 2 && a.pair > 1) ||
+        a.step > swaps(a.rematch))) return false;
+    if (a.game == Game::harvest && (a.step >= 3 || a.golden > a.step || a.golden > unsigned(a.rematch) ||
+        a.phase > 1 || a.x < 14 || a.x > 66)) return false;
     if (a.game == Game::statues && a.step >= statue_steps(a.rematch)) return false;
     if (a.game > Game::none || a.item > Item::none || a.duration > 180'000 || a.phase > 7 || a.step > 5 ||
         a.x < -32'000 || a.x > 32'000 || a.y < -32'000 || a.y > 32'000 ||
@@ -277,7 +295,7 @@ std::optional<Record> decode(const Save& bytes) {
     if (bytes.empty()) return Record{};
     if (bytes.size() < header.size()) return migrate(bytes);
     const std::string_view prefix(reinterpret_cast<const char*>(bytes.data()), header.size());
-    const int version = prefix == header ? 8 : prefix == v7 ? 7 : prefix == v6 ? 6 : prefix == v5 ? 5 : prefix == v4 ? 4 : 0;
+    const int version = prefix == header ? 9 : prefix == v8 ? 8 : prefix == v7 ? 7 : prefix == v6 ? 6 : prefix == v5 ? 5 : prefix == v4 ? 4 : 0;
     if (!version) return migrate(bytes);
     if (bytes.size() < header.size() + sizeof(uint32_t)) return {};
     const auto end = bytes.size() - sizeof(uint32_t);
@@ -296,6 +314,36 @@ std::optional<Record> decode(const Save& bytes) {
         if (record.bag_item > empty || record.activity.item > empty) return {};
         if (record.bag_item == empty) record.bag_item = Item::none;
         if (record.activity.item == empty) record.activity.item = Item::none;
+    }
+    if (version < 9) {
+        // Old game 2 was peekaboo, 4 was empty. Never turn either into a new game.
+        if (record.invitation_cursor > 4 || !permutation(record.invitations) ||
+            record.activity.game > Game::ladybug || record.replay > Game::ladybug ||
+            record.moment > Moment::snack || record.previous > Moment::snack) return {};
+        record.invitation_cursor = record.invitations.size();
+        if (version == 8) {
+            const auto empty = static_cast<Item>(13);
+            if (record.bag_item > empty || record.activity.item > empty || record.last_item >= empty) return {};
+            if (record.bag_item == empty) record.bag_item = Item::none;
+            if (record.activity.item == empty) record.activity.item = Item::none;
+        }
+        const auto retired = [&](Game g) {
+            return g == Game::melody || g == Game::ladybug || !unlocked(g, record.growth);
+        };
+        if (record.activity.game == Game::ladybug) record.activity.game = Game::none;
+        else if (retired(record.activity.game)) record.activity = {};
+        if (retired(record.replay)) record.replay = Game::none;
+        if (is_invitation(record.moment) && retired(offered(record.moment))) record.moment = Moment::free;
+        if (record.previous == Moment::melody) record.previous = Moment::free;
+        if (record.growth == Growth::sprout) {
+            if (record.bag_item == Item::marble) record.bag_item = Item::none;
+            if (record.last_item == Item::marble) record.last_item = Item::water;
+            record.marble = 0;
+        }
+        if (record.mood == Mood::peek) record.mood = Mood::neutral;
+        if (record.trace == Gesture::peek) record.trace = Gesture::none;
+        if (record.keepsake == Gesture::peek) record.keepsake = Gesture::none;
+        for (auto& gesture : record.greetings) if (gesture == Gesture::peek) gesture = Gesture::none;
     }
     // In v4 every race lasted five steps, including saves already on step four.
     if (version == 4 && record.activity.game == Game::statues) record.activity.rematch = true;

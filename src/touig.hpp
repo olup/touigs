@@ -34,7 +34,7 @@ struct Senses {
     bool rest = false;              // PWR was just pressed.
 };
 
-enum class Sound : uint8_t { none, peekaboo, munch, drop, laugh, pop, hiccup, yawn, cheer, lullaby, branch, bloom, bouquet, fruit };
+enum class Sound : uint8_t { none, peekaboo, munch, drop, laugh, pop, hiccup, yawn, cheer, lullaby, branch, bloom, bouquet, fruit, low, middle, high };
 
 struct Response {
     bool redraw = false;

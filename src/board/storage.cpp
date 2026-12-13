@@ -22,8 +22,9 @@ namespace board {
 namespace {
 
 constexpr char save_namespace[] = "cactus";
-// Leave the previous firmware's save untouched, including during the first v8 commit.
-constexpr char world_key[] = "world8";
+// Leave the previous firmware's save untouched, including during the first v9 commit.
+constexpr char world_key[] = "world9";
+constexpr char previous_key[] = "world8";
 constexpr char legacy_key[] = "world";
 constexpr size_t max_save_bytes = 20 * 1024; // Entire default NVS partition.
 
@@ -61,6 +62,10 @@ LoadedSave load() {
     size_t size = 0;
     const char* key = world_key;
     auto error = nvs_get_blob(storage.handle, key, nullptr, &size);
+    if (error == ESP_ERR_NVS_NOT_FOUND) {
+        key = previous_key;
+        error = nvs_get_blob(storage.handle, key, nullptr, &size);
+    }
     if (error == ESP_ERR_NVS_NOT_FOUND) {
         key = legacy_key;
         error = nvs_get_blob(storage.handle, key, nullptr, &size);

@@ -25,7 +25,10 @@ Jet et le modèle du panda utilisés par le simulateur.
 
 Le [mode d'emploi](docs/mode-emploi.md) explique comment jouer, sur la boîte
 et sur Mac. Les [règles du jeu](docs/gameplay.md) décrivent les gestes, les objets et
-les quatre mini-jeux.
+les six mini-jeux. Les bulles sont disponibles dès la naissance. La branche
+ajoute la bille et les statues, la fleur la mélodie, le bouquet les pots et le
+fruit le panier. En mode essai, tapez **3**, **4** ou **5**, puis **M** pour
+retrouver directement le nouveau jeu dans le sac.
 
 | Commande | Geste |
 |---|---|
@@ -33,7 +36,7 @@ les quatre mini-jeux.
 | **Flèches** | Penchez la boîte. Alternez **←** et **→** à peu près toutes les demi-secondes pour le bercer. |
 | **S** | Secouez la boîte. Maintenez la touche pour lui donner le tournis. |
 | **F** | Soufflez. Touchez la bougie ou l’écran du jeu des bulles si vous jouez sans souffle. |
-| **C** | Maintenez la touche environ une seconde, puis relâchez pour faire coucou. |
+| **C** | Maintenez la touche 30 secondes pour coucher Mousse, écran contre la table. |
 | **M** | Ouvrez ou refermez le sac. En plein jeu, ouvre le sac et range le jeu. |
 | **K** | Coupez ou rétablissez le son. |
 | **Espace** | Dites au revoir. Appuyez sur **Espace** ou **M** pour réveiller le simulateur. |
@@ -53,8 +56,8 @@ Le simulateur prend l’heure locale du Mac pour la lumière et la météo.
 Quand l’heure est inconnue, penchez la boîte pour placer le soleil puis
 gardez-la immobile deux secondes, ou touchez le symbole voulu. Mousse conserve l’âge, les jours
 partagés et les traces dans `cactus.progress` dans le dossier de données
-Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v7` passent au
-format `cactus-v8` à l’enregistrement. La copie précédente reste dans `cactus.progress.before-v8.N`. Le simulateur verrouille la partie
+Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v8` passent au
+format `cactus-v9` à l’enregistrement. La copie précédente reste dans `cactus.progress.before-v9.N`. Le simulateur verrouille la partie
 et met les fichiers illisibles de côté sous `cactus.progress.bak.N`.
 
 ### Aperçus et vérifications du cactus
@@ -93,7 +96,7 @@ le son et la veille sur votre exemplaire.
 | `make cactus-firmware` | Compiler le jeu |
 | `make cactus-flash` | Remplacer le firmware de la carte par le jeu |
 
-Le simulateur et le firmware partagent les règles de `src/touig.cpp` et le
+Le simulateur et le firmware partagent les règles de `src/touig.cpp` et de `src/touig_play.cpp` et le
 rendu Jet de `sim/jet/cactus.cpp`. La carte agrandit chaque pixel de l’image
 80 × 80 en un carré de 3 × 3. Le cactus, ses fleurs, le chapeau, le plaid et
 les objets du sac sont en 3D. Les yeux, les joues et la bouche suivent des

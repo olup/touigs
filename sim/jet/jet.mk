@@ -39,7 +39,7 @@ build/panda_asset.hpp: build/animal-panda.glb sim/jet/pack_panda.py
 	uv run --with pillow==11.3.0 python sim/jet/pack_panda.py $< $@.tmp
 	mv $@.tmp $@
 
-cactus_sources := src/touig.cpp src/touig_save.cpp src/touig_gestures.cpp src/cactus_mechanics.cpp sim/jet/cactus.cpp
+cactus_sources := src/touig.cpp src/touig_play.cpp src/touig_save.cpp src/touig_gestures.cpp src/cactus_mechanics.cpp sim/jet/cactus.cpp
 cactus_headers := src/touig.hpp src/touig_model.hpp src/touig_sound.hpp src/cactus_mechanics.hpp src/game.hpp sim/jet/cactus.hpp
 jet_includes := -std=c++17 -Isrc -Ibuild -isystem $(jet_dir)/src
 
