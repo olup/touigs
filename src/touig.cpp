@@ -8,9 +8,13 @@ namespace touig::detail {
 namespace {
 
 constexpr Seconds new_moment_after = 3 * hour;
-constexpr Tick invitation_time = 12'000;
 constexpr Tick idle_time = 60'000;
 
+Tick thought_age(const Record& data) {
+    // At a visit the greeting runs first. After a cuddle, play is offered immediately.
+    const auto visit = data.tick - data.greeting;
+    return visit > hello_ms ? std::min(data.tick - data.moment_started, visit - hello_ms) : 0;
+}
 
 bool hit(Point p, Point center, int half_width, int half_height) {
     return std::abs(p.x - center.x) <= half_width && std::abs(p.y - center.y) <= half_height;
@@ -956,23 +960,21 @@ void Session::touch(const Signals& input) {
         visit_day();
         return;
     }
-    if (is_need(data_.moment) && tick() - data_.greeting >= 3'000 &&
-        hit(input.to, thought_center, thought_width / 2 + 1, thought_height / 2 + 1)) {
-        data_.bag_item = data_.moment == Moment::thirst ? Item::water : Item::berry;
-        data_.bag_at = tick();
-    } else if (is_invitation(data_.moment) && tick() - data_.greeting >= 3'000 &&
-               hit(input.to, thought_center, 14, 13)) {
-        change_activity(offered(data_.moment));
+    if (has_thought(visible) && on_thought(input.to)) {
+        if (is_invitation(visible.moment)) {
+            change_activity(offered(visible.moment));
+        } else if (visible.moment == Moment::cuddle) {
+            react(Mood::stroke, Sound::none, true);
+        } else {
+            data_.bag_item = visible.moment == Moment::bedtime ? Item::blanket :
+                             visible.moment == Moment::thirst ? Item::water : Item::berry;
+            data_.bag_at = tick();
+        }
     } else if (visible.moment == Moment::visitor && hit(input.to, {13, 61}, 12, 12)) {
         data_.visitor_at = tick();
         visit_day();
         react(Mood::smile, Sound::peekaboo);
         response_.save = true;
-    } else if (visible.moment == Moment::bedtime && hit(input.to, thought_center, 14, 13)) {
-        data_.bag_item = Item::blanket;
-        data_.bag_at = tick();
-    } else if (visible.moment == Moment::cuddle && hit(input.to, thought_center, 14, 13)) {
-        react(Mood::stroke, Sound::none, true);
     } else if (visible.replay != Game::none && hit(input.to, replay_center, 9, 8)) {
         change_activity(data_.replay, true);
     } else if (free_play()) {
@@ -1286,7 +1288,7 @@ Response Session::update(Clock now, const Senses& s) {
             }
             patch_at_.reset();
         }
-        if (age >= invitation_time + 3'000 && data_.bag_item == Item::none && !active) {
+        if (thought_age(data_) >= thought_duration && data_.bag_item == Item::none && !active) {
             ignore_need();
             if (is_invitation(data_.moment) || data_.moment == Moment::cuddle || data_.moment == Moment::bedtime) {
                 data_.moment = Moment::free;
@@ -1357,7 +1359,8 @@ View Session::view() const {
         v.light = Light::night;
         v.weather = Weather::clear;
     }
-    v.moment = tick() - data_.greeting >= 3'000 && awake() ? data_.moment : Moment::free;
+    v.moment = tick() - data_.greeting >= hello_ms && awake() ? data_.moment : Moment::free;
+    if (has_thought(v)) v.thought_opacity = thought_opacity(thought_age(data_));
     v.replay = awake() && data_.replay_at && tick() - data_.replay_at < 5'000 && tick() - data_.greeting >= 3'000 && data_.moment != Moment::visitor &&
         !is_invitation(data_.moment) ? data_.replay : Game::none;
     v.mood = mood_age < (data_.mood_at == data_.greeting ? 3'000 : 1'650)

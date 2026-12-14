@@ -534,8 +534,14 @@ void check_games() {
         expect(abandon.view().game == Game::none && abandon.state().energy == 2, "Abandoned game returned after save");
     }
     Driver free(fixture(Moment::statues));
-    free.hold(15'020);
-    expect(free.view().moment == Moment::free, "Unaccepted invitation lasted beyond twelve visible seconds");
+    free.hold(200);
+    expect(free.view().thought_opacity == 32, "Invitation did not fade in");
+    free.hold(6'200);
+    expect(free.view().thought_opacity > 0 && free.view().thought_opacity < 32, "Missing fade-out");
+    free.hold(420);
+    expect(free.view().moment == Moment::free, "Invitation remained after seven visible seconds");
+    free.tap(thought_center);
+    expect(free.view().game == Game::none, "Expired invitation still captured taps");
     auto blank = fixture(Moment::statues);
     blank.replay = Game::none;
     Driver bag(blank);
@@ -755,6 +761,17 @@ void check_bag_carousel() {
 }
 
 void check_items() {
+    Driver waiting(fixture(Moment::thirst));
+    waiting.hold(6'820);
+    expect(waiting.view().moment == Moment::free && waiting.state().ignored[1] == 1,
+           "Fading a need should count once");
+    waiting.tap(thought_center);
+    expect(waiting.view().bag_item == Item::none, "Hidden thought opened the bag");
+    Driver corner(fixture(Moment::hunger));
+    corner.tap({67, 37});
+    expect(corner.view().bag_item == Item::none, "Old thought position still opened bag");
+    corner.tap({78, 2});
+    expect(corner.view().bag_item == Item::berry, "Tap just outside the cloud missed");
     Driver thirsty(fixture(Moment::thirst));
     thirsty.hold(1'000);
     thirsty.tap(thought_center);
@@ -2454,7 +2471,7 @@ void touig_scenes() {
     capture(260, "premier bond");
     capture(460, "bonjour");
     capture(920, "Mousse");
-    capture(1400, "un câlin");
+    capture(1800, "un câlin");
     birth.stroke();
     capture(540, "les bulles");
 

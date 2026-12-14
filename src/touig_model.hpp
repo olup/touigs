@@ -86,9 +86,20 @@ constexpr int bag_center = 30;
 constexpr unsigned bag_turn_frames = 160; // Eight seconds at 20 Hz.
 constexpr std::array<Item, 5> tasted{Item::berry, Item::cake, Item::water, Item::bubbles, Item::marble};
 constexpr std::array<Point, 4> bubble_origins{{{14, 50}, {65, 63}, {52, 60}, {19, 62}}};
-constexpr Point thought_center{67, 37};
-constexpr int thought_width = 24;
-constexpr int thought_height = 22;
+constexpr Point thought_center{66, 12};
+constexpr Tick thought_duration = 7'000;
+
+constexpr unsigned thought_opacity(Tick elapsed) {
+    if (elapsed >= thought_duration) return 0;
+    if (elapsed < 300) return elapsed * 32 / 300;
+    if (elapsed > thought_duration - 800) return (thought_duration - elapsed) * 32 / 800;
+    return 32;
+}
+
+// Keep the entire corner tappable while the cloud floats by a pixel.
+constexpr bool on_thought(Point p) {
+    return p.x >= thought_center.x - 14 && p.y <= thought_center.y + 15;
+}
 constexpr Point replay_center{12, 64};
 constexpr int marble_scale = 256;
 constexpr Point marble_goal{40, 72};
@@ -276,6 +287,7 @@ struct View {
     uint8_t sun_slot = 0;
     unsigned mood_age = 0;
     unsigned scene_age = 0;
+    unsigned thought_opacity = 32;
     unsigned bag_age = 0;
     unsigned sun_progress = 0;
     int tilt_x = 0;

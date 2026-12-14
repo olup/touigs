@@ -502,7 +502,7 @@ private:
 
 class Preview {
 public:
-    void key(SDL_Keycode key) {
+    void key(SDL_Keycode key, uint32_t now) {
         using namespace touig::detail;
         switch (key) {
             case SDLK_g:
@@ -513,7 +513,10 @@ public:
             case SDLK_p: view_.weather = view_.weather == Weather::rain ? Weather::clear : Weather::rain; break;
             case SDLK_h: view_.weather = view_.weather == Weather::snow ? Weather::clear : Weather::snow; break;
             case SDLK_u: view_.weather = Weather::partly_cloudy; view_.light = Light::noon; break;
-            case SDLK_t: view_.moment = view_.moment == Moment::hunger ? Moment::thirst : Moment::hunger; break;
+            case SDLK_t:
+                thought_at_ = now;
+                view_.moment = view_.moment == Moment::hunger ? Moment::thirst : Moment::hunger;
+                break;
             case SDLK_r: cactus_.reset(); view_ = {}; return;
             default: return;
         }
@@ -521,7 +524,14 @@ public:
     }
 
     const Frame& draw(touig::World& world, uint32_t now) const {
-        return cactus_ ? cactus_->draw(view_, now / 50) : world.draw();
+        if (!cactus_) return world.draw();
+        auto v = view_;
+        if (has_thought(v)) {
+            const auto age = now - thought_at_;
+            if (age >= touig::detail::thought_duration) v.moment = touig::detail::Moment::free;
+            else v.thought_opacity = touig::detail::thought_opacity(age);
+        }
+        return cactus_->draw(v, now / 50);
     }
 
     bool active() const { return bool(cactus_); }
@@ -529,6 +539,7 @@ public:
 private:
     std::unique_ptr<mousse::cactus::Cactus> cactus_;
     touig::detail::View view_;
+    uint32_t thought_at_ = 0;
 };
 
 std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {
@@ -616,7 +627,7 @@ void play_cactus(bool practice) {
                                      event.key.keysym.scancode <= SDL_SCANCODE_5;
                 if (practice && (age_key || key == SDLK_j || key == SDLK_b || key == SDLK_d ||
                                  key == SDLK_w || key == SDLK_v)) {
-                    preview.key(SDLK_r);
+                    preview.key(SDLK_r, now);
                     audio.clear();
                     s = {};
                     pending_release.reset();
@@ -657,7 +668,7 @@ void play_cactus(bool practice) {
                     show_status();
                     return;
                 }
-                preview.key(key);
+                preview.key(key, now);
                 if (preview.active()) return;
                 if (asleep && (key == SDLK_SPACE || key == SDLK_m)) {
                     const auto saved = world->save();

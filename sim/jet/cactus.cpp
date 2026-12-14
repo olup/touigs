@@ -59,16 +59,18 @@ const Landscape& daylight(const View& view) {
     return noon;
 }
 
+// Blend directly in the RGB565 frame. Weight is in thirty-seconds.
+constexpr uint16_t mix565(unsigned a, unsigned b, unsigned weight) {
+    constexpr unsigned rb = 0xf81f, g = 0x07e0;
+    return uint16_t(((((a&rb)*(32-weight) + (b&rb)*weight) >> 5) & rb) |
+                    ((((a&g)*(32-weight) + (b&g)*weight) >> 5) & g));
+}
+
 Landscape landscape(const View& v) {
     const auto& day = daylight(v);
     if (v.arrival != Arrival::hello || v.arrival_ms >= 900) return day;
-    const auto mix = [&](unsigned a, unsigned b) {
-        const unsigned k = v.arrival_ms * 32 / 900;
-        constexpr unsigned rb = 0xf81f, g = 0x07e0;
-        return uint16_t(((((a&rb)*(32-k) + (b&rb)*k) >> 5) & rb) |
-                        ((((a&g)*(32-k) + (b&g)*k) >> 5) & g));
-    };
-    return {mix(night.sky, day.sky), mix(night.ground, day.ground), mix(night.shadow, day.shadow)};
+    const unsigned k = v.arrival_ms * 32 / 900;
+    return {mix565(night.sky, day.sky, k), mix565(night.ground, day.ground, k), mix565(night.shadow, day.shadow, k)};
 }
 
 struct RingShape {
@@ -340,9 +342,9 @@ void petting_hearts(Frame& f, const View& v, int x) {
     }
 }
 
-void moon(Frame& f, Point p, int scale = 1) {
+void moon(Frame& f, Point p, int scale = 1, uint16_t color = honey) {
     sprite(f, p.x - 3 * scale, p.y - 3 * scale,
-           {"..11...", ".11....", "11.....", "11.....", "111...1", ".11111.", "..111.."}, {honey}, scale);
+           {"..11...", ".11....", "11.....", "11.....", "111...1", ".11111.", "..111.."}, {color}, scale);
 }
 
 void marble(Frame& f, Point p, int r) {
@@ -583,14 +585,16 @@ void horizon(Frame& f, const View& v, unsigned frame, Point shadow_center) {
     else if (v.weather == Weather::partly_cloudy) draw_clouds(f, sky, dark, frame);
 
     if (v.weather != Weather::snow && v.weather != Weather::rain) {
+        const auto fade = has_thought(v) && v.light != Light::morning ? v.thought_opacity : 0;
         if (dark) {
-            moon(f, {68, 11});
+            if (fade < 32) moon(f, {68, 11}, 1, mix565(honey, sky, fade));
             for (const Point p : {Point{12, 13}, Point{22, 7}, Point{57, 14}}) pixel(f, p.x, p.y, honey);
         } else {
+            if (fade == 32) return;
             const Point p = v.light == Light::morning ? Point{12, 16} :
                             v.light == Light::evening ? Point{68, 22} : Point{69, 10};
             sprite(f, p.x - 3, p.y - 3, {"..111..", ".12221.", "1222221", "1222221", "1222221", ".12221.", "..111.."},
-                   {v.light == Light::evening ? uint16_t{0xf510} : uint16_t{0xf6d0}, 0xff16});
+                   {mix565(v.light == Light::evening ? 0xf510 : 0xf6d0, sky, fade), mix565(0xff16, sky, fade)});
         }
     }
 }
@@ -774,43 +778,76 @@ void ladybird(Frame& f, Point p, int scale = 1) {
 }
 
 void thought(Frame& f, const View& v, unsigned frame) {
-    const bool need = !is_invitation(v.moment);
-    const auto [x, y] = thought_center;
-    const int w = thought_width;
-    const int h = thought_height;
-    disk(f, {x, y + 1}, w / 2, h / 2, 0xc5d5);
-    disk(f, {x, y}, w / 2, h / 2, paper);
-    disk(f, {x - 11, y + 12}, 2, 2, paper);
-    pixel(f, x - 15, y + 14, paper);
+    const int x = thought_center.x;
+    const int y = thought_center.y + Renderer::lookupSinI((frame % 64) * 360 / 64) * 3 / (2 * unit);
+    // Keep a small patch of sky for fading the icon and the cloud together.
+    static_assert(thought_center.x >= 19 && thought_center.x + 10 < size &&
+                  thought_center.y >= 9 && thought_center.y + 15 < size);
+    constexpr int top[]    = {8,8,8,7,6,6,6,6,5,4,2};
+    constexpr int bottom[] = {7,7,7,7,6,6,6,6,5,4,2};
+    constexpr int w = 21, h = 17;
+    uint16_t sky[w * h];
+    if (v.thought_opacity < 32) {
+        for (int i = 0; i < h; ++i)
+            std::copy_n(&f[(y+i-8)*size+x-10], w, sky + i*w);
+    }
+    for (int dx = -10; dx <= 10; ++dx) {
+        const int hi = y - top[std::abs(dx)], lo = y + bottom[std::abs(dx)];
+        for (int row = hi; row <= lo + 1; ++row) {
+            auto& out = f[row * size + x + dx];
+            if (row > lo) out = mix565(out, ink, 5);
+            else if (row == hi || row == lo || std::abs(dx) == 10) out = mix565(out, 0xffff, 26);
+            else out = mix565(out, 0xffff, v.light == Light::night ? 16 : 13);
+        }
+    }
+    // On the taller silhouettes the trail runs above the right flower.
+    const bool tall = v.growth >= Growth::blossom;
+    for (int dot = 0; dot < 2; ++dot) {
+        const Point p = tall ? Point{x-13-5*dot, y+4+2*dot} : Point{x-8-5*dot, y+10+3*dot};
+        const int r = 2 - dot;
+        for (int dy = -r; dy <= r; ++dy) {
+            for (int dx = -r; dx <= r; ++dx) {
+                if (dx*dx + dy*dy > r*r+1-dot) continue;
+                auto& out = f[(p.y+dy)*size+p.x+dx];
+                out = mix565(out, 0xffff, v.thought_opacity * 3 / 4);
+            }
+        }
+    }
     switch (v.moment) {
         case Moment::cuddle:
-            sprite(f, x - 7, y - 6, {".11.11.","1211111","1111111",".11111.","..111..","...1..."}, {0xec12,0xff59}, 2);
+            sprite(f, x-5, y-4, {".111...111.","11211.11111","12111111111","11111111111",
+                   ".111111111.","..1111111..","...11111...","....111....",".....1....."}, {0xec12,0xff59});
             break;
         case Moment::bedtime:
-            disk(f, {x,y}, 9, 9, night.sky);
+            disk(f, {x,y}, 6, 6, night.sky);
             moon(f, {x,y});
             break;
-        case Moment::thirst: drop(f, {x, y}, 2); break;
-        case Moment::hunger:
-            sprite(f, x - 8, y - 8, {"....33...", "...33....", "..11211..", ".1121111.",
-                                    ".1121111.", "..11111..", "...111...", "....1...."},
-                   {0xc30c, 0xf6b8, 0x660d}, 2);
+        case Moment::thirst:
+            sprite(f, x-4, y-5, {"....1....","....1....","...131...","..13331..","..13331..",
+                   ".1323331.","132233331","132333331","133333331",".1333331.","..11111.."},
+                   {0x3c58, 0xb71e, 0x759c});
             break;
-        case Moment::marble: marble(f, {x, y}, 7); break;
-        case Moment::statues: snail(f, {x, y}, false, 2); break;
-        case Moment::melody: note_icon(f, {x, y}, 0x9a52, 2); break;
-        case Moment::ladybug: ladybird(f, {x, y}, 2); break;
-        case Moment::harvest: basket(f, {x, y}, 2); break;
+        case Moment::hunger:
+            sprite(f, x-5, y-6, {".....3333..",".....333...","....33.....","..1111111..",
+                   ".112211111.","11221111111","11211111111","11111111111",".111111111.",
+                   "..1111111..","...11111...","....111...."}, {0xc30c, 0xf6b8, 0x660d});
+            break;
+        case Moment::marble: marble(f, {x, y}, 5); break;
+        case Moment::statues: snail(f, {x, y}, false); break;
+        case Moment::melody: note_icon(f, {x, y}, 0x9a52); break;
+        case Moment::ladybug: ladybird(f, {x, y}); break;
+        case Moment::harvest: basket(f, {x, y}); break;
         case Moment::bubbles:
-            bubble(f, {x + 4, y - 3}, 6, false);
-            bubble(f, {x - 5, y + 4}, 4, false);
+            bubble(f, {x + 3, y - 2}, 4, false);
+            bubble(f, {x - 4, y + 3}, 3, false);
             break;
         default: break;
     }
-    if (!need) {
-        const int time = static_cast<int>(v.scene_age > 3'000 ? v.scene_age - 3'000 : 0);
-        const int width = std::max(0, 18 - time * 18 / 12'000);
-        rect(f, x - 9, y + 9, width, 1, frame % 20 < 10 ? uint16_t{0x7cf2} : uint16_t{0x9d94});
+    if (v.thought_opacity < 32) {
+        for (int i = 0; i < w*h; ++i) {
+            auto& out = f[(y-8+i/w)*size+x-10+i%w];
+            out = mix565(sky[i], out, v.thought_opacity);
+        }
     }
 }
 
@@ -1260,7 +1297,6 @@ PlantPose plant_pose(const View& v, unsigned frame) {
                                   {244, 91, 525, 94, 19, 21}};
     static_assert(std::size(stages) == growth_stages);
     const auto& framing = stages[stage];
-    const bool thought_visible = has_thought(v);
     const bool floaty = v.item == Item::cake && v.phase != 0;
     const int inflation = floaty ? std::clamp(int(v.scene_age) - bite_ms, 0, inflate_ms) : 0;
     const bool hiding = v.trick == Trick::hiding || v.arrival == Arrival::star;
@@ -1313,7 +1349,7 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     if (v.trick == Trick::boat) turn = (40 - boat_x(v)) / 2;
     if (v.game == MiniGame::marble) turn = (40 - v.piece.x) / 2;
     if (v.trick == Trick::tickled) turn = -v.side * 8;
-    const bool crowded = thought_visible;
+    const bool crowded = has_thought(v);
     if (v.trick == Trick::tickled && v.trick_age > 480)
         hop -= int(std::min(v.trick_age - 480, 220u)) * 16 / 220;
     // With three flowers, a full jump and maximum tilt can otherwise
@@ -1322,7 +1358,7 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     const int lean = sway - v.tilt_x / (crowded || bouquet ? 12 : 8);
     const int roll = bouquet ? std::clamp(lean, -18, 18) : lean;
     const int drift = bouquet ? 8 : floaty ? 4 : crowded ? 10 : 5;
-    const int x = v.tilt_x / drift - (thought_visible ? 36 : 0);
+    const int x = v.tilt_x / drift;
     const int swell = v.mood == Mood::growth ? static_cast<int>(std::min(v.mood_age, 600u)) / 25 - 24 : 0;
     const int emergence = v.arrival == Arrival::hello && v.arrival_ms < 400
         ? (400 - int(v.arrival_ms)) * (400 - int(v.arrival_ms)) / 4000 : 0;
@@ -1488,8 +1524,7 @@ bool cactus_contains(const View& v, unsigned frame, Point point) {
     // Jet fills its trigonometry tables on the first draw; touches may come before.
     if (Renderer::sin_table[90] == 0) Renderer::initializeTrigTables();
     if (v.hidden || v.off || v.sun || v.bag_item != Item::none || v.game == MiniGame::bubbles) return false;
-    if (has_thought(v) && std::abs(point.x - thought_center.x) <= thought_width / 2 &&
-                         std::abs(point.y - thought_center.y) <= thought_height / 2) return false;
+    if (has_thought(v) && on_thought(point)) return false;
     const auto pose = plant_pose(v, frame);
     const Projection pot(pose, pose.pot);
     const auto rim = pot({0, soil_y, -59});
@@ -2170,7 +2205,7 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
         if (v.muted) line(frame_, {39, 5}, {44, 11}, blush);
         else sprite(frame_, 40, 5, {"1..", ".1.", "..1", ".1.", "1.."}, {paper});
     }
-    if (!v.asleep && v.light == Light::evening && (v.tired || v.mood == Mood::yawn)) moon(frame_, {67, 12});
+    if (!has_thought(v) && !v.asleep && v.light == Light::evening && (v.tired || v.mood == Mood::yawn)) moon(frame_, {67, 12});
     return frame_;
 }
 

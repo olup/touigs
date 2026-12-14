@@ -42,7 +42,7 @@ Pour commencer, caressez Mousse de haut en bas. Après le premier câlin, il pro
 
 ![La goutte, le gobelet, la gorgée et la flaque](images/soif.png)
 
-Il peut avoir faim après trois jours et soif après quatre jours. Il range sa demande au bout de douze secondes. Si une même envie de boire ou de manger reste deux fois sans réponse, il peut attraper une goutte de rosée ou une baie tout seul. Une caresse lui fait plaisir même s’il reste assoiffé.
+Il peut avoir faim après trois jours et soif après quatre jours. Sa pensée apparaît en haut à droite et s’efface en sept secondes. Si vous la manquez, vous pouvez toujours ouvrir le sac avec PLUS. Si une même envie de boire ou de manger reste deux fois sans réponse, il peut attraper une goutte de rosée ou une baie tout seul. Une caresse lui fait plaisir même s’il reste assoiffé.
 
 ## Les petits secrets
 
@@ -169,4 +169,4 @@ Pour essayer un jeu, choisissez un âge puis ouvrez le sac avec **M**. À partir
 
 Pour voir toute la croissance, partez de **1**, puis alternez **V** et une caresse quatre fois. Au stade du fruit, faites **D** et une caresse deux fois. Touchez ensuite le fruit. Les touches J, D et W seules ne donnent aucun soin.
 
-Pour les aperçus, **G** fait défiler les stades, **N** la lumière, **P** la pluie, **H** la neige, **U** le ciel d’été, **T** la faim ou la soif. **R** revient au jeu.
+Pour les aperçus, **G** fait défiler les stades, **N** la lumière, **P** la pluie, **H** la neige, **U** le ciel d’été, **T** la bulle de faim ou de soif pendant sept secondes. **R** revient au jeu.

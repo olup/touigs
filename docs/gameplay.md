@@ -123,9 +123,7 @@ approximative. Le temps écoulé hors tension reste inconnu.
 | **Faim** | 3 jours | Il regarde le ventre, une bulle montre une baie | La baie ou le gâteau |
 
 Il a rarement soif. La fatigue n'est plus un besoin, elle suit
-l'énergie et le soir. La **bulle de pensée** occupe au moins 22 × 18 pixels, car
-un indice de 6 pixels ne mesure que 2 mm sur l'écran. Toucher la bulle ouvre le
-sac sur le bon objet. Un besoin ignoré s’efface à l’écran après 12 s. Après deux demandes sans réponse, Mousse peut prendre une baie ou boire la rosée seul. Cela repousse le besoin sans créditer de journée de soin. Le cœur invite à caresser et la lune à ouvrir le sac sur le plaid.
+l'énergie et le soir. Une **bulle de pensée** translucide apparaît en haut à droite pendant 7 s, puis laisse le ciel libre. Mousse reste centré. La bulle mesure 21 × 17 pixels et la zone tactile couvre les 28 × 28 pixels du coin. Toucher la goutte ou la baie ouvre le sac sur le bon objet. Après deux demandes sans réponse, Mousse peut prendre une baie ou boire la rosée seul. Cela repousse le besoin sans créditer de journée de soin. Le cœur invite à caresser et la lune à ouvrir le sac sur le plaid.
 
 ### Les petites scènes libres
 
@@ -151,7 +149,7 @@ sac sur le bon objet. Un besoin ignoré s’efface à l’écran après 12 s. Ap
 
 ### Les invitations
 
-Mousse montre un objet pendant 12 s. Le toucher lance le jeu. On peut aussi le choisir dans le sac. La pousse connaît les bulles. La branche ajoute la bille et les statues, la fleur la mélodie, le bouquet les pots et le fruit le panier. Un geste libre ou un peu d’attente suffit pour décliner.
+Mousse pense à un jeu pendant 7 s. Le toucher lance le jeu. On peut aussi le choisir dans le sac. La pousse connaît les bulles. La branche ajoute la bille et les statues, la fleur la mélodie, le bouquet les pots et le fruit le panier. Un geste libre ou un peu d’attente suffit pour décliner.
 
 **La bille.** Il pousse une bille. On penche pour la lui renvoyer dans une zone
 large. Il la rattrape et change légèrement la direction. Trois échanges, puis il

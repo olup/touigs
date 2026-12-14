@@ -65,7 +65,7 @@ et met les fichiers illisibles de côté sous `cactus.progress.bak.N`.
 Appuyez sur **G** dans le simulateur pour afficher la première branche.
 Les appuis suivants montrent la première fleur, le bouquet, le fruit puis la pousse.
 Le cycle reprend à la première branche. **N** change la lumière, **P** montre
-la pluie, **H** la neige, **U** le ciel d’été et **T** la faim ou la soif.
+la pluie, **H** la neige, **U** le ciel d’été et **T** la bulle de faim ou de soif pendant sept secondes.
 Appuyez sur **R** pour revenir à la partie. Les aperçus laissent la progression intacte.
 
 Compilez le simulateur avec `make build/mousse-panda`.
