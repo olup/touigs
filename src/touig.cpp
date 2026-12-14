@@ -96,12 +96,15 @@ Session::Session(Clock now, const Save& saved) : ms_(now.ms), local_(known(now))
     }
     Seconds absence = 0;
     if (local_) {
+        if (data_.first_cuddle) data_.clock.last_system_at = *local_;
         startup_save_ = mousse::cactus::advance_clock(*local_, data_.clock.last_system_at, data_.clock.observed_at);
         weather(*local_);
         refill();
         absence = time() - data_.last_visit;
     }
-    if (!placing_sun_) {
+    if (data_.first_cuddle) {
+        data_.visit_started = data_.last_input = tick();
+    } else if (!placing_sun_) {
         if (!awake() && time() >= data_.wake_at) {
             data_.clock.asleep = false;
             data_.blanket = 0;
@@ -143,6 +146,7 @@ Light Session::light() const {
 }
 
 void Session::begin_visit(Seconds absence) {
+    introducing_ = false;
     caresses_ = shakes_ = {};
     strokes_ = {};
     next_heart_ = 0;
@@ -793,7 +797,7 @@ void Session::farewell(bool immediate) {
         return;
     }
     if (!immediate && tick() - data_.goodbye_at < 1'800) return;
-    if (light() == Light::evening || light() == Light::night || hidden_) tuck();
+    if (!data_.first_cuddle && (light() == Light::evening || light() == Light::night || hidden_)) tuck();
     if (immediate && awake()) react(Mood::goodbye);
     ignore_need();
     data_.ended = 1;
@@ -1110,8 +1114,41 @@ void Session::place_sun(const Signals& in, const Senses& senses) {
         data_.clock.asleep = false;
         data_.blanket = 0;
     }
-    begin_visit(0);
+    if (data_.first_cuddle) data_.visit_started = data_.last_input = tick();
+    else begin_visit(0);
     response_.set_clock = local_;
+    response_.save = true;
+}
+
+// Keep the first meeting available when a parent sets the clock, then
+// puts the box away. The existing first_cuddle flag survives power loss.
+void Session::first_meeting(const Signals& input, const Senses& s, uint32_t elapsed) {
+    const auto age = tick() - data_.visit_started;
+    if (input.activity || s.mute) data_.last_input = tick();
+    if (input.press && !hidden_) touched_star_ = true;
+    if (tick() - data_.last_input >= idle_time || input.long_hide) {
+        farewell(true);
+        return;
+    }
+    if (!hidden_ && !data_.mute && !s.mute) {
+        if (age >= landing_ms && age - landing_ms < elapsed) response_.sound = Sound::drop;
+        else if (age >= 520 && age - 520 < elapsed) response_.sound = Sound::high;
+    }
+    if (hidden_ || (!s.bag && (!touched_star_ || age < peek_ms))) return;
+
+    data_.day_phase = *local_ % day;
+    data_.last_morning = morning_at(time(), data_.day_phase);
+    begin_visit(0);
+    // One finger may still be down from the reveal. Require a fresh gesture
+    // before counting any care or accepting the invitation.
+    activity_press_ = s.finger.has_value();
+    if (s.bag) {
+        data_.bag_item = Item::water;
+        data_.bag_at = tick();
+    } else {
+        introducing_ = true;
+        react(Mood::reunion, Sound::peekaboo);
+    }
     response_.save = true;
 }
 
@@ -1128,6 +1165,7 @@ Response Session::update(Clock now, const Senses& s) {
     fresh_ = startup_save_ = false;
     if (const auto local = known(now); local && !placing_sun_) {
         local_ = local;
+        if (data_.first_cuddle) data_.clock.last_system_at = *local;
         response_.save |= mousse::cactus::advance_clock(*local, data_.clock.last_system_at, data_.clock.observed_at);
         weather(*local);
         carry_ms_ = 0;
@@ -1136,6 +1174,7 @@ Response Session::update(Clock now, const Senses& s) {
         const uint64_t accumulated = uint64_t{carry_ms_} + elapsed;
         carry_ms_ = accumulated % 1'000;
         *local_ = deadline(*local_, accumulated / 1'000);
+        if (data_.first_cuddle) data_.clock.last_system_at = *local_;
         mousse::cactus::advance_clock(*local_, data_.clock.last_system_at, data_.clock.observed_at);
         weather(*local_);
     }
@@ -1144,7 +1183,7 @@ Response Session::update(Clock now, const Senses& s) {
     if (s.rest && !rest_at_) {
         start_trick(Trick::none);
         rest_at_ = tick();
-        if (light() == Light::evening || light() == Light::night) tuck();
+        if (!data_.first_cuddle && (light() == Light::evening || light() == Light::night)) tuck();
         else react(Mood::goodbye);
     }
     if (rest_at_) {
@@ -1158,9 +1197,9 @@ Response Session::update(Clock now, const Senses& s) {
         response_.save = response_.redraw = true;
         response_.sound = data_.mute ? Sound::none : Sound::drop;
     }
-    const bool body = s.finger && !fireflies_ && mousse::cactus::cactus_contains(view(), frame(), *s.finger);
+    const bool body = !data_.first_cuddle && s.finger && !fireflies_ && mousse::cactus::cactus_contains(view(), frame(), *s.finger);
     const auto context = data_.activity.item == Item::blanket ? Gestures::Context::blanket :
-        placing_sun_ || trick_ == Trick::boat || data_.activity.game != Game::none || data_.activity.item != Item::none ||
+        placing_sun_ || data_.first_cuddle || trick_ == Trick::boat || data_.activity.game != Game::none || data_.activity.item != Item::none ||
         data_.bag_item != Item::none ? Gestures::Context::activity : Gestures::Context::idle;
     const auto in = gestures_.sample(tick(), dt, s, context, body);
     tilt_x_ = in.x;
@@ -1173,7 +1212,12 @@ Response Session::update(Clock now, const Senses& s) {
             data_.goodbye_at = 0;
         }
         if (placing_sun_ && tick() - data_.last_input >= idle_time) farewell(false);
+    } else if (data_.first_cuddle) {
+        first_meeting(in, s, elapsed);
+    } else if (introducing_ && tick() - data_.greeting < hello_ms && !s.bag) {
+        if (in.release) activity_press_ = false;
     } else {
+        introducing_ = false;
         if (!awake() && time() >= data_.wake_at) wake();
         if (time() - data_.energy_at >= new_moment_after && data_.energy < 3) {
             data_.energy = 3;
@@ -1299,14 +1343,26 @@ View Session::view() const {
     View v;
     const auto& a = data_.activity;
     const Tick mood_age = tick() - data_.mood_at;
+    if (!placing_sun_ && data_.first_cuddle) {
+        v.arrival = Arrival::star;
+        v.arrival_ms = static_cast<unsigned>(tick() - data_.visit_started);
+    } else if (introducing_) {
+        v.arrival = Arrival::hello;
+        v.arrival_ms = static_cast<unsigned>(tick() - data_.greeting);
+    }
     v.growth = data_.growth;
     v.light = light();
     v.weather = data_.weather;
+    if (v.arrival == Arrival::star) {
+        v.light = Light::night;
+        v.weather = Weather::clear;
+    }
     v.moment = tick() - data_.greeting >= 3'000 && awake() ? data_.moment : Moment::free;
     v.replay = awake() && data_.replay_at && tick() - data_.replay_at < 5'000 && tick() - data_.greeting >= 3'000 && data_.moment != Moment::visitor &&
         !is_invitation(data_.moment) ? data_.replay : Game::none;
     v.mood = mood_age < (data_.mood_at == data_.greeting ? 3'000 : 1'650)
         ? data_.mood : Mood::neutral;
+    if (v.arrival == Arrival::hello && v.arrival_ms >= 1050) v.mood = Mood::neutral;
     v.mood_age = static_cast<unsigned>(std::min<Tick>(mood_age, 3'000));
     v.scene_age = static_cast<unsigned>(std::min<Tick>(tick() - (a.game != Game::none || a.item != Item::none
                          ? a.phase_at : data_.moment_started), 180'000));
@@ -1347,7 +1403,7 @@ View Session::view() const {
         const auto& goal = milestones[static_cast<unsigned>(v.growth)];
         v.bud = data_.visit_days + 1u >= goal.days && time() - data_.clock.born_at + 7 * day >= goal.age;
     }
-    v.boat = v.replay == Game::none && !boat_played_ && v.weather == Weather::rain && free_play() && trick_ == Trick::none &&
+    v.boat = (data_.visit_days || v.moment != Moment::cuddle) && v.replay == Game::none && !boat_played_ && v.weather == Weather::rain && free_play() && trick_ == Trick::none &&
              !fireflies_ && !v.giving && tick() - data_.greeting < 15'000;
     v.step = a.step;
     v.phase = a.phase;

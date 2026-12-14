@@ -536,6 +536,8 @@ std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {
     const touig::Clock clock{now, local_seconds()};
     if (!stage) return std::make_unique<touig::World>(clock);
     auto sample = Session(clock, {}).state();
+    sample.first_cuddle = false;
+    sample.visit = sample.has_moment = 1;
     sample.growth = static_cast<Growth>(stage);
     // M immediately previews a toy from this stage, using normal bag controls.
     for (const auto& game : games) if (game.stage == sample.growth) {
@@ -638,6 +640,11 @@ void play_cactus(bool practice) {
                         if (key == SDLK_b) {
                             auto sample = Session({now, next}, saved).state();
                             sample.clock.asleep = sample.blanket = 0;
+                            sample.first_cuddle = false;
+                            sample.visit = sample.has_moment = 1;
+                            sample.ended = 0;
+                            sample.activity = {};
+                            sample.bag_item = Item::none;
                             sample.moment = Moment::rainwatch;
                             sample.weather = Weather::rain;
                             sample.has_date = 1;

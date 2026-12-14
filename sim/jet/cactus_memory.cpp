@@ -110,6 +110,20 @@ int main() {
         }
     }
     {
+        World opening({0, local});
+        const auto initial = count;
+        for (unsigned ms = 0; ms < 7500; ms += 50) {
+            Senses input;
+            if (ms == 3500) input.finger = Point{40, 42};
+            opening.update({ms, local + ms / 1000}, input);
+            opening.draw();
+        }
+        if (count != initial) {
+            std::fprintf(stderr, "La première rencontre a alloué %zu fois\n", count - initial);
+            return 1;
+        }
+    }
+    {
         mousse::cactus::Cactus cactus;
         const auto allocations = count;
         for (unsigned stage = 0; stage < mousse::cactus::growth_stages; ++stage) {

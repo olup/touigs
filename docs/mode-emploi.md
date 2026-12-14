@@ -18,6 +18,14 @@ Réveillez la boîte avec PWR ou PLUS. Elle passe en veille après une minute sa
 
 Si la batterie s’est vidée ou après une coupure complète, Mousse demande où est le soleil. Touchez le symbole du matin, de midi, du soir ou de la nuit. Vous pouvez aussi pencher la boîte pour faire rouler le soleil, puis la garder immobile deux secondes. La durée passée hors tension reste inconnue.
 
+## Une étoile dans le pot
+
+![Une étoile file vers le pot. Deux yeux apparaissent. Mousse bondit et demande un câlin.](images/rencontre.png)
+
+Au premier démarrage, une étoile tombe dans un pot vide. Quand deux yeux dépassent du bord, touchez l’écran où vous voulez. Mousse bondit, son nom apparaît, puis il vous montre un cœur.
+
+**Pour préparer la boîte avant de l’offrir**, vous pouvez régler le soleil puis la mettre en veille avec PWR. Tant que vous ne touchez pas la scène et que vous n’ouvrez pas le sac avec PLUS, la rencontre vous attend. Mousse ne grandit pas et n’a pas faim pendant ce temps.
+
 ## La première visite
 
 ![Un cœur, une pluie de cœurs, des étoiles et un fou rire](images/gestes.png)
@@ -149,7 +157,8 @@ Lancez `make playground` pour ouvrir une partie indépendante. Son titre indique
 
 | Touche | Effet dans la partie d’essai |
 |---|---|
-| **1 à 5** | Repartir à l’âge choisi, de la pousse au fruit mûr |
+| **1** | Rejouer la rencontre sous les étoiles |
+| **2 à 5** | Repartir à l’âge choisi, de la branche au fruit mûr |
 | **J** | Revenir quatre heures plus tard |
 | **D** | Revenir le lendemain |
 | **W** | Revenir une semaine plus tard |

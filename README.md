@@ -16,7 +16,7 @@ Jet et le modèle du panda utilisés par le simulateur.
 
 - `make cactus` lance la partie normale avec sauvegarde.
 - `make playground` ouvre un essai à part, sans lecture ni écriture de votre sauvegarde.
-  **1 à 5** choisissent un âge. **J** avance de quatre heures, **D** d’un jour et **W** d’une semaine.
+  **1** rejoue la première rencontre sous les étoiles. **2 à 5** choisissent un âge. **J** avance de quatre heures, **D** d’un jour et **W** d’une semaine.
   **B** prépare le bateau sous la pluie. Touchez-le en bas à gauche.
 - **V** simule les visites quotidiennes jusqu’au seuil suivant. Attendez la fin du salut,
   puis caressez Mousse pour le voir grandir. Répétez jusqu’au fruit et utilisez **D**

@@ -56,6 +56,12 @@ Le micro ne sert qu'à mesurer un niveau. Aucun son n'est enregistré ni envoyé
 Chaque jeu au souffle se termine aussi en touchant l'écran, pour un micro
 bruyant ou absent.
 
+## La première rencontre
+
+Une étoile filante tombe dans le pot. Deux yeux apparaissent et un chevron invite à toucher l’écran. Un toucher précoce est retenu jusqu’à l’apparition des yeux. Mousse bondit, son nom apparaît, puis le décor retrouve la lumière et la météo du moment. Le premier cœur invite à une caresse. Elle compte comme un soin et ouvre l’invitation aux bulles.
+
+La rencontre commence après le réglage du soleil si l’heure manque. La veille avant le premier toucher conserve la surprise et suspend le temps de jeu. PLUS permet de passer directement au sac. Dès que Mousse est apparu ou que le sac a été ouvert, le jeu enregistre la rencontre. Un nouveau réglage de l’heure ne la rejoue pas.
+
 ## Le rythme d'une visite
 
 1. **Retrouvailles (2 à 4 s).** Moins de 3 h après la dernière visite, un

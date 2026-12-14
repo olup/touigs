@@ -246,7 +246,14 @@ constexpr unsigned heart_flight_steps = 14;
 constexpr unsigned heart_burst_steps = 12;
 constexpr size_t heart_slots = 6;
 
+enum class Arrival : uint8_t { none, star, hello };
+constexpr unsigned landing_ms = 1800;
+constexpr unsigned peek_ms = 2550;
+constexpr unsigned hello_ms = 3000;
+
 struct View {
+    Arrival arrival = Arrival::none;
+    unsigned arrival_ms = 0;
     Growth growth = Growth::sprout;
     Light light = Light::noon;
     Weather weather = Weather::clear;
@@ -433,6 +440,7 @@ private:
     void wake();
     void farewell(bool now);
     void weather(Seconds local);
+    void first_meeting(const Signals& input, const Senses& senses, uint32_t elapsed);
     void place_sun(const Signals& input, const Senses& senses);
     bool item_visible(Item item) const;
     Item adjacent(Item item, int direction) const;
@@ -483,6 +491,8 @@ private:
     bool activity_press_ = false;
     bool off_ = false;
     bool fresh_ = true;
+    bool touched_star_ = false;
+    bool introducing_ = false;
     bool placing_sun_ = false;
     bool startup_save_ = false;
 };

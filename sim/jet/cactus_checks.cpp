@@ -68,6 +68,13 @@ struct Driver {
         step(touch);
     }
 
+    void meet() {
+        if (view().arrival != Arrival::star) return;
+        hold(3300);
+        tap({40, 42});
+        expect(view().arrival == Arrival::hello && !state().first_cuddle, "Touch did not introduce Mousse");
+    }
+
     void stroke(Point start = {40, 35}) {
         for (int i = 0; i <= 12; ++i) {
             Senses touch;
@@ -104,12 +111,14 @@ struct Driver {
 
 Record fixture(Moment moment = Moment::free) {
     Driver original;
-    original.hold(3'200);
+    original.meet();
+    // meet() releases the finger 20 ms after the greeting starts.
+    original.hold(3'180);
     auto r = original.state();
     r.activity = {};
     r.moment = r.previous = moment;
     if (is_invitation(moment)) r.growth = games[static_cast<unsigned>(offered(moment))].stage;
-    r.moment_started = r.greeting = 0;
+    r.moment_started = r.greeting;
     r.trace = r.keepsake = Gesture::none;
     r.mood = Mood::neutral;
     return r;
@@ -916,6 +925,7 @@ Life life(Profile profile) {
     Life result;
     const auto visit = [&](int day_index, int at) {
         Driver d(date + day_index * day + at * hour, saved);
+        d.meet();
         d.hold(3'020);
         const auto moment = d.view().moment;
         result.add(day_index, at, moment);
@@ -1125,6 +1135,7 @@ void check_time_and_saves() {
            !World::readable(bytes("cactus-v1 9223372036854775808")), "Malformed version or integer accepted");
 
     Driver revised;
+    revised.meet();
     const auto start = revised.state().clock.observed_at;
     revised.local = afternoon + 366 * day;
     revised.step();
@@ -1307,6 +1318,7 @@ void check_growth_and_surprises() {
     Save save;
     for (int i = 0; i < 24; ++i) {
         Driver visitor(afternoon + i * 7 * day, save);
+        visitor.meet();
         visitor.hold(3'020);
         expect(!visitor.state().memory_count && visitor.state().moment != Moment::story &&
                !visitor.state().visit_days, "Absence awarded a gift or care day");
@@ -1335,6 +1347,7 @@ void check_shared_days() {
         Save saved;
         for (unsigned i = 0; i < 28; ++i) {
             Driver d(afternoon + i * day, saved);
+            d.meet();
             d.hold(3'200);
             Senses s;
             switch (ritual) {
@@ -1421,6 +1434,7 @@ void check_wardrobe() {
     unsigned shared = 0;
     for (int day_index : {0, 3, 10}) {
         Driver d(afternoon + day_index * day, progress);
+        d.meet();
         d.hold(3'200);
         d.stroke();
         d.stroke();
@@ -1606,8 +1620,52 @@ void check_rituals() {
     expect(hat.view().firefly_mask == 1, "Flower lost its firefly with a hat on");
 }
 
+void check_arrival() {
+    Driver cold(std::nullopt);
+    expect(cold.view().sun && cold.view().arrival == Arrival::none, "Star hid the clock picker");
+    cold.tap({71, 22});
+    expect(cold.local && cold.view().arrival == Arrival::star, "Sun picker skipped the opening");
+    Senses mute;
+    mute.mute = true;
+    cold.step(mute);
+    for (unsigned n = 0; n < 3000 && !cold.view().off; ++n) {
+        cold.step();
+        expect(cold.result.sound == Sound::none, "Opening ignored mute");
+    }
+    expect(cold.result.sleep && cold.result.save && cold.state().first_cuddle &&
+           !cold.view().asleep && !cold.state().visit_days, "Unopened present lost its first meeting");
+    Driver unwrapped(*cold.local + 12 * day, cold.play->save());
+    expect(unwrapped.view().arrival == Arrival::star && !unwrapped.state().clock.observed_at &&
+           unwrapped.view().cakes == 1, "The pet aged before the first meeting");
+    unwrapped.tap({1,1});
+    unwrapped.hold(2600);
+    expect(unwrapped.view().arrival == Arrival::hello && unwrapped.view().muted &&
+           !unwrapped.state().visit_days, "Early touch got lost or awarded care");
+    unwrapped.reload();
+    unwrapped.hold(3100);
+    expect(unwrapped.view().arrival == Arrival::none && unwrapped.view().moment == Moment::cuddle,
+           "Restart during emergence repeated the opening");
+    unwrapped.stroke();
+    expect(unwrapped.view().moment == Moment::bubbles && unwrapped.state().visit_days == 1,
+           "First stroke did not start play");
+    unwrapped.rest();
+    Driver reset(std::nullopt, unwrapped.play->save());
+    reset.tap({28,25});
+    expect(reset.view().arrival == Arrival::none && reset.state().visit_days == 1,
+           "Resetting the clock repeated the opening");
+    Driver prepare;
+    prepare.hold(1800);
+    expect(prepare.result.sound == Sound::drop, "Missing landing sound");
+    prepare.rest();
+    prepare.reload();
+    expect(prepare.view().arrival == Arrival::star, "PWR skipped the opening");
+    prepare.bag();
+    expect(prepare.view().bag_item == Item::water && !prepare.state().first_cuddle, "PLUS did not skip the opening");
+}
+
 void check_care_cycle() {
     Driver first;
+    first.meet();
     first.hold(3100);
     expect(first.view().moment == Moment::cuddle && first.view().cakes == 1, "Newborn missing its first cuddle");
     first.stroke();
@@ -1709,6 +1767,8 @@ void check_care_cycle() {
     tired.tap(thought_center);
     expect(tired.view().bag_item == Item::blanket, "Moon did not open blanket");
     Driver regular(afternoon);
+    regular.meet();
+    regular.hold(3100);
     regular.stroke();
     auto old = regular.play->save();
     for (int i = 0; i < 6; ++i) {
@@ -2095,6 +2155,12 @@ void write_scene(Cactus& cactus, const char* name, const View& view, unsigned ti
 
 touig::Save practice_visits(const touig::Save& initial, int64_t& local) {
     auto saved = initial;
+    Driver start(local, saved);
+    if (start.view().arrival == Arrival::star) {
+        start.meet();
+        start.hold(hello_ms);
+        saved = start.play->save();
+    }
     for (unsigned i = 0; i < 180; ++i) {
         local += day;
         Driver visit(local, saved);
@@ -2119,6 +2185,7 @@ void touig_seasons() {
         Growth previous = Growth::sprout;
         for (int i = 0; i <= 180; i += step) {
             Driver visit(afternoon + i * day, saved);
+            visit.meet();
             visit.hold(3100);
             if (visit.view().moment == Moment::hunger) roll_berry(visit);
             else if (visit.view().moment == Moment::thirst) {
@@ -2162,6 +2229,7 @@ void touig_seasons() {
 void check_touig() {
     // Exercise the same cold start as --life before any draw initializes Jet.
     check_life();
+    check_arrival();
     check_care_cycle();
     touig_seasons();
     check_rendered_growth();
@@ -2369,4 +2437,25 @@ void touig_scenes() {
     basket.hold(990);
     expect(basket.view().step == 1, "Illustrated catch missed the berry");
     draw("première baie", basket.view(), basket.play->frame());
+
+    Driver birth(date + 10 * hour);
+    const auto capture = [&](unsigned elapsed, const char* name) {
+        birth.hold(elapsed);
+        draw(name, birth.view(), birth.play->frame());
+    };
+    capture(180, "un pot sous les étoiles");
+    capture(1020, "une étoile filante");
+    capture(620, "dans le pot");
+    capture(420, "poussière dorée");
+    capture(480, "deux petits yeux");
+    capture(980, "touche");
+    birth.tap({40,42});
+    capture(60, "une pousse");
+    capture(260, "premier bond");
+    capture(460, "bonjour");
+    capture(920, "Mousse");
+    capture(1400, "un câlin");
+    birth.stroke();
+    capture(540, "les bulles");
+
 }

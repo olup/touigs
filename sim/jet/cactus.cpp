@@ -45,7 +45,7 @@ constexpr RainPalette night_rain{{0x21c9, 0x326b, 0x2188}, 0x322b, 0x3aed, 0x432
 constexpr SnowPalette day_snow{{0xae1a, 0xe79e, 0xbebc}, 0xd71e, 0xf7df, 0xffff};
 constexpr SnowPalette night_snow{{0x320c, 0x9559, 0x6415}, 0x7cd8, 0xa5fb, 0xdf9f};
 
-const Landscape& landscape(const View& view) {
+const Landscape& daylight(const View& view) {
     const bool dark = view.light == Light::night;
     if (view.weather == Weather::rain) return (dark ? night_rain : day_rain).landscape;
     if (view.weather == Weather::snow) return (dark ? night_snow : day_snow).landscape;
@@ -57,6 +57,18 @@ const Landscape& landscape(const View& view) {
         case Light::night: return night;
     }
     return noon;
+}
+
+Landscape landscape(const View& v) {
+    const auto& day = daylight(v);
+    if (v.arrival != Arrival::hello || v.arrival_ms >= 900) return day;
+    const auto mix = [&](unsigned a, unsigned b) {
+        const unsigned k = v.arrival_ms * 32 / 900;
+        constexpr unsigned rb = 0xf81f, g = 0x07e0;
+        return uint16_t(((((a&rb)*(32-k) + (b&rb)*k) >> 5) & rb) |
+                        ((((a&g)*(32-k) + (b&g)*k) >> 5) & g));
+    };
+    return {mix(night.sky, day.sky), mix(night.ground, day.ground), mix(night.shadow, day.shadow)};
 }
 
 struct RingShape {
@@ -565,6 +577,7 @@ void horizon(Frame& f, const View& v, unsigned frame, Point shadow_center) {
             out = dx * dx + dy * dy * 16 < 18 * 18 ? shadow : ground;
         }
     }
+    if (v.arrival == Arrival::hello) return;
     if (v.weather == Weather::rain) draw_rain(f, dark ? night_rain : day_rain, frame);
     else if (v.weather == Weather::snow) draw_snow(f, dark ? night_snow : day_snow, frame);
     else if (v.weather == Weather::partly_cloudy) draw_clouds(f, sky, dark, frame);
@@ -612,8 +625,8 @@ constexpr uint16_t bag_disc(Item kind) {
     }
 }
 
-void draw_label(Frame& frame, std::u32string_view name) {
-    constexpr int scale = 2, bag_label_y = 66, center = 40;
+void draw_label(Frame& frame, std::u32string_view name, int top = 66, uint16_t color = 0x29a8) {
+    constexpr int scale = 2, center = 40;
     struct Glyph { char32_t letter; std::array<uint8_t, 5> rows; int width = 3; };
     static constexpr Glyph glyphs[] = {
         {U'A', {2, 5, 7, 5, 5}}, {U'Â', {2, 5, 7, 5, 5}}, {U'B', {6, 5, 6, 5, 6}},
@@ -623,7 +636,6 @@ void draw_label(Frame& frame, std::u32string_view name) {
         {U'N', {9, 13, 11, 9, 9}, 4}, {U'O', {2, 5, 5, 5, 2}}, {U'P', {6, 5, 6, 4, 4}},
         {U'S', {3, 4, 2, 1, 6}}, {U'T', {7, 2, 2, 2, 2}}, {U'U', {5, 5, 5, 5, 7}}, {U'V', {5, 5, 5, 5, 2}},
     };
-    constexpr uint16_t ink = 0x29a8;
     const auto get_glyph = [&](char32_t letter) {
         return std::find_if(std::begin(glyphs), std::end(glyphs),
                             [letter](const Glyph& g) { return g.letter == letter; });
@@ -641,12 +653,12 @@ void draw_label(Frame& frame, std::u32string_view name) {
             for (int col = 0; col < glyph->width; ++col) {
                 if (!(glyph->rows[row] & (1 << (glyph->width - 1 - col)))) continue;
                 const int x = left + col * scale;
-                const int y = bag_label_y + row * scale;
-                rect(frame, x, y, scale, scale, ink);
+                const int y = top + row * scale;
+                rect(frame, x, y, scale, scale, color);
             }
         }
-        if (letter == U'É') sprite(frame, left + 2, bag_label_y - 4, {"..11", ".11.", "11.."}, {ink});
-        if (letter == U'Â') sprite(frame, left + 1, bag_label_y - 4, {".11.", "1..1"}, {ink});
+        if (letter == U'É') sprite(frame, left + 2, top - 4, {"..11", ".11.", "11.."}, {color});
+        if (letter == U'Â') sprite(frame, left + 1, top - 4, {".11.", "1..1"}, {color});
         left += glyph->width * scale + 1;
     }
 }
@@ -658,6 +670,88 @@ void eye(Frame& f, Point p, bool closed, bool happy, int gaze) {
     } else {
         sprite(f, p.x + gaze - 1, p.y - 2, {".1.", "111", "111", "111", ".1."}, {ink});
         pixel(f, p.x + gaze - 1, p.y - 1, paper);
+    }
+}
+
+void shooting_star(Frame& f, Point soil, unsigned ms) {
+    // The star starts in the upper left and curves down into the soil.
+    const auto position = [&](int t) {
+        const int q = std::clamp(t - 480, 0, int(landing_ms) - 480);
+        const int span = landing_ms - 480;
+        return Point{9 + (soil.x - 9) * q / span, 9 + (soil.y - 9) * q * q / (span * span)};
+    };
+    constexpr Point sky[]{{6,32},{27,22},{47,8},{57,29},{72,42},{17,41},{35,5},{65,23}};
+    for (unsigned i = 0; i < std::size(sky); ++i) {
+        const auto p = sky[i];
+        if (ms > peek_ms && p.y < 24 && p.x > 14 && p.x < 66) continue;
+        if ((ms / 160 + i * 5) % 19 == 0) star(f, p, 0xb61c);
+        else pixel(f, p.x, p.y, i % 2 ? 0x94f8 : 0xe6db);
+    }
+    if (ms < landing_ms) {
+        for (int i = 8; i > 0; --i) {
+            const int age = int(ms) - 58*i;
+            if (age <= 480) continue;
+            const auto p = position(age);
+            const auto q = position(age+58);
+            line(f, p, q, i > 5 ? 0xa474 : i > 2 ? 0xf50e : honey);
+            if (i % 3 == 0) pixel(f, p.x+3, p.y-1, paper);
+        }
+        const auto p = position(ms);
+        if (ms < 300) star(f, p);
+        else sprite(f, p.x-4, p.y-4, {"....1....","...121...","...121...",".1122211.",
+            "122232221",".1122211.","...121...","...121...","....1...."}, {0xe50a,0xff6a,paper});
+        return;
+    }
+    const int age = int(ms - landing_ms);
+    if (age < 850) {
+        for (int i = -3; i <= 3; ++i) {
+            const int lift = 77 - std::abs(i)*9;
+            const Point p{soil.x + i*age/90, soil.y - age*(850-age)/9000*lift/65};
+            if (age < 580 && i%2) star(f, p, paper);
+            else disk(f, p, 1, 1, honey);
+        }
+    }
+    if (age < 320) return;
+    const int rise = std::min(10, (age-320)/40);
+    const int bob = age > 760 && (age/420)%3 == 0 ? 1 : 0;
+    const Point head{soil.x, soil.y + 3 - rise - bob};
+    // Two curious eyes peek above the rim. A generous tap anywhere works.
+    for (int y = -7; y <= 6; ++y) {
+        if (head.y+y > soil.y+1) break;
+        for (int x = -10; x <= 10; ++x)
+            if (x*x*49 + y*y*100 <= 4900)
+                pixel(f, head.x+x, head.y+y, x < -5 ? 0x9670 : x > 5 ? 0x3c8b : 0x65ce);
+    }
+    if (rise < 7) return;
+    const bool blink = age % 2900 > 2700;
+    for (int side : {-1,1}) {
+        eye(f, {head.x+4*side,head.y}, blink, false, 0);
+        rect(f,head.x+6*side-1,head.y+3,3,1,blush);
+    }
+    if (age < 1300) return;
+    draw_label(f, U"TOUCHE", 10, paper);
+    const int y = 24 + int(ms/240 % 3);
+    sprite(f, 36, y, {"11.....11",".11...11.","..11.11..","...111...","....1...."}, {honey});
+}
+
+void welcome(Frame& f, const View& v) {
+    const auto age = v.arrival_ms;
+    if (age < 1400) {
+        for (int i = 0; i < 10; ++i) {
+            const int t = int(age) - (i%3)*95;
+            if (t <= 0 || t >= 1050) continue;
+            const int dir = i%2 ? -1 : 1;
+            const Point p{40+dir*(10+t*(i/2+2)/230), 44 - t*(1050-t)/9500 + (i/2)*4};
+            if (t < 740) star(f,p,i%3 ? honey : paper);
+            else pixel(f,p.x,p.y,0xe3ce);
+        }
+    }
+    if (age >= 1050 && age < 2670) {
+        draw_label(f,U"MOUSSE",7,v.light == Light::night ? paper : ink);
+        if (age < 1900) {
+            star(f,{10,12},blush);
+            star(f,{70,12},blush);
+        }
     }
 }
 
@@ -1169,7 +1263,7 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     const bool thought_visible = has_thought(v);
     const bool floaty = v.item == Item::cake && v.phase != 0;
     const int inflation = floaty ? std::clamp(int(v.scene_age) - bite_ms, 0, inflate_ms) : 0;
-    const bool hiding = v.trick == Trick::hiding;
+    const bool hiding = v.trick == Trick::hiding || v.arrival == Arrival::star;
     const bool joyful = v.mood == Mood::reunion || v.mood == Mood::cheer || v.mood == Mood::growth ||
                          v.mood == Mood::smile || v.mood == Mood::hiccup || v.mood == Mood::sneeze;
     const unsigned beat = v.mood_age / 30;
@@ -1230,12 +1324,14 @@ PlantPose plant_pose(const View& v, unsigned frame) {
     const int drift = bouquet ? 8 : floaty ? 4 : crowded ? 10 : 5;
     const int x = v.tilt_x / drift - (thought_visible ? 36 : 0);
     const int swell = v.mood == Mood::growth ? static_cast<int>(std::min(v.mood_age, 600u)) / 25 - 24 : 0;
-    const int height = framing.height + swell - 8 * inflation / inflate_ms;
+    const int emergence = v.arrival == Arrival::hello && v.arrival_ms < 400
+        ? (400 - int(v.arrival_ms)) * (400 - int(v.arrival_ms)) / 4000 : 0;
+    const int height = framing.height + swell - 8 * inflation / inflate_ms - emergence;
     PlantPose pose{{{x, floaty ? 0 : hop, 0}, {0, 0, -v.tilt_x / 13}},
                    {{x, soil_y - (v.asleep ? 10 : 4) + hop, 0},
                     {v.tilt_y / 11 + nod, 6 + sway + turn + v.tilt_x / 7, roll}},
                    {0, framing.camera_y, -framing.distance},
-                   framing.width + 13 * inflation / inflate_ms, height, floaty, hiding};
+                   framing.width + 13 * inflation / inflate_ms - emergence/4, height, floaty, hiding};
     if (!hiding) {
         const Projection project(pose, pose.plant);
         const auto tip = project({0, height, -5});
@@ -2002,6 +2098,8 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
             sprite(frame_, band.x-5, band.y-2, {".111111111.","12224442221","12324442321","12224442221",".111111111."},
                    {0x91e8,0xfe93,0xec70,0xffbb});
         }
+    } else if (v.arrival == Arrival::star) {
+        shooting_star(frame_, pot({0, soil_y, 0}), v.arrival_ms);
     } else {
         const auto rim = pot({0, soil_y, -59});
         const int x = rim.x + v.side * 4;
@@ -2061,6 +2159,7 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
             disk(frame_, {x,y}, 1, 1, 0x9b27);
         }
     }
+    if (v.arrival == Arrival::hello) welcome(frame_, v);
     if (v.mute_progress && !v.mute_banner) {
         rect(frame_, 30, 5, 20, 3, 0x526d);
         rect(frame_, 30, 5, int(v.mute_progress/100), 3, paper);
