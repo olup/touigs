@@ -1,6 +1,7 @@
 #include "board/board.hpp"
 #include "board/battery.hpp"
 #include "board/companion.hpp"
+#include "board/update.hpp"
 #include "board/save_retry.hpp"
 
 #include <Arduino.h>
@@ -37,6 +38,7 @@ static_assert(std::is_trivially_copyable_v<Sample>);
 RTC_DATA_ATTR bool clock_known = false;
 RTC_DATA_ATTR board::companion::Zone zone{};
 bool synchronize = false;
+bool storage_ok = false;
 std::unique_ptr<touig::World> world;
 board::SaveRetry save_retry;
 board::Battery battery;
@@ -364,7 +366,19 @@ void setup() {
     board::audio_begin();
 
     touig::Save bytes;
-    save_retry = board::SaveRetry(can_save(bytes));
+    storage_ok = can_save(bytes);
+    save_retry = board::SaveRetry(storage_ok);
+#ifndef CACTUS_STUB
+    const bool trial = board::update::pending_boot();
+    if (trial && (!storage_ok || !board::checkpoint(bytes,true))) board::update::confirm_boot(false);
+#ifdef TOUIG_BOOTSTRAP
+    Serial.println("Touigs-154S3-USB");
+#else
+#define TOUIG_STR_(x) #x
+#define TOUIG_STR(x) TOUIG_STR_(x)
+    Serial.println("Touigs-154S3-" TOUIG_STR(TOUIG_RELEASE));
+#endif
+#endif
     const auto internal_before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     const auto psram_before = ESP.getFreePsram();
     if (psramFound()) {
@@ -391,6 +405,14 @@ void setup() {
         Serial.println("Memoire insuffisante pour demarrer les taches de la carte");
         abort();
     }
+#ifndef CACTUS_STUB
+    if (trial) {
+        // Do not write a single byte of game data until the new build has read
+        // the checkpoint, rebuilt a valid save and delivered its first frame.
+        board::display(world->draw());
+        board::update::confirm_boot(touig::World::readable(world->save()));
+    }
+#endif
     last_draw = millis() - frame_period_ms;
 #ifdef CACTUS_DIAG
     report_at = millis();
@@ -424,6 +446,12 @@ void loop() {
                 redraw_pending = true;
             }
             if (!ble::active()) redraw_pending = true;
+            if (ble::active() && board::update::ready() && write_result.load() == WriteResult::idle &&
+                !save_retry.pending() && !panel_busy.load()) {
+                const auto snapshot = world->save();
+                const bool saved = storage_ok && board::checkpoint(snapshot,false) && board::store(snapshot);
+                board::update::install(battery.millivolts,saved);
+            }
             static uint32_t last_report = 0;
             if (ble::active() && clock_known && !synchronize && now - last_report >= 200) {
                 last_report = now;

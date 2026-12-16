@@ -61,7 +61,14 @@
       <div><dt>Fuseau horaire</dt><dd id="zone"></dd></div>
       <div><dt>Batterie <small>(estimation)</small></dt><dd class="battery"><span id="battery"></span><span id="cell" aria-hidden="true"><i></i><i></i><i></i><i></i></span></dd></div>
       <div><dt>Son</dt><dd id="sound"></dd></div>
+      <div><dt>Version du jeu</dt><dd id="version"></dd></div>
     </dl>
+    <div id="updates">
+      <p id="updateInfo" role="status"></p>
+      <a id="notes" target="_blank" rel="noopener" hidden>Voir les nouveautés sur GitHub ↗</a>
+      <progress id="transfer" aria-label="Transfert du jeu" max="100" hidden></progress>
+      <button id="install" hidden>Mettre à jour</button>
+    </div>
     <button id="disconnect" class="link">Déconnecter la boîte</button>
   </section>
   <div role="status" id="notice"></div>

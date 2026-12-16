@@ -1,5 +1,6 @@
 #ifndef CACTUS_STUB
 #include "companion.hpp"
+#include "update.hpp"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <atomic>
@@ -10,12 +11,14 @@ namespace {
 constexpr char service_id[] = "09e47a10-0d8c-4027-ac5a-6c8c0f12aa01";
 constexpr char time_id[]    = "09e47a11-0d8c-4027-ac5a-6c8c0f12aa01";
 constexpr char report_id[]  = "09e47a12-0d8c-4027-ac5a-6c8c0f12aa01";
+constexpr char ota_id[]     = "09e47a13-0d8c-4027-ac5a-6c8c0f12aa01";
 NimBLECharacteristic* status = nullptr;
+NimBLECharacteristic* ota = nullptr;
 QueueHandle_t requests = nullptr;
 std::atomic<bool> connected{false}, disconnected{false};
 std::atomic<uint32_t> activity{0};
 unsigned code = 0, failures = 0;
-bool authorized = false;
+std::atomic<bool> authorized{false};
 
 class Callbacks : public NimBLEServerCallbacks, public NimBLECharacteristicCallbacks {
     void onConnect(NimBLEServer*, NimBLEConnInfo&) override {
@@ -25,11 +28,23 @@ class Callbacks : public NimBLEServerCallbacks, public NimBLECharacteristicCallb
     void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
         disconnected = true;
     }
-    void onRead(NimBLECharacteristic*, NimBLEConnInfo&) override {
-        activity = millis();
+    void onRead(NimBLECharacteristic* c, NimBLEConnInfo& info) override {
+        if (c == ota) {
+            auto r = update::report(info.getMTU());
+            if (!authorized) r.fill(0);
+            c->setValue(r.data(),r.size());
+        }
+        if (authorized) activity = millis();
     }
     void onWrite(NimBLECharacteristic* c, NimBLEConnInfo&) override {
         const auto value = c->getValue();
+        if (c == ota) {
+            if (authorized && !disconnected) {
+                activity = millis();
+                update::receive(value.data(),value.size());
+            }
+            return;
+        }
         Request request{};
         if (value.size() == request.size()) memcpy(request.data(), value.data(), request.size());
         xQueueSend(requests, &request, 0);
@@ -47,7 +62,8 @@ bool active() { return status != nullptr; }
 void close() {
     if (!active()) return;
     NimBLEDevice::deinit(true);
-    status = nullptr;
+    update::reset();
+    status = ota = nullptr;
     code = 0;
     Serial.println("BLE ferme");
 }
@@ -73,6 +89,9 @@ void open() {
     clock->setCallbacks(&callbacks);
     status = service->createCharacteristic(report_id, NIMBLE_PROPERTY::READ, 20);
     status->setCallbacks(&callbacks);
+    ota = service->createCharacteristic(ota_id, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE |
+                                            NIMBLE_PROPERTY::WRITE_NR, 244);
+    ota->setCallbacks(&callbacks);
     reset_report(0);
     service->start();
     auto ad = NimBLEDevice::getAdvertising();

@@ -59,3 +59,9 @@ progress::-webkit-progress-value{background:#299365;border-radius:8px}
 #cell .filled{background:#299365}
 #cell.low .filled{background:#e34545}
 dt small{font-size:12px}
+#updates{background:#edf5ed;border-radius:16px;padding:15px;margin-top:8px;font-size:15px;text-align:left}
+#updates a{display:block;color:var(--green);font-weight:850;margin:10px 0}
+#install{margin:14px 0 5px}
+#install:disabled{cursor:not-allowed}
+#transfer{margin-top:12px}
+#notice.success{background:#e2f5df;color:#16543d}

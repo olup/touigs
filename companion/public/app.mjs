@@ -1,5 +1,7 @@
 import {service, clock, status, timePacket, readReport} from './protocol.mjs'
 
+import {updateId, versionName, readUpdate, latest, download, transfer} from './update.mjs'
+
 const $ = id => document.getElementById(id)
 const stages = ['Petite pousse', 'Première branche', 'Première fleur', 'Bouquet', 'Premier fruit']
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -7,6 +9,7 @@ let current = null
 
 function show(panel, state, message = '') {
   for (const id of ['welcome', 'pair', 'dashboard']) $(id).hidden = panel !== id
+  $('notice').classList.remove('success')
   $('notice').textContent = message
   $('state').textContent = state
   $('state').dataset.on = panel === 'welcome' ? 'no' : 'yes'
@@ -16,6 +19,8 @@ function close(message = '') {
   const session = current
   current = null
   if (session?.device.gatt.connected) session.device.gatt.disconnect()
+  $('install').hidden = $('notes').hidden = $('transfer').hidden = true
+  $('disconnect').disabled = false
   $('pin').value = ''
   $('verify').disabled = $('connect').disabled = false
   $('plant').src = '/mousse-1.png'
@@ -41,10 +46,12 @@ async function connect() {
     const device = await navigator.bluetooth.requestDevice({filters: [{services: [service]}]})
     current = session = {device}
     device.addEventListener('gattserverdisconnected', () => {
+      if (current === session && session.committing) return restart(session)
       if (current === session) close('La boîte s’est déconnectée. Maintiens les deux boutons extérieurs pour réessayer.')
     }, {once: true})
     const server = await device.gatt.connect()
     const primary = await server.getPrimaryService(service)
+    session.primary = primary
     session.clock = await primary.getCharacteristic(clock)
     session.status = await primary.getCharacteristic(status)
     if (session !== current) return
@@ -95,6 +102,101 @@ function render(d) {
   $('sound').textContent = d.muted ? 'Coupé' : 'Activé'
 }
 
+function restart(session) {
+  if (current !== session) return
+  close('Redémarrage de la boîte. Reconnecte-la pour vérifier la version et la progression de Mousse.')
+}
+
+function updateButton(session, report) {
+  session.report = report
+  if (!session.info || session.busy) return
+  const allowed = report.mv >= 3700 && report.mv <= 4500 && !report.low
+  $('install').disabled = !allowed
+  $('updateInfo').textContent = session.info.tag + ' disponible. ' + (allowed ?
+    'La boîte sauvegardera ta partie avant de redémarrer. Garde cette page ouverte et la boîte à proximité.' :
+    'Branche la boîte et attends que la batterie atteigne 3,70 V.')
+}
+
+async function checkUpdate(session) {
+  $('version').textContent = '…'
+  $('updateInfo').textContent = 'Vérification des mises à jour…'
+  try {
+    session.link = await session.primary.getCharacteristic(updateId)
+    const device = await readUpdate(session.link)
+    if (session !== current) return
+    session.version = device.version
+    $('version').textContent = device.version ? versionName(device.version) : 'Initiale USB'
+    const pending = sessionStorage.getItem('expected-' + session.device.id)
+    if (pending && device.version >= Number(pending)) {
+      $('notice').classList.add('success')
+      $('notice').textContent = 'Mise à jour confirmée. Mousse a retrouvé sa partie.'
+      sessionStorage.removeItem('expected-' + session.device.id)
+    } else if (pending) {
+      $('notice').textContent = 'La boîte utilise encore la version précédente. Vérifie la batterie avant de réessayer.'
+    }
+  } catch {
+    if (session !== current) return
+    $('version').textContent = 'Indisponible'
+    $('updateInfo').textContent = 'Si la boîte précède les mises à jour Bluetooth, installe d’abord la version USB.'
+    return
+  }
+  latest().then(info => {
+    if (session !== current) return
+    if (info.version <= session.version) {
+      $('updateInfo').textContent = 'Le jeu est à jour.'
+      return
+    }
+    $('notes').href = 'https://github.com/olup/touigs/releases/tag/' + info.tag
+    $('notes').hidden = $('install').hidden = false
+    session.info = info
+    updateButton(session,session.report)
+  }).catch(() => {
+    if (session === current) $('updateInfo').textContent = 'Vérification des mises à jour indisponible.'
+  })
+}
+
+async function install() {
+  const session = current
+  if (!session?.info || session.busy) return
+  session.busy = true
+  $('notice').classList.remove('success')
+  $('notice').textContent = ''
+  $('install').hidden = true
+  $('disconnect').disabled = true
+  $('updateInfo').textContent = 'Téléchargement de ' + session.info.tag + '…'
+  let lock
+  try {
+    lock = await navigator.wakeLock?.request('screen').catch(()=>null)
+    const bytes = await download(session.info)
+    await session.reading
+    if (session !== current) return
+    $('transfer').value = 0
+    $('transfer').hidden = false
+    await transfer(session.link,bytes, percent => {
+      if (session !== current) return
+      $('transfer').value = percent
+      $('updateInfo').textContent = 'Transfert Bluetooth · ' + percent + ' %. Garde cette page ouverte.'
+    }, () => {
+      session.committing = true
+      $('updateInfo').textContent = 'Vérification de la signature et de la sauvegarde…'
+      sessionStorage.setItem('expected-' + session.device.id, String(session.info.version))
+    })
+    restart(session)
+  } catch (error) {
+    if (current !== session) return
+    if (session.committing && !session.device.gatt.connected) return restart(session)
+    session.committing = false
+    session.busy = false
+    $('install').hidden = $('disconnect').disabled = false
+    $('transfer').hidden = true
+    $('notice').textContent = error.name === 'Error' ? error.message :
+      'Transfert interrompu. Rapproche les appareils puis réessaie.'
+    updateButton(session,session.report)
+  } finally {
+    await lock?.release().catch(()=>{})
+  }
+}
+
 async function sync(event) {
   event.preventDefault()
   const session = current
@@ -117,11 +219,18 @@ async function sync(event) {
     $('pin').value = ''
     show('dashboard', 'Heure synchronisée')
     render(report)
+    session.report = report
+    await checkUpdate(session)
     while (current === session) {
       await delay(3000)
       if (current !== session) return
-      const fresh = readReport(await session.status.readValue())
-      if (current === session && fresh) render(fresh)
+      if (session.busy) continue
+      session.reading = session.status.readValue()
+      const fresh = readReport(await session.reading)
+      if (current === session && fresh) {
+        render(fresh)
+        updateButton(session,fresh)
+      }
     }
   } catch (error) {
     if (current !== session) return
@@ -133,6 +242,7 @@ async function sync(event) {
   }
 }
 
+$('install').onclick = install
 $('connect').onclick = connect
 $('form').onsubmit = sync
 $('cancel').onclick = $('disconnect').onclick = () => close()

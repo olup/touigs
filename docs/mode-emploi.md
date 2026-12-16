@@ -26,6 +26,8 @@ Ouvrez [Touigs dans Chrome](https://touigs-compagnon.olup.workers.dev) sur Andro
 
 La jauge montre l’âge de Mousse. Un cœur s’ajoute pour chaque journée de soin acquise. La pile indique un niveau approximatif. Quand vous avez terminé, touchez **Déconnecter la boîte** pour lui permettre de se rendormir.
 
+Si une nouvelle version est disponible, choisissez **Mettre à jour** en bas de la page. Gardez la boîte près du téléphone et la page ouverte. Reconnectez-vous après le redémarrage pour vérifier la version et retrouver votre partie. [Mode d’emploi des mises à jour](mises-a-jour.md).
+
 ## Une étoile dans le pot
 
 ![Une étoile file vers le pot. Deux yeux apparaissent. Mousse bondit et demande un câlin.](images/rencontre.png)

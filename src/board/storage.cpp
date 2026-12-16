@@ -98,6 +98,17 @@ bool store(const touig::Save& save) {
            size == save.size() && check == save;
 }
 
+bool checkpoint(const touig::Save& save, bool verify_only) {
+    constexpr char key[] = "ota_backup";
+    if (save.empty() || !touig::World::readable(save)) return false;
+    const Storage storage(verify_only ? NVS_READONLY : NVS_READWRITE);
+    if (storage.result != ESP_OK) return false;
+    if (!verify_only && write_blob(storage.handle, key, save) != ESP_OK) return false;
+    size_t n = save.size();
+    touig::Save copy(n);
+    return nvs_get_blob(storage.handle,key,copy.data(),&n) == ESP_OK && n == save.size() && copy == save;
+}
+
 bool preserve(const touig::Save& save) {
     if (save.empty()) return false;
     const Storage storage(NVS_READWRITE);

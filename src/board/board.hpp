@@ -48,6 +48,7 @@ AudioStatus audio_status();
 
 LoadedSave load();
 bool store(const touig::Save& save);
+bool checkpoint(const touig::Save& save, bool verify_only);
 bool preserve(const touig::Save& save);
 
 } // namespace board
