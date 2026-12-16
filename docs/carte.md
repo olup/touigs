@@ -26,7 +26,10 @@ Waveshare. Commence sur USB, batterie débranchée.
 4. Appuie aux quatre coins et fais glisser le doigt. Le point noir doit suivre
    le doigt et disparaître au relâchement. `doigt=-1,-1` indique l'absence de
    contact. Si la mire réagit à l'envers, note les coordonnées de chaque coin.
-   Si elle ne réagit pas, observe TP_INT sur GPIO48 pendant les touches et
+   Dans les lignes `TP`, vérifie que `contacts` augmente à chaque appui et
+   que `points` augmente pendant le glissement. Ces compteurs cumulatifs
+   permettent de voir les gestes brefs entre les relevés de `doigt`.
+   Si la mire ne réagit pas, observe TP_INT sur GPIO48 pendant les touches et
    vérifie ensuite les transactions I²C vers `0x15`. Le CST816 peut dormir au
    démarrage. En cas de perte du paquet de relâchement, le contact expire
    120 ms après le dernier paquet valide.

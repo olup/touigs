@@ -128,7 +128,8 @@ Signals Gestures::sample(Tick t, unsigned dt, const Senses& s, Context context, 
         out.press = true;
         out.to = start_ = previous_ = *finger;
         finger_at_ = stroke_at_ = t;
-        stroke_y_ = finger->y;
+        stroke_origin_ = touching_body ? finger : std::nullopt;
+        stroke_direction_ = 0;
         furthest_ = 0;
         body_ = touching_body;
         moved_ = caressed_ = false;
@@ -140,13 +141,27 @@ Signals Gestures::sample(Tick t, unsigned dt, const Senses& s, Context context, 
             furthest_ = displacement;
             previous_ = *finger;
         }
-        const int dy = std::abs(finger->y - stroke_y_);
-        if (body_ && touching_body && finger->y != finger_->y && t - stroke_at_ >= 200 && dy >= 5 &&
-            dy >= std::abs(finger->x - start_.x)) {
-            out.stroke = caressed_ = true;
-            stroke_y_ = finger->y;
+        // Start measuring on entry. The next sample can already be on the pot.
+        if (stroke_origin_ && finger->y != finger_->y) {
+            const int dy = finger->y - stroke_origin_->y;
+            const int dx = std::abs(finger->x - stroke_origin_->x);
+            const int threshold = t - stroke_at_ >= 200 ? 5 : 8;
+            if (stroke_direction_ * dy > 0) {
+                // Follow the furthest point until a real return stroke.
+                stroke_origin_ = finger;
+            } else if (std::abs(dy) >= std::max(threshold, dx)) {
+                out.stroke = caressed_ = true;
+                stroke_direction_ = dy > 0 ? 1 : -1;
+                stroke_origin_ = finger;
+                stroke_at_ = t;
+                taps_ = 0;
+            }
+        }
+        if (!touching_body) {
+            stroke_origin_.reset();
+        } else if (!stroke_origin_) {
+            stroke_origin_ = finger;
             stroke_at_ = t;
-            taps_ = 0;
         }
     }
     if (!finger && finger_) {

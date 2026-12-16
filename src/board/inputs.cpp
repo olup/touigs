@@ -24,7 +24,17 @@ constexpr uint8_t power_pin = 5;
 
 portMUX_TYPE touch_lock = portMUX_INITIALIZER_UNLOCKED;
 bool touch_pending = false;
+// The CST816 may not answer until the first contact. Once awake, sample it
+// alongside the IMU so a swipe does not depend on every IRQ being delivered.
 bool touch_configured = false;
+constexpr uint8_t disable_auto_sleep = 0xfe;
+#ifdef CACTUS_DIAG
+uint8_t touch_id = 0;
+unsigned touch_signals = 0, touch_packets = 0, touch_errors = 0;
+unsigned touch_starts = 0, touch_samples = 0;
+int last_x = -1, last_y = -1;
+bool touching = false;
+#endif
 Touch touch;
 
 Button minus_button;
@@ -63,14 +73,25 @@ void read_touch(uint32_t now) {
     touch_pending = false;
     portEXIT_CRITICAL(&touch_lock);
 
-    if (!ready) return;
+#ifdef CACTUS_DIAG
+    if (ready) ++touch_signals;
+#endif
+    if (!ready && !touch_configured) return;
 
     uint8_t data[6]{};
-    if (!read_registers(touch_address, 0x01, data, sizeof(data))) return;
+    if (!read_registers(touch_address, 0x01, data, sizeof(data))) {
+#ifdef CACTUS_DIAG
+        ++touch_errors;
+#endif
+        touch_configured = false;
+        return;
+    }
+#ifdef CACTUS_DIAG
+    ++touch_packets;
+#endif
     touch.packet(data, now);
     if (!touch_configured) {
-        // Enable IRQ on contact and state changes while the controller is awake.
-        touch_configured = write_register(touch_address, 0xfa, 0x60);
+        touch_configured = write_register(touch_address, disable_auto_sleep, 0xff);
     }
 }
 
@@ -144,11 +165,15 @@ void inputs_begin() {
     digitalWrite(touch_reset, LOW);
     delay(30);
     digitalWrite(touch_reset, HIGH);
-    delay(50);
+    delay(100);
     pinMode(touch_irq, INPUT_PULLUP);
     attachInterrupt(digitalPinToInterrupt(touch_irq), on_touch, FALLING);
-
+    uint8_t id = 0;
+    if (read_registers(touch_address, 0xa7, &id, 1)) {
+        touch_configured = write_register(touch_address, disable_auto_sleep, 0xff);
+    }
 #ifdef CACTUS_DIAG
+    touch_id = id;
     Serial.println("I2C au repos (CST816 peut dormir):");
     for (uint8_t address : {imu_address, uint8_t{0x18}, uint8_t{0x40}}) {
         Wire.beginTransmission(address);
@@ -173,6 +198,22 @@ Input read_inputs(uint32_t now) {
     read_touch(now);
     read_imu(now);
     senses.finger = touch.finger(now);
+#ifdef CACTUS_DIAG
+    if (senses.finger) {
+        if (!touching) ++touch_starts;
+        ++touch_samples;
+        last_x = senses.finger->x;
+        last_y = senses.finger->y;
+    }
+    touching = senses.finger.has_value();
+    static uint32_t previous = 0;
+    if (now - previous >= 3000) {
+        previous = now;
+        Serial.printf("TP id=0x%02x actif=%d irq=%u paquets=%u erreurs=%u contacts=%u points=%u dernier=%d,%d\n",
+                      touch_id, touch_configured, touch_signals, touch_packets, touch_errors,
+                      touch_starts, touch_samples, last_x, last_y);
+    }
+#endif
     senses.tilt_x = imu_sample.tilt_x;
     senses.tilt_y = imu_sample.tilt_y;
     senses.motion = imu_sample.motion;
@@ -184,7 +225,7 @@ Input read_inputs(uint32_t now) {
 void inputs_off() {
     detachInterrupt(digitalPinToInterrupt(touch_irq));
     write_register(imu_address, 0x08, 0x00);
-    if (touch.finger(millis())) write_register(touch_address, 0xa5, 0x03);
+    if (touch_configured || touch.finger(millis())) write_register(touch_address, 0xa5, 0x03);
 }
 
 } // namespace board

@@ -217,6 +217,28 @@ void check_gestures() {
     touch.hold(20);
     expect(touch.strokes == 1 && touch.tickles == 1, "A fast drag followed by a hold became a caress or a tickle");
 
+    // A real swipe can cross the sprout in just a few 20 ms samples.
+    Trace across;
+    for (int y : {9, 17, 26, 34, 41, 52, 62}) {
+        finger.finger = Point{40 + y / 12, y};
+        across.hold(20, finger, y >= 26 && y <= 41);
+    }
+    expect(across.strokes == 1, "Quick pass through the face missed or counted twice");
+    across.hold(20);
+    expect(!across.last.tap, "A caress became a tap on release");
+
+    Trace rub;
+    for (int y = 24; y <= 46; ++y) {
+        finger.finger = Point{40, y};
+        rub.hold(40, finger);
+    }
+    expect(rub.strokes == 1, "One slow pass counted twice");
+    for (int y = 46; y >= 24; --y) {
+        finger.finger = Point{40, y};
+        rub.hold(20, finger);
+    }
+    expect(rub.strokes == 2, "Return pass without lifting the finger missed");
+
     Trace move;
     Senses motion;
     move.hold(1'000);
@@ -294,6 +316,36 @@ void check_gestures() {
     expect(asleep.view().asleep, "One caress woke the cactus");
     asleep.stroke();
     expect(!asleep.view().asleep && asleep.view().mood == Mood::wake, "Two caresses failed to wake the cactus");
+
+    for (auto stage : {Growth::sprout, Growth::branch, Growth::blossom, Growth::bouquet, Growth::fruit}) {
+        auto r = fixture();
+        r.growth = stage;
+        Driver pet(r, date + 20 * hour);
+        pet.rest();
+        pet.reload();
+        auto swipe = [&](int x) {
+            for (int y : {6, 14, 23, 31, 39, 48, 57, 67}) {
+                Senses s;
+                s.finger = Point{x, y};
+                pet.step(s);
+            }
+            pet.step();
+        };
+        swipe(3);
+        expect(pet.view().asleep && !pet.view().rising_hearts[0], "Swipe in the sky counted");
+        swipe(39);
+        expect(pet.view().asleep && pet.view().rising_hearts[0] && !pet.state().visit_days,
+               "First sleeping stroke should give one heart without care credit");
+        pet.hold(3600);
+        swipe(42);
+        expect(pet.view().asleep, "Expired stroke still woke the pet");
+        swipe(42);
+        expect(!pet.view().asleep && pet.view().mood == Mood::wake, "Two short passes failed to wake the pet");
+        pet.hold(3100);
+        swipe(40);
+        expect(pet.view().rising_hearts[0] && pet.state().visit_days == 1,
+               "An awake caress missed the heart or the care day");
+    }
 
     Driver daytime(fixture());
     daytime.hold(60'000);

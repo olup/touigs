@@ -395,7 +395,8 @@ private:
     int old_x_ = 0;
     int old_y_ = 0;
     int furthest_ = 0;
-    int stroke_y_ = 0;
+    std::optional<Point> stroke_origin_;
+    int stroke_direction_ = 0;
     Tick stroke_at_ = 0;
     bool body_ = false;
     bool moved_ = false;

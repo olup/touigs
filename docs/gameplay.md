@@ -42,8 +42,11 @@ Reconnaissance, à partir d'une mesure au moins toutes les 20 ms :
   première seconde apprend la position neutre, qui dérive ensuite lentement
   (constante de temps de 20 s, gelée pendant un jeu). Pencher se mesure par
   rapport à elle.
-- **Caresse.** Un passage vertical d'au moins 5 pixels sur le corps, en plus
-  de 200 ms. Le corps compte 7 pixels de marge, la largeur d'un bout de doigt.
+- **Caresse.** Le doigt peut partir au-dessus de la tête et finir sur le pot.
+  On mesure le geste à partir du premier contact avec Mousse, avec une marge de
+  7 pixels autour du corps. Il faut parcourir 8 pixels à la verticale ou 5 si
+  le geste dure au moins 200 ms. Un passage continu compte une fois. Le trajet
+  en sens inverse compte aussi, même sans lever le doigt.
 - **Chatouille.** Quatre touches en 1,5 s sur le corps.
 - **Secousse.** `motion` au-dessus de 60 pendant 300 ms. Tournis après 2,5 s.
 - **Bercement.** Inclinaison latérale qui alterne entre 15 et 60 d'amplitude,

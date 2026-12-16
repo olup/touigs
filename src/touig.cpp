@@ -1014,7 +1014,9 @@ void Session::gesture(const Signals& in) {
         if (!awake() && sleep_stroke_ && tick() - *sleep_stroke_ <= 3'500) {
             wake();
         } else {
-            sleep_stroke_ = tick();
+            // The first pass gets a visible response even with eyes closed.
+            strokes_[next_heart_] = tick();
+            next_heart_ = (next_heart_ + 1) % strokes_.size();
             const bool cuddle = awake() && is_calm(data_.moment);
             if (awake()) {
                 data_.cream = 0;
@@ -1024,10 +1026,10 @@ void Session::gesture(const Signals& in) {
                         data_.moment_started = tick();
                     } else data_.moment = Moment::free;
                 }
-                strokes_[next_heart_] = tick();
-                next_heart_ = (next_heart_ + 1) % strokes_.size();
                 caresses_.add(tick());
                 visit_day();
+            } else {
+                sleep_stroke_ = tick();
             }
             react(Mood::stroke, Sound::none, cuddle);
             response_.save = true;
