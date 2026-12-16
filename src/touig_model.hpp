@@ -418,6 +418,7 @@ public:
 
 private:
     uint32_t random();
+    void anchor_clock(Seconds local, bool approximate);
     void begin_visit(Seconds absence);
     void choose_moment(bool can_hide);
     void refill();

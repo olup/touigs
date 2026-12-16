@@ -2220,6 +2220,32 @@ void write_scene(Cactus& cactus, const char* name, const View& view, unsigned ti
     std::fprintf(stderr, "%s\n", name);
 }
 
+void check_ble_sync() {
+    Senses parent;
+    parent.companion = parent.synchronize = true;
+    World fresh(Clock{0,{}});
+    const auto response = fresh.update({20,afternoon},parent);
+    expect(response.save && fresh.dashboard().first_cuddle && fresh.dashboard().age_days == 0,
+           "Pairing must not skip the first cuddle");
+    const auto first = decode(fresh.save());
+    expect(first && !first->approximate && first->clock.last_system_at == afternoon,
+           "BLE must replace the sun picker with a precise clock");
+    auto record = fixture();
+    record.visit_days = 3;
+    const auto save = Driver::anchored(record, afternoon);
+    World w({0,afternoon},save);
+    const auto before = w.dashboard();
+    w.update({20,afternoon + 30*day},parent);
+    w.update({40,afternoon - hour},parent);
+    const auto after = decode(w.save());
+    expect(after && after->clock.observed_at == record.clock.observed_at &&
+           after->clock.last_system_at == afternoon-hour && w.dashboard().care_days == before.care_days,
+           "Corrections must neither age the pet nor grant care");
+    w.update({60,afternoon-hour+1},{});
+    expect(decode(w.save())->clock.observed_at == record.clock.observed_at+1,
+           "Game clock should continue after synchronizing");
+}
+
 } // namespace
 
 touig::Save practice_visits(const touig::Save& initial, int64_t& local) {
@@ -2298,6 +2324,7 @@ void touig_seasons() {
 void check_touig() {
     // Exercise the same cold start as --life before any draw initializes Jet.
     check_life();
+    check_ble_sync();
     check_arrival();
     check_care_cycle();
     touig_seasons();

@@ -8,6 +8,8 @@ s'absenter sans qu'il perde ses progrès.
 
 [Carnet de conception illustré](docs/experience-touigs.pdf) · [Proposition de progression sur six mois](docs/experience-touigs.md)
 
+[Compagnon Bluetooth sur Chrome, Android et Mac](https://touigs-compagnon.olup.workers.dev) · [Connexion et synchronisation](docs/compagnon-web.md)
+
 ## Jouer sur Mac
 
 Il faut un compilateur C++17, SDL2, pkg-config et uv. Sur Mac, installez les

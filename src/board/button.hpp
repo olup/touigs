@@ -39,6 +39,8 @@ public:
         return Press::none;
     }
 
+    bool down() const { return stable_; }
+
     uint32_t held_ms(uint32_t now) const {
         return stable_ && armed_ && !long_sent_ ? now - pressed_at_ : 0;
     }
@@ -50,6 +52,44 @@ private:
     bool stable_ = false;
     bool armed_ = false;
     bool long_sent_ = false;
+};
+
+} // namespace board
+
+namespace board {
+
+// Defer PLUS to release so pressing it just before MINUS never opens the bag.
+class SideButtons {
+public:
+    void begin(bool plus, bool minus, uint32_t now) {
+        plus_.begin(plus, now);
+        minus_.begin(minus, now);
+        chord_ = fired_ = false;
+    }
+
+    struct Events { bool bag, mute, connect; uint32_t mute_progress; };
+    Events poll(bool plus, bool minus, uint32_t now) {
+        auto p = plus_.poll(plus, now);
+        auto m = minus_.poll(minus, now);
+        if (!chord_ && plus_.held_ms(now) && minus_.held_ms(now)) {
+            chord_ = true;
+            start_ = now;
+        }
+        if (chord_) {
+            if (!plus || !minus) fired_ = true;
+            const bool connect = !fired_ && now - start_ >= 3000;
+            fired_ |= connect;
+            if (!plus_.down() && !minus_.down()) chord_ = fired_ = false;
+            return {false, false, connect, 0};
+        }
+        return {p == Press::short_press || p == Press::long_press, m == Press::long_press,
+                false, minus_.held_ms(now)};
+    }
+
+private:
+    Button plus_, minus_;
+    bool chord_ = false, fired_ = false;
+    uint32_t start_ = 0;
 };
 
 } // namespace board

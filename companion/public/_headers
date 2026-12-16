@@ -1,0 +1,6 @@
+/*
+  Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'
+  Referrer-Policy: no-referrer
+  Permissions-Policy: bluetooth=(self), geolocation=(), microphone=(), camera=()
+  X-Content-Type-Options: nosniff
+  Cache-Control: no-cache

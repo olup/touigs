@@ -1104,11 +1104,18 @@ void Session::place_sun(const Signals& in, const Senses& senses) {
         if (tick() - *sun_still_ < 2'000) return;
     }
     constexpr Seconds hours[] = {8, 13, 19, 22};
-    local_ = data_.local_day * day + std::min(hours[sun_slot_] * hour, INT64_MAX - data_.local_day * day);
+    anchor_clock(data_.local_day * day + std::min(hours[sun_slot_] * hour, INT64_MAX - data_.local_day * day), true);
+    response_.set_clock = local_;
+}
+
+void Session::anchor_clock(Seconds local, bool approximate) {
+    const bool starting = placing_sun_;
+    local_ = local;
+    carry_ms_ = 0;
     // A cold boot does not prove that time elapsed. Re-anchor the local
     // phase without granting extra days or refills for repeated restarts.
     data_.clock.last_system_at = *local_;
-    data_.approximate = 1;
+    data_.approximate = approximate;
     data_.day_phase = (*local_ % day - time() % day + day) % day;
     data_.last_morning = std::max(data_.last_morning, morning_at(time(), data_.day_phase));
     if (data_.last_visit_day >= 0) data_.last_visit_day = std::max(data_.last_visit_day, today());
@@ -1119,8 +1126,8 @@ void Session::place_sun(const Signals& in, const Senses& senses) {
         data_.blanket = 0;
     }
     if (data_.first_cuddle) data_.visit_started = data_.last_input = tick();
-    else begin_visit(0);
-    response_.set_clock = local_;
+    else if (starting) begin_visit(0);
+    response_.redraw = true;
     response_.save = true;
 }
 
@@ -1167,6 +1174,8 @@ Response Session::update(Clock now, const Senses& s) {
     const auto dt = std::min(elapsed, uint32_t{40});
     response_.save = fresh_ || startup_save_;
     fresh_ = startup_save_ = false;
+    if (s.companion) data_.last_input = tick();
+    if (s.synchronize && known(now)) anchor_clock(*now.local, false);
     if (const auto local = known(now); local && !placing_sun_) {
         local_ = local;
         if (data_.first_cuddle) data_.clock.last_system_at = *local;
@@ -1532,5 +1541,17 @@ const Frame& World::draw(bool low_battery) {
     return impl_->cactus.draw(impl_->session.view(), impl_->session.frame(), low_battery);
 }
 Save World::save() const { return impl_->session.save(); }
+
+Dashboard World::dashboard() const {
+    using namespace detail;
+    const auto& d = impl_->session.state();
+    const auto stage = static_cast<uint8_t>(d.growth);
+    const auto age = (d.clock.observed_at - d.clock.born_at) / day;
+    const auto goal = stage < std::size(milestones) ? milestones[stage] : Milestone{};
+    return {uint16_t(std::clamp<Seconds>(age, 0, UINT16_MAX)), d.visit_days,
+            uint16_t(goal.age / day), uint16_t(goal.days), stage, bool(d.mute), d.clock.asleep,
+            bool(d.first_cuddle), d.moment == Moment::hunger, d.moment == Moment::thirst,
+            !d.energy || d.moment == Moment::bedtime};
+}
 
 } // namespace touig

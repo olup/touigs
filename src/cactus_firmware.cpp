@@ -1,5 +1,6 @@
 #include "board/board.hpp"
 #include "board/battery.hpp"
+#include "board/companion.hpp"
 #include "board/save_retry.hpp"
 
 #include <Arduino.h>
@@ -34,6 +35,8 @@ struct Sample {
 static_assert(std::is_trivially_copyable_v<Sample>);
 
 RTC_DATA_ATTR bool clock_known = false;
+RTC_DATA_ATTR board::companion::Zone zone{};
+bool synchronize = false;
 std::unique_ptr<touig::World> world;
 board::SaveRetry save_retry;
 board::Battery battery;
@@ -87,7 +90,7 @@ int peak_motion = 0;
 touig::Clock clock_at(uint32_t ms) {
     touig::Clock clock{ms, {}, TOUIG_BUILD_DAY};
     timeval time{};
-    if (clock_known && gettimeofday(&time, nullptr) == 0) clock.local = time.tv_sec;
+    if (clock_known && gettimeofday(&time, nullptr) == 0) clock.local = int64_t(time.tv_sec) + zone.minutes * 60;
     return clock;
 }
 
@@ -145,6 +148,7 @@ void sample_inputs(void*) {
             sample.input.senses.mute |= undelivered.senses.mute;
             sample.input.senses.rest |= undelivered.senses.rest;
             sample.input.cut_power |= undelivered.cut_power;
+            sample.input.connect |= undelivered.connect;
             const bool delivered = xQueueSend(input_queue, &sample, 0) == pdPASS;
             undelivered = delivered ? board::Input{} : sample.input;
 #ifdef CACTUS_DIAG
@@ -225,6 +229,9 @@ void draw_frame(uint32_t now) {
 #endif
     const auto& frame = world->draw(battery.low);
     panel_frame = frame;
+#ifndef CACTUS_STUB
+    board::companion::overlay(panel_frame);
+#endif
 #ifdef CACTUS_DIAG
     draw_timing.add(micros() - start);
     static bool first_frame = true;
@@ -262,8 +269,23 @@ void update_world(const Sample& sample) {
         return;
     }
 
-    const auto response = world->update(clock_at(sample.at), sample.input.senses);
-    if (response.set_clock) set_clock(*response.set_clock);
+    auto senses = sample.input.senses;
+#ifndef CACTUS_STUB
+    if (sample.input.connect) {
+        board::companion::open();
+        redraw_pending = true;
+    }
+    senses.companion = board::companion::active();
+    if (clock_known && zone.transition && time(nullptr) >= zone.transition) {
+        zone.minutes = zone.next_minutes;
+        zone.transition = 0;
+        synchronize = true;
+    }
+    senses.synchronize = synchronize;
+    synchronize = false;
+#endif
+    const auto response = world->update(clock_at(sample.at), senses);
+    if (response.set_clock) { zone = {}; set_clock(*response.set_clock); }
     if (sample.input.senses.mute || sample.input.cut_power) board::silence();
     if (!sample.input.cut_power && response.sound != touig::Sound::none) board::play(response.sound);
     redraw_pending |= response.redraw;
@@ -313,6 +335,9 @@ void report(uint32_t now, bool force = false) {
 #endif
 
 void shut_down() {
+#ifndef CACTUS_STUB
+    board::companion::close();
+#endif
     stop_inputs = true;
     xTaskNotify(panel_task, stop_panel, eSetBits);
     while (!inputs_stopped.load() || !panel_stopped.load()) delay(1);
@@ -330,7 +355,7 @@ void setup() {
     Serial.begin(115200);
     Serial.setTxTimeoutMs(2);
     const auto wake = esp_sleep_get_wakeup_cause();
-    if (wake != ESP_SLEEP_WAKEUP_EXT1) clock_known = false;
+    if (wake != ESP_SLEEP_WAKEUP_EXT1) { clock_known = false; zone = {}; }
     Serial.printf("Reveil=%d EXT1=0x%llx heure_connue=%d\n", int(wake),
                   esp_sleep_get_ext1_wakeup_status(), clock_known);
 
@@ -386,6 +411,27 @@ void loop() {
             last_battery = now;
             battery.sample(analogReadMilliVolts(1));
         }
+#ifndef CACTUS_STUB
+        namespace ble = board::companion;
+        if (ble::active()) {
+            if (const auto sync = ble::poll()) {
+                set_clock(sync->utc);
+                if (clock_known) {
+                    zone = sync->zone;
+                    synchronize = true;
+                    Serial.println("BLE horloge synchronisee");
+                } else ble::close();
+                redraw_pending = true;
+            }
+            if (!ble::active()) redraw_pending = true;
+            static uint32_t last_report = 0;
+            if (ble::active() && clock_known && !synchronize && now - last_report >= 200) {
+                last_report = now;
+                ble::publish(ble::encode(world->dashboard(), battery.millivolts, battery.low,
+                                         time(nullptr), zone.minutes));
+            }
+        }
+#endif
         draw_frame(now);
     } else if (!save_retry.pending() && write_result.load() == WriteResult::idle &&
                !board::audio_status().playing) {

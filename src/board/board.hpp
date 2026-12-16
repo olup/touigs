@@ -7,6 +7,7 @@ namespace board {
 struct Input {
     touig::Senses senses;
     bool cut_power = false;
+    bool connect = false;
 };
 
 struct LoadedSave {

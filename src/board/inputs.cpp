@@ -37,8 +37,7 @@ bool touching = false;
 #endif
 Touch touch;
 
-Button minus_button;
-Button plus_button;
+SideButtons sides;
 Button power_button;
 
 Motion motion;
@@ -153,8 +152,7 @@ bool write_register(uint8_t address, uint8_t reg, uint8_t value) {
 void inputs_begin() {
     for (uint8_t pin : {minus_pin, plus_pin, power_pin}) pinMode(pin, INPUT_PULLUP);
     const uint32_t now = millis();
-    minus_button.begin(digitalRead(minus_pin) == LOW, now);
-    plus_button.begin(digitalRead(plus_pin) == LOW, now);
+    sides.begin(digitalRead(plus_pin) == LOW, digitalRead(minus_pin) == LOW, now);
     power_button.begin(digitalRead(power_pin) == LOW, now);
     pinMode(imu_irq, INPUT);
 
@@ -187,9 +185,11 @@ void inputs_begin() {
 Input read_inputs(uint32_t now) {
     Input input;
     auto& senses = input.senses;
-    senses.mute = minus_button.poll(digitalRead(minus_pin) == LOW, now) == Press::long_press;
-    senses.mute_progress = minus_button.held_ms(now);
-    senses.bag = plus_button.poll(digitalRead(plus_pin) == LOW, now) == Press::down;
+    const auto buttons = sides.poll(digitalRead(plus_pin) == LOW, digitalRead(minus_pin) == LOW, now);
+    senses.mute = buttons.mute;
+    senses.mute_progress = buttons.mute_progress;
+    senses.bag = buttons.bag;
+    input.connect = buttons.connect;
 
     const auto power = power_button.poll(digitalRead(power_pin) == LOW, now);
     senses.rest = power == Press::short_press;

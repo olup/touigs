@@ -20,6 +20,12 @@ Un **point rouge fixe en haut à gauche** indique que la batterie est faible. Br
 
 Si la batterie s’est vidée ou après une coupure complète, Mousse demande où est le soleil. Touchez le symbole du matin, de midi, du soir ou de la nuit. Vous pouvez aussi pencher la boîte pour faire rouler le soleil, puis la garder immobile deux secondes. La durée passée hors tension reste inconnue.
 
+## Connecter la boîte à un téléphone ou un Mac
+
+Ouvrez [Touigs dans Chrome](https://touigs-compagnon.olup.workers.dev) sur Android ou Mac. Réveillez la boîte et relâchez les boutons. Maintenez les **deux boutons extérieurs** pendant trois secondes. Un point bleu et un code apparaissent. Dans les 30 secondes, touchez **Connecter ma boîte**, choisissez **Touigs**, puis entrez les quatre chiffres pour synchroniser l’heure.
+
+La jauge montre l’âge de Mousse. Un cœur s’ajoute pour chaque journée de soin acquise. La pile indique un niveau approximatif. Quand vous avez terminé, touchez **Déconnecter la boîte** pour lui permettre de se rendormir.
+
 ## Une étoile dans le pot
 
 ![Une étoile file vers le pot. Deux yeux apparaissent. Mousse bondit et demande un câlin.](images/rencontre.png)
@@ -58,7 +64,7 @@ Il peut avoir faim après trois jours et soif après quatre jours. Sa pensée ap
 
 ## Les six jeux
 
-Touchez la bulle de Mousse pour accepter une invitation ou choisissez un objet sur un rond bleu dans le sac. Chaque nouveau jeu reste disponible. **PLUS** permet d’arrêter à tout moment. Après une partie, touchez l’icône en bas à gauche dans les cinq secondes pour rejouer. Après trois jeux, Mousse bâille. On peut continuer à jouer. Il retrouve son énergie après trois heures.
+Touchez la bulle de Mousse pour accepter une invitation ou choisissez un objet sur un rond bleu dans le sac. Chaque nouveau jeu reste disponible. **PLUS** permet d’arrêter à tout moment. Pour quitter les bulles ou enlever le plaid tant que Mousse est réveillé, appuyez sur **PLUS**, puis une seconde fois pour refermer le sac. Après une partie, touchez l’icône en bas à gauche dans les cinq secondes pour rejouer. Après trois jeux, Mousse bâille. On peut continuer à jouer. Il retrouve son énergie après trois heures.
 
 ![Les bulles, la bille et les statues](images/jouer.png)
 

@@ -21,6 +21,12 @@ struct Clock {
     uint32_t build_day = 0;          // Fallback calendar day since 1970, never used to age the pet.
 };
 
+struct Dashboard {
+    uint16_t age_days, care_days, next_age, next_care;
+    uint8_t stage;
+    bool muted, asleep, first_cuddle, hungry, thirsty, tired;
+};
+
 struct Senses {
     std::optional<Point> finger;    // Finger on the screen, in 80 x 80 pixels.
     int tilt_x = 0;                 // Gravity, -100 to 100. Positive when the right edge points down.
@@ -28,6 +34,8 @@ struct Senses {
     int motion = 0;                 // 0 to 100. Acceleration without gravity.
     int breath = 0;                 // 0 to 100. Stays 0 without a microphone.
     bool face_down = false;
+    bool companion = false;  // A parent is using the dashboard.
+    bool synchronize = false; // Correct the wall clock without ageing the pet.
     bool bag = false;               // PLUS was just pressed.
     bool mute = false;              // MINUS was just held.
     unsigned mute_progress = 0;     // Time held in milliseconds, capped at 2000.
@@ -60,6 +68,7 @@ public:
     Response update(Clock now, const Senses& senses);
     const Frame& draw(bool low_battery = false);
     Save save() const;
+    Dashboard dashboard() const;
 
 private:
     struct Impl;
