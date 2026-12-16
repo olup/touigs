@@ -58,7 +58,7 @@ public:
 
     // Call at least every 20 ms. Never blocks or allocates after the constructor.
     Response update(Clock now, const Senses& senses);
-    const Frame& draw();
+    const Frame& draw(bool low_battery = false);
     Save save() const;
 
 private:

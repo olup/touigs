@@ -19,7 +19,7 @@ public:
     Cactus();
     Cactus(const Cactus&) = delete;
     Cactus& operator=(const Cactus&) = delete;
-    const Frame& draw(const touig::detail::View& view, unsigned frame);
+    const Frame& draw(const touig::detail::View& view, unsigned frame, bool low_battery = false);
 
 private:
     void render_mesh(Renderer::Object& object, Vector3 position, Vector3 rotation);
@@ -29,6 +29,7 @@ private:
     void fit_scarf(int width);
     void draw_scarf(Vector3 centre, Vector3 rotation, int width, int swing);
     void draw_props(const touig::detail::View& view, unsigned frame, Point mouth, Point rim);
+    void draw_scene(const touig::detail::View& view, unsigned frame);
     void draw_bag(const touig::detail::View& view);
 
     // On the ESP32-S3, Jet clears both buffers with SIMD stores that round addresses down to

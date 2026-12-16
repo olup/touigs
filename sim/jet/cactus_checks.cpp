@@ -2326,6 +2326,21 @@ void check_touig() {
     check_framing();
     touig::World real_world({0, afternoon});
     const Frame awake = real_world.draw();
+    const auto before_alert = real_world.save();
+    const Frame low = real_world.draw(true);
+    int dots = 0;
+    for (int i = 0; i < int(low.size()); ++i) {
+        if (awake[i] == low[i]) continue;
+        ++dots;
+        const int x = i % mousse::size, y = i / mousse::size;
+        expect(x >= 3 && x <= 7 && y >= 3 && y <= 7, "Low battery changed the scene");
+    }
+    expect(dots == 21 && real_world.draw() == awake && real_world.save() == before_alert,
+           "Low battery should only overlay a red dot");
+    Cactus screen;
+    View hidden;
+    hidden.hidden = true;
+    expect(screen.draw(hidden, 0, true) == Frame{}, "Battery lit a hidden screen");
     Senses buttons; buttons.bag = true;
     expect(real_world.update({20, afternoon}, buttons).redraw && real_world.draw() != awake &&
            World::readable(real_world.save()), "World adapter failed to render or save the bag");

@@ -120,10 +120,14 @@ Waveshare. Commence sur USB, batterie débranchée.
    `world9`. En son absence, il cherche d’abord `world8`, puis `world`. Il conserve
    ces clés pour un retour à l’ancien firmware. Si la sauvegarde est illisible, il
    tente une copie de secours et désactive les écritures pour la session.
-6. Avec la batterie branchée, relève `BAT_ADC` et `GPIO1_mV` en série.
-   `BAT_ADC` est le compte ADC brut. `GPIO1_mV` mesure la broche après le
-   pont diviseur. Compare la tension de la broche et celle de la batterie au
-   multimètre avant d'en déduire une tension batterie.
+6. Avec la batterie branchée, relève `BAT_ADC`, `GPIO1_mV`, `BAT_mV` et
+   `faible` en série. Le [schéma Waveshare](https://files.waveshare.com/wiki/ESP32-S3-Touch-LCD-1.54/ESP32-S3-LCD-1.54-Schematic.pdf)
+   indique 200 kΩ pour R27 et 100 kΩ pour R32. On multiplie donc la tension
+   de GPIO1 par trois pour estimer celle de la batterie. À raison d’une
+   mesure par seconde, trois mesures consécutives à 3,55 V ou moins font
+   apparaître un point rouge. Trois mesures à 3,70 V ou plus l’effacent.
+   Ces seuils sont provisoires. Pour les étalonner, comparer au multimètre
+   et mesurer le temps de jeu restant sur batterie seule après l’alerte.
 7. Mesure le courant en batterie seule après stabilisation en veille.
    Vérifie que l'écran et l'ampli restent coupés. Note le courant, la tension
    batterie et les conditions du test.

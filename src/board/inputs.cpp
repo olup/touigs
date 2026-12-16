@@ -179,9 +179,9 @@ void inputs_begin() {
         Wire.beginTransmission(address);
         Serial.printf("  0x%02x: %s\n", address, Wire.endTransmission() == 0 ? "OK" : "sans reponse");
     }
+#endif
     pinMode(1, INPUT);
     analogSetPinAttenuation(1, ADC_11db);
-#endif
 }
 
 Input read_inputs(uint32_t now) {

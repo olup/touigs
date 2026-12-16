@@ -1,4 +1,5 @@
 #include "board/board.hpp"
+#include "board/battery.hpp"
 #include "board/save_retry.hpp"
 
 #include <Arduino.h>
@@ -35,6 +36,7 @@ static_assert(std::is_trivially_copyable_v<Sample>);
 RTC_DATA_ATTR bool clock_known = false;
 std::unique_ptr<touig::World> world;
 board::SaveRetry save_retry;
+board::Battery battery;
 bool redraw_pending = true;
 bool stopping = false;
 bool cut_power = false;
@@ -221,7 +223,7 @@ void draw_frame(uint32_t now) {
 #ifdef CACTUS_DIAG
     const uint32_t start = micros();
 #endif
-    const auto& frame = world->draw();
+    const auto& frame = world->draw(battery.low);
     panel_frame = frame;
 #ifdef CACTUS_DIAG
     draw_timing.add(micros() - start);
@@ -293,14 +295,14 @@ void report(uint32_t now, bool force = false) {
     const auto finger = senses.finger.value_or(mousse::Point{-1, -1});
     const auto audio = board::audio_status();
     const auto battery_raw = analogRead(1);
-    const auto battery_pin_mv = analogReadMilliVolts(1);
+    const auto battery_pin_mv = battery.millivolts / 3;
     Serial.printf("tilt=%d,%d motion=%d/%d bas=%d doigt=%d,%d PLUS=%u MINUS=%u PWR=%u/%u "
-                  "souffle=%d/%d micro_rms=%u micro=%d HP=%d son=%d BAT_ADC=%u GPIO1_mV=%u\n",
+                  "souffle=%d/%d micro_rms=%u micro=%d HP=%d son=%d BAT_ADC=%u GPIO1_mV=%u BAT_mV=%u faible=%d\n",
                   senses.tilt_x, senses.tilt_y, senses.motion, peak_motion, senses.face_down,
                   finger.x, finger.y, bag_events, mute_events, rest_events, power_events,
                   audio.breath, peak_breath, audio.microphone_rms,
                   audio.microphone, audio.speaker, audio.playing,
-                  battery_raw, battery_pin_mv);
+                  battery_raw, battery_pin_mv, battery.millivolts, battery.low);
     Serial.printf("heure_connue=%d heap_interne=%u PSRAM=%u pile_jeu=%u pile_ecran=%u\n",
                   clock_known, heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
                   ESP.getFreePsram(), uxTaskGetStackHighWaterMark(nullptr),
@@ -379,6 +381,11 @@ void loop() {
     const uint32_t now = millis();
     service_save(now);
     if (!stopping) {
+        static uint32_t last_battery = 0;
+        if (now - last_battery >= 1000) {
+            last_battery = now;
+            battery.sample(analogReadMilliVolts(1));
+        }
         draw_frame(now);
     } else if (!save_retry.pending() && write_result.load() == WriteResult::idle &&
                !board::audio_status().playing) {

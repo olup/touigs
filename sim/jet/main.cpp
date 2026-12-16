@@ -513,6 +513,7 @@ public:
             case SDLK_p: view_.weather = view_.weather == Weather::rain ? Weather::clear : Weather::rain; break;
             case SDLK_h: view_.weather = view_.weather == Weather::snow ? Weather::clear : Weather::snow; break;
             case SDLK_u: view_.weather = Weather::partly_cloudy; view_.light = Light::noon; break;
+            case SDLK_l: low_battery_ = !low_battery_; return;
             case SDLK_t:
                 thought_at_ = now;
                 view_.moment = view_.moment == Moment::hunger ? Moment::thirst : Moment::hunger;
@@ -524,14 +525,14 @@ public:
     }
 
     const Frame& draw(touig::World& world, uint32_t now) const {
-        if (!cactus_) return world.draw();
+        if (!cactus_) return world.draw(low_battery_);
         auto v = view_;
         if (has_thought(v)) {
             const auto age = now - thought_at_;
             if (age >= touig::detail::thought_duration) v.moment = touig::detail::Moment::free;
             else v.thought_opacity = touig::detail::thought_opacity(age);
         }
-        return cactus_->draw(v, now / 50);
+        return cactus_->draw(v, now / 50, low_battery_);
     }
 
     bool active() const { return bool(cactus_); }
@@ -540,6 +541,7 @@ private:
     std::unique_ptr<mousse::cactus::Cactus> cactus_;
     touig::detail::View view_;
     uint32_t thought_at_ = 0;
+    bool low_battery_ = false;
 };
 
 std::unique_ptr<touig::World> practice_world(uint32_t now, unsigned stage) {

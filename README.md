@@ -66,6 +66,7 @@ Appuyez sur **G** dans le simulateur pour afficher la première branche.
 Les appuis suivants montrent la première fleur, le bouquet, le fruit puis la pousse.
 Le cycle reprend à la première branche. **N** change la lumière, **P** montre
 la pluie, **H** la neige, **U** le ciel d’été et **T** la bulle de faim ou de soif pendant sept secondes.
+La touche **L** affiche ou masque le point rouge de batterie faible dans le jeu et les aperçus.
 Appuyez sur **R** pour revenir à la partie. Les aperçus laissent la progression intacte.
 
 Compilez le simulateur avec `make build/mousse-panda`.

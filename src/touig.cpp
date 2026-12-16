@@ -1528,7 +1528,9 @@ World::World(Clock now, const Save& saved) : impl_(std::make_unique<Impl>(now, s
 World::~World() = default;
 bool World::readable(const Save& saved) { return detail::decode(saved).has_value(); }
 Response World::update(Clock now, const Senses& s) { return impl_->session.update(now, s); }
-const Frame& World::draw() { return impl_->cactus.draw(impl_->session.view(), impl_->session.frame()); }
+const Frame& World::draw(bool low_battery) {
+    return impl_->cactus.draw(impl_->session.view(), impl_->session.frame(), low_battery);
+}
 Save World::save() const { return impl_->session.save(); }
 
 } // namespace touig

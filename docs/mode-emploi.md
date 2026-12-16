@@ -16,6 +16,8 @@ Mousse est un petit animal en forme de cactus. Il boit à la paille et il adore 
 
 Réveillez la boîte avec PWR ou PLUS. Elle passe en veille après une minute sans geste. En veille, elle garde l’heure.
 
+Un **point rouge fixe en haut à gauche** indique que la batterie est faible. Branchez la boîte pour la recharger. Le point disparaît quand la tension est remontée.
+
 Si la batterie s’est vidée ou après une coupure complète, Mousse demande où est le soleil. Touchez le symbole du matin, de midi, du soir ou de la nuit. Vous pouvez aussi pencher la boîte pour faire rouler le soleil, puis la garder immobile deux secondes. La durée passée hors tension reste inconnue.
 
 ## Une étoile dans le pot
@@ -169,4 +171,4 @@ Pour essayer un jeu, choisissez un âge puis ouvrez le sac avec **M**. À partir
 
 Pour voir toute la croissance, partez de **1**, puis alternez **V** et une caresse quatre fois. Au stade du fruit, faites **D** et une caresse deux fois. Touchez ensuite le fruit. Les touches J, D et W seules ne donnent aucun soin.
 
-Pour les aperçus, **G** fait défiler les stades, **N** la lumière, **P** la pluie, **H** la neige, **U** le ciel d’été, **T** la bulle de faim ou de soif pendant sept secondes. **R** revient au jeu.
+Pour les aperçus, **G** fait défiler les stades, **N** la lumière, **P** la pluie, **H** la neige, **U** le ciel d’été, **T** la bulle de faim ou de soif pendant sept secondes. **L** affiche ou masque le point rouge de batterie faible. **R** revient au jeu.

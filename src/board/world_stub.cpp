@@ -25,7 +25,7 @@ Response World::update(Clock, const Senses& senses) {
     return response;
 }
 
-const Frame& World::draw() {
+const Frame& World::draw(bool) {
     constexpr uint16_t colors[]{0xf800, 0x07e0, 0x001f, 0xffff};
     auto& frame = impl_->frame;
     const auto finger = impl_->finger.value_or(Point{-10, -10});

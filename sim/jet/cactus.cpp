@@ -2024,19 +2024,22 @@ void Cactus::draw_bag(const View& v) {
     }
 }
 
-const Frame& Cactus::draw(const View& v, unsigned frame) {
+const Frame& Cactus::draw(const View& v, unsigned frame, bool low_battery) {
     if (v.off || v.hidden) {
         frame_.fill(0);
         return frame_;
     }
-    if (v.sun) {
-        sun_picker(frame_, v);
-        return frame_;
+    if (v.sun) sun_picker(frame_, v);
+    else if (v.bag_item != Item::none) draw_bag(v);
+    else draw_scene(v, frame);
+
+    if (low_battery) {
+        sprite(frame_, 3, 3, {".111.", "11111", "11111", "11111", ".111."}, {0xe945});
     }
-    if (v.bag_item != Item::none) {
-        draw_bag(v);
-        return frame_;
-    }
+    return frame_;
+}
+
+void Cactus::draw_scene(const View& v, unsigned frame) {
     const auto stage = static_cast<unsigned>(v.growth);
     const auto pose = plant_pose(v, frame);
     const bool night_time = v.light == Light::night;
@@ -2206,7 +2209,6 @@ const Frame& Cactus::draw(const View& v, unsigned frame) {
         else sprite(frame_, 40, 5, {"1..", ".1.", "..1", ".1.", "1.."}, {paper});
     }
     if (!has_thought(v) && !v.asleep && v.light == Light::evening && (v.tired || v.mood == Mood::yawn)) moon(frame_, {67, 12});
-    return frame_;
 }
 
 } // namespace mousse::cactus
