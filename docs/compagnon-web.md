@@ -6,7 +6,7 @@
 
 1. Réveiller la boîte et relâcher les boutons. Maintenir les **deux boutons extérieurs** ensemble pendant trois secondes. Laisser libre le bouton central PWR. Un point bleu et quatre chiffres apparaissent en haut de l’écran.
 2. Dans les 30 secondes, toucher **Connecter ma boîte** et choisir **Touigs**. Entrer le code de l’écran et valider. Le code est renouvelé à chaque ouverture et la boîte se déconnecte après trois échecs. Ce contrôle local ne chiffre pas la liaison Bluetooth. La boîte vérifie séparément la signature du programme avant de l’installer.
-3. La page transmet l’heure UTC, le décalage local et le prochain changement d’heure calculé par le navigateur. Elle vérifie la réponse avant d’afficher le tableau de bord. Reconnecter après un voyage, une batterie totalement vide ou un changement d’heure pour préparer le suivant. L’heure corrigée ne donne pas de journées de soin. Le réglage manuel du soleil reste disponible hors connexion.
+3. La page transmet l’heure UTC, le décalage local et le prochain changement d’heure calculé par le navigateur. Elle vérifie la réponse avant d’afficher le tableau de bord. À l’heure de Paris, la boîte calcule les changements suivants toute seule. Pour les autres calendriers, se reconnecter après le changement pour préparer le suivant. Reconnecter aussi après un voyage ou une batterie totalement vide. L’heure corrigée ne donne pas de journées de soin. Le réglage manuel du soleil reste disponible hors connexion.
 4. Le tableau de bord montre le stade actuel, un conseil et les deux conditions de croissance. Une jauge indique l’âge et un cœur représente une journée de soin. La pile à quatre segments indique une estimation basée sur la tension, avec des seuils provisoires à 3,70 V, 3,85 V et 4,00 V. En charge, la mesure peut être surestimée.
 5. Le tableau de bord relit la boîte toutes les trois secondes et la garde éveillée. Choisir **Déconnecter la boîte** pour économiser la batterie. Le point bleu disparaît à la déconnexion ou après une minute sans échange.
 
@@ -14,7 +14,7 @@
 
 Le site statique se trouve dans `companion/public`. Tester le protocole avec `node companion/test.mjs`, les paquets et les boutons avec `make check-board`, la progression avec `make check-panda`. Pour déployer, lancer `wrangler deploy` depuis `companion`. Seul le répertoire public est servi.
 
-Pour les prochains essais, rendre plus évidente la sortie du plaid et des bulles. Aujourd’hui PLUS quitte l’activité et ouvre le sac, puis un deuxième appui le ferme. Après le coucher, deux caresses rapprochées réveillent Mousse.
+Un appui sur PLUS quitte les bulles ou le plaid sans ouvrir le sac. Après le coucher, deux caresses rapprochées réveillent Mousse.
 
 ## Mises à jour
 

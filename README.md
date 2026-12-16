@@ -1,16 +1,35 @@
 # Touigs
 
-Mousse est un petit animal de poche en forme de cactus. Il boit à la paille,
-a des goûts bien à lui et apprend de nouveaux tours en grandissant. On peut
-s'absenter sans qu'il perde ses progrès.
+Touigs est un petit compagnon de poche à fabriquer avec une **Waveshare ESP32-S3 Touch LCD 1.54**. Son premier habitant, Mousse, est un cactus qui boit à la paille et s’endort quand on le berce. On peut le retrouver après plusieurs jours d’absence sans perdre ses progrès.
 
-[Le petit guide de Mousse en PDF](docs/guide-touigs.pdf) · [Mode d’emploi illustré](docs/mode-emploi.md)
+<table>
+<tr>
+<td width="34%"><img src="docs/images/touigs-sur-la-carte.jpg" alt="Mousse sous la lune sur l’écran du prototype dans son boîtier blanc"></td>
+<td width="66%"><img src="docs/images/matin.png" alt="Mousse avec un ballon, en tenue de fête et endormi sous son plaid"><br><img src="docs/images/jouer.png" alt="Les bulles, la bille et le jeu des statues dans le simulateur"></td>
+</tr>
+</table>
 
-[Carnet de conception illustré](docs/experience-touigs.pdf) · [Proposition de progression sur six mois](docs/experience-touigs.md)
+*Le prototype sur le bureau et six captures du simulateur. La carte et le Mac exécutent le même jeu.*
 
-[Compagnon Bluetooth sur Chrome, Android et Mac](https://touigs-compagnon.olup.workers.dev) · [Connexion et synchronisation](docs/compagnon-web.md)
+## Une visite à Mousse
 
-[Mettre à jour Touigs par Bluetooth](docs/mises-a-jour.md)
+Une goutte dans sa bulle de pensée ? Ouvrez le sac avec **PLUS**, faites défiler les objets verticalement et touchez le verre. Le sac se referme. Penchez la boîte pour que Mousse boive. Vous pouvez aussi lui faire une caresse ou souffler pour lancer des bulles.
+
+Un appui sur **PLUS** suffit pour quitter les bulles ou enlever le plaid quand Mousse est réveillé. S’il dort, passez deux fois le doigt sur son visage pour le réveiller. Un appui court sur **PWR** met la boîte en veille.
+
+![Les cinq stades de Mousse, de la pousse au fruit](docs/images/grandir-v8.png)
+
+Mousse grandit au fil des semaines et des journées où l’on prend soin de lui. Les cinq stades débloquent six mini-jeux et de nouveaux accessoires. [Découvrir les gestes et le sac](docs/mode-emploi.md) · [Feuilleter le guide PDF](docs/guide-touigs.pdf) · [Voir le projet sur The Attic](https://attic.olup.me/projects/touigs)
+
+## Connecter ou mettre à jour la boîte
+
+1. Ouvrez le [compagnon Web](https://touigs-compagnon.olup.workers.dev) dans Chrome sur Android ou Mac. Maintenez les deux boutons extérieurs de la boîte pendant trois secondes.
+2. Choisissez **Connecter ma boîte**, puis **Touigs** et saisissez les quatre chiffres. La page synchronise l’heure et affiche la batterie, la croissance et les journées de soin.
+3. Si une [nouvelle version](https://github.com/olup/touigs/releases/latest) est proposée, touchez **Mettre à jour**. Gardez la boîte alimentée et la page ouverte jusqu’au redémarrage.
+
+La boîte conserve la partie et l’heure après une mise à jour Bluetooth. Une fois synchronisée à l’heure de Paris, elle gère les prochains passages à l’heure d’été et d’hiver, y compris en veille. Après une coupure complète, reconnectez-la ou replacez le soleil à l’écran.
+
+[Première installation USB](#installer-le-jeu-sur-la-waveshare) · [Compagnon Bluetooth](docs/compagnon-web.md) · [Fonctionnement des mises à jour signées](docs/mises-a-jour.md)
 
 ## Jouer sur Mac
 
@@ -41,7 +60,7 @@ retrouver directement le nouveau jeu dans le sac.
 | **S** | Secouez la boîte. Maintenez la touche pour lui donner le tournis. |
 | **F** | Soufflez. Touchez la bougie ou l’écran du jeu des bulles si vous jouez sans souffle. |
 | **C** | Maintenez la touche 30 secondes pour coucher Mousse, écran contre la table. |
-| **M** | Ouvrez ou refermez le sac. En plein jeu, ouvre le sac et range le jeu. |
+| **M** | Quittez les bulles ou le plaid en un appui. Sinon, ouvrez ou refermez le sac. |
 | **K** | Coupez ou rétablissez le son. |
 | **Espace** | Dites au revoir. Appuyez sur **Espace** ou **M** pour réveiller le simulateur. |
 
@@ -63,6 +82,8 @@ partagés et les traces dans `cactus.progress` dans le dossier de données
 Mousse. Les anciennes sauvegardes de `cactus-v1` à `cactus-v8` passent au
 format `cactus-v9` à l’enregistrement. La copie précédente reste dans `cactus.progress.before-v9.N`. Le simulateur verrouille la partie
 et met les fichiers illisibles de côté sous `cactus.progress.bak.N`.
+
+[Carnet de conception illustré](docs/experience-touigs.pdf) · [Proposition de progression sur six mois](docs/experience-touigs.md)
 
 ### Aperçus et vérifications du cactus
 
