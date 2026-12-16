@@ -5,7 +5,15 @@ La [page compagnon](https://touigs-compagnon.olup.workers.dev) prend en charge l
 1. Branchez la boîte si nécessaire. Au moins 3,70 V sont requis. Gardez les deux appareils proches et la page au premier plan.
 2. Sur la boîte réveillée, maintenez les deux boutons extérieurs trois secondes. Choisissez **Connecter ma boîte**, **Touigs**, puis entrez les quatre chiffres.
 3. En bas du tableau de bord, vérifiez la version et choisissez **Mettre à jour**. Un transfert interrompu avant validation peut être relancé depuis le début. Ne coupez pas l’alimentation pendant l’installation.
-4. Après le redémarrage, reconnectez la boîte pour remettre l’heure et vérifier la version et la progression. Pensez à renouveler le code en maintenant les deux boutons. Si Android ne trouve pas la nouvelle fonction après la première installation USB, fermez la page, désactivez et réactivez le Bluetooth du téléphone puis réessayez.
+4. Au redémarrage, la boîte retrouve l’heure et la partie. Vous pouvez la reconnecter pour vérifier la version et la progression. Pensez à renouveler le code en maintenant les deux boutons. Si Android ne trouve pas la nouvelle fonction après la première installation USB, fermez la page, désactivez et réactivez le Bluetooth du téléphone puis réessayez.
+
+## L’heure après la mise à jour
+
+À partir de la version 0.1.2, la boîte sauvegarde le décalage horaire et le prochain changement d’heure à côté de la partie avant une mise à jour. Elle les relit au premier démarrage du nouveau programme, après vérification de la partie. Si l’horloge a perdu son repère, le jeu reprend à la dernière heure enregistrée. Une vraie coupure d’alimentation demande toujours de replacer le soleil ou de synchroniser la boîte.
+
+Les versions 0.1.0 et 0.1.1 enregistraient uniquement l’heure locale. Lors du passage à la 0.1.2, la boîte retrouve le décalage en comparant cette heure à son horloge interne. Si la comparaison échoue, elle conserve l’heure affichée et utilise les règles de Rennes jusqu’à la prochaine synchronisation. En dehors de France, reconnectez-la une fois pour confirmer votre fuseau.
+
+La boîte calcule chaque année les changements d’heure de Paris quand le calendrier transmis par le téléphone correspond à celui de la France métropolitaine. Pour les autres calendriers, elle applique le prochain changement annoncé par le téléphone. La synchronisation suivante fournit le nouveau calendrier.
 
 ## Première installation USB
 

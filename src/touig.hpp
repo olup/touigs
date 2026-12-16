@@ -19,6 +19,7 @@ struct Clock {
     uint32_t ms = 0;                // Monotonic since this start. Wraps after 49 days.
     std::optional<int64_t> local;   // Local wall time in seconds since 1970. Empty when the time is unknown.
     uint32_t build_day = 0;          // Fallback calendar day since 1970, never used to age the pet.
+    int32_t offset_change = 0;     // Local offset delta in seconds, once per clock change.
 };
 
 struct Dashboard {
@@ -63,6 +64,7 @@ public:
 
     // False when the bytes are damaged or come from an unknown version. Empty bytes start a new cactus.
     static bool readable(const Save& saved);
+    static std::optional<int64_t> saved_local(const Save& saved);
 
     // Call at least every 20 ms. Never blocks or allocates after the constructor.
     Response update(Clock now, const Senses& senses);

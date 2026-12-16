@@ -580,7 +580,7 @@ void check_games() {
         if (game == Game::bubbles) abandon.tap({64, 59});
         abandon.bag();
         expect(!abandon.state().packed_balloon, "Quitting a game earned a balloon");
-        expect(abandon.view().game == Game::none && abandon.view().bag_item == Item::water &&
+        expect(abandon.view().game == Game::none && abandon.view().bag_item == (game == Game::bubbles ? Item::none : Item::water) &&
                abandon.state().energy == 2, "Bag did not abandon the game cleanly");
         abandon.reload();
         expect(abandon.view().game == Game::none && abandon.state().energy == 2, "Abandoned game returned after save");
@@ -633,6 +633,8 @@ void check_play_progression() {
                 expect(d.view().game == g, "Game did not start from its toy");
                 d.bag();
                 expect(!d.state().visit_days && !d.state().packed_balloon, "Cancelling awarded care or a balloon");
+                if (g == Game::bubbles) d.bag();
+                expect(toy_game(d.view().bag_item) == g, "Bag lost the cancelled toy");
             }
             d.swipe();
             if (d.view().bag_item == Item::water) break;
@@ -933,7 +935,15 @@ void check_items() {
     Driver from_bag(fixture(Moment::marble));
     from_bag.offer(Item::bubbles);
     expect(from_bag.view().game == Game::bubbles, "Bubble bottle did not start its game");
+    from_bag.tap({40, 40});
+    from_bag.hold(450);
+    expect(from_bag.view().bubble_mask, "No active bubbles before PLUS");
     from_bag.bag();
+    expect(from_bag.view().game == Game::none && !from_bag.view().bubble_mask &&
+           from_bag.view().bag_item == Item::none, "PLUS should dismiss bubbles in one press");
+    from_bag.reload();
+    from_bag.bag();
+    expect(from_bag.view().bag_item == Item::bubbles, "Next PLUS should open the bag");
     from_bag.offer(Item::marble);
     expect(from_bag.view().game == Game::marble && from_bag.view().marble, "Bag marble did not start its game");
     from_bag.bag();
@@ -943,7 +953,8 @@ void check_items() {
     Driver cancel(fixture());
     cancel.offer(Item::blanket);
     cancel.bag();
-    cancel.bag();
+    expect(cancel.view().bag_item == Item::none && !cancel.view().blanket &&
+           cancel.view().item == Item::none, "PLUS should remove the blanket in one press");
     cancel.reload();
     expect(!cancel.view().blanket && !cancel.view().asleep, "Blanket stuck after closing the bag");
     cancel.offer(Item::blanket);
@@ -2233,6 +2244,35 @@ void write_scene(Cactus& cactus, const char* name, const View& view, unsigned ti
     std::fprintf(stderr, "%s\n", name);
 }
 
+void check_dst() {
+    for (const int shift : {3600, -3600}) {
+        // Only 30 real seconds elapse across the gap or repeated hour.
+        const auto start = date + (shift > 0 ? 2 : 3)*hour - 15;
+        auto record = fixture();
+        record.clock.observed_at = 10*day + start % day;
+        record.day_phase = 0;
+        record.cakes = 0;
+        record.last_morning = morning_at(record.clock.observed_at, record.day_phase);
+        record.clock.needs_at.fill(record.clock.observed_at + day);
+        const auto saved = Driver::anchored(record, start);
+        const Clock after{30'000, start + 30 + shift, 0, shift};
+        Session wake(after, saved);
+        Session live({0, start}, saved);
+        live.update(after, {});
+        for (auto* session : {&live, &wake}) {
+            const auto& d = session->state();
+            expect(!session->view().sun && d.clock.observed_at == record.clock.observed_at + 30 &&
+                   d.clock.last_system_at == *after.local && d.cakes == 0 &&
+                   d.visit_days == record.visit_days, "DST changed age, refills or care");
+            expect((d.clock.observed_at + d.day_phase) % day == *after.local % day,
+                   "Morning did not follow local time");
+            Session again({0, *after.local + 1}, session->save());
+            expect(again.state().clock.observed_at == record.clock.observed_at + 31,
+                   "Offset jump counted twice");
+        }
+    }
+}
+
 void check_ble_sync() {
     Senses parent;
     parent.companion = parent.synchronize = true;
@@ -2240,6 +2280,7 @@ void check_ble_sync() {
     const auto response = fresh.update({20,afternoon},parent);
     expect(response.save && fresh.dashboard().first_cuddle && fresh.dashboard().age_days == 0,
            "Pairing must not skip the first cuddle");
+    expect(World::saved_local(fresh.save()) == afternoon, "OTA lost the synchronized clock");
     const auto first = decode(fresh.save());
     expect(first && !first->approximate && first->clock.last_system_at == afternoon,
            "BLE must replace the sun picker with a precise clock");
@@ -2338,6 +2379,7 @@ void check_touig() {
     // Exercise the same cold start as --life before any draw initializes Jet.
     check_life();
     check_ble_sync();
+    check_dst();
     check_arrival();
     check_care_cycle();
     touig_seasons();

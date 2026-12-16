@@ -18,15 +18,17 @@ Un appui court sur **PWR** met la boîte en veille profonde. Elle s’endort aus
 
 Un **point rouge fixe en haut à gauche** indique que la batterie est faible. Branchez la boîte pour la recharger. Le point disparaît quand la tension est remontée.
 
-Après une coupure complète, une batterie vide ou l’installation d’une mise à jour, Mousse peut demander où est le soleil. Touchez le symbole du matin, de midi, du soir ou de la nuit. Vous pouvez aussi pencher la boîte pour faire rouler le soleil, puis la garder immobile deux secondes. La durée passée hors tension reste inconnue.
+Après une coupure complète ou une batterie vide, Mousse demande où est le soleil. Touchez le symbole du matin, de midi, du soir ou de la nuit. Vous pouvez aussi pencher la boîte pour faire rouler le soleil, puis la garder immobile deux secondes. La durée passée hors tension reste inconnue.
 
 ## Connecter la boîte à un téléphone ou un Mac
 
 Ouvrez [Touigs dans Chrome](https://touigs-compagnon.olup.workers.dev) sur Android ou Mac. Réveillez la boîte et relâchez les boutons. Maintenez les **deux boutons extérieurs** pendant trois secondes. Un point bleu et un code apparaissent. Dans les 30 secondes, touchez **Connecter ma boîte**, choisissez **Touigs**, puis entrez les quatre chiffres pour synchroniser l’heure.
 
+Une fois la boîte synchronisée à l’heure de Paris, elle passe toute seule à l’heure d’été et à l’heure d’hiver, même en veille. Si vous voyagez, reconnectez-la pour adopter l’heure du téléphone.
+
 La jauge montre l’âge de Mousse. Un cœur s’ajoute pour chaque journée de soin acquise. La pile indique un niveau approximatif. Quand vous avez terminé, touchez **Déconnecter la boîte** pour lui permettre de se rendormir.
 
-Si une nouvelle version est disponible, choisissez **Mettre à jour** en bas de la page. Gardez la boîte près du téléphone et la page ouverte. Reconnectez-vous après le redémarrage pour vérifier la version et retrouver votre partie. [Mode d’emploi des mises à jour](mises-a-jour.md).
+Si une nouvelle version est disponible, choisissez **Mettre à jour** en bas de la page. Gardez la boîte près du téléphone et la page ouverte. Après une mise à jour Bluetooth, le jeu reprend avec l’heure et la partie sauvegardées. Vous pouvez vous reconnecter pour vérifier la version. [Mode d’emploi des mises à jour](mises-a-jour.md).
 
 ## Une étoile dans le pot
 
@@ -66,7 +68,7 @@ Il peut avoir faim après trois jours et soif après quatre jours. Sa pensée ap
 
 ## Les six jeux
 
-Touchez la bulle de Mousse pour accepter une invitation ou choisissez un objet sur un rond bleu dans le sac. Chaque nouveau jeu reste disponible. **PLUS** permet d’arrêter à tout moment. Pour quitter les bulles ou enlever le plaid tant que Mousse est réveillé, appuyez sur **PLUS**, puis une seconde fois pour refermer le sac. Après une partie, touchez l’icône en bas à gauche dans les cinq secondes pour rejouer. Après trois jeux, Mousse bâille. On peut continuer à jouer. Il retrouve son énergie après trois heures.
+Touchez la bulle de Mousse pour accepter une invitation ou choisissez un objet sur un rond bleu dans le sac. Chaque nouveau jeu reste disponible. **PLUS** permet d’arrêter à tout moment. Pour quitter les bulles ou enlever le plaid tant que Mousse est réveillé, appuyez **une fois sur PLUS**. Vous revenez directement à Mousse. Un nouvel appui ouvre le sac. Après une partie, touchez l’icône en bas à gauche dans les cinq secondes pour rejouer. Après trois jeux, Mousse bâille. On peut continuer à jouer. Il retrouve son énergie après trois heures.
 
 ![Les bulles, la bille et les statues](images/jouer.png)
 
@@ -159,7 +161,7 @@ Le fruit mûrit sur trois journées de soin, celle de la transformation comprise
 
 ## Sur Mac
 
-`make cactus` ouvre la partie sauvegardée. Glissez à la souris pour caresser Mousse ou parcourir le sac. Les flèches inclinent la boîte. **M** ouvre ou ferme le sac, **S** secoue, **F** souffle, **C** maintenu cache l’écran, **K** coupe ou rétablit le son. **Espace** met en veille. **Espace** ou **M** réveillent. **Échap** quitte le simulateur.
+`make cactus` ouvre la partie sauvegardée. Glissez à la souris pour caresser Mousse ou parcourir le sac. Les flèches inclinent la boîte. **M** quitte les bulles ou le plaid en un appui et, autrement, ouvre ou ferme le sac, **S** secoue, **F** souffle, **C** maintenu cache l’écran, **K** coupe ou rétablit le son. **Espace** met en veille. **Espace** ou **M** réveillent. **Échap** quitte le simulateur.
 
 ### Essayer six mois en quelques minutes
 

@@ -4,6 +4,7 @@
 #include "board/update.hpp"
 #include "board/save_retry.hpp"
 #include "board/sleep_clock.hpp"
+#include "board/ota_clock.hpp"
 
 #include <Arduino.h>
 #include <esp_heap_caps.h>
@@ -95,7 +96,10 @@ int peak_motion = 0;
 touig::Clock clock_at(uint32_t ms) {
     touig::Clock clock{ms, {}, TOUIG_BUILD_DAY};
     timeval time{};
-    if (clock_known && gettimeofday(&time, nullptr) == 0) clock.local = int64_t(time.tv_sec) + zone.minutes * 60;
+    if (clock_known && gettimeofday(&time, nullptr) == 0) {
+        clock.offset_change = board::advance_zone(zone, time.tv_sec);
+        clock.local = int64_t(time.tv_sec) + zone.minutes * 60;
+    }
     return clock;
 }
 
@@ -281,11 +285,6 @@ void update_world(const Sample& sample) {
         redraw_pending = true;
     }
     senses.companion = board::companion::active();
-    if (clock_known && zone.transition && time(nullptr) >= zone.transition) {
-        zone.minutes = zone.next_minutes;
-        zone.transition = 0;
-        synchronize = true;
-    }
     senses.synchronize = synchronize;
     synchronize = false;
 #endif
@@ -368,9 +367,6 @@ void setup() {
         if (*resumed == rtc) clock_known = true;
         else set_clock(*resumed);
     }
-    Serial.printf("Reveil=%d EXT1=0x%llx heure_connue=%d\n", int(wake),
-                  esp_sleep_get_ext1_wakeup_status(), clock_known);
-
     board::inputs_begin();
     board::display_begin();
     board::audio_begin();
@@ -380,7 +376,17 @@ void setup() {
     save_retry = board::SaveRetry(storage_ok);
 #ifndef CACTUS_STUB
     const bool trial = board::update::pending_boot();
-    if (trial && (!storage_ok || !board::checkpoint(bytes,true))) board::update::confirm_boot(false);
+    if (trial) {
+        if (!storage_ok || !board::checkpoint(bytes,true)) board::update::confirm_boot(false);
+        const auto local = touig::World::saved_local(bytes);
+        const int64_t current = time(nullptr);
+        if (const auto resumed = board::after_update(esp_reset_reason() == ESP_RST_SW,
+                                                     local.value_or(0), current, board::load_ota_clock())) {
+            zone = resumed->zone;
+            if (resumed->utc == current) clock_known = true;
+            else set_clock(resumed->utc);
+        }
+    }
 #ifdef TOUIG_BOOTSTRAP
     Serial.println("Touigs-154S3-USB");
 #else
@@ -389,6 +395,8 @@ void setup() {
     Serial.println("Touigs-154S3-" TOUIG_STR(TOUIG_RELEASE));
 #endif
 #endif
+    Serial.printf("Reveil=%d EXT1=0x%llx heure_connue=%d\n", int(wake),
+                  esp_sleep_get_ext1_wakeup_status(), clock_known);
     const auto internal_before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     const auto psram_before = ESP.getFreePsram();
     if (psramFound()) {
@@ -456,10 +464,12 @@ void loop() {
                 redraw_pending = true;
             }
             if (!ble::active()) redraw_pending = true;
-            if (ble::active() && board::update::ready() && write_result.load() == WriteResult::idle &&
+            if (ble::active() && !synchronize && board::update::ready() && write_result.load() == WriteResult::idle &&
                 !save_retry.pending() && !panel_busy.load()) {
                 const auto snapshot = world->save();
-                const bool saved = storage_ok && board::checkpoint(snapshot,false) && board::store(snapshot);
+                const auto local = touig::World::saved_local(snapshot);
+                const bool saved = storage_ok && clock_known && local && board::checkpoint(snapshot,false) &&
+                    board::store(snapshot) && board::store_ota_clock(board::OtaClock::capture(*local, zone));
                 board::update::install(battery.millivolts,saved);
             }
             static uint32_t last_report = 0;

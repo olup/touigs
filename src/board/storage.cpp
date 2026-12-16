@@ -1,4 +1,5 @@
 #include "board.hpp"
+#include "ota_clock.hpp"
 
 #include <Arduino.h>
 #include <nvs.h>
@@ -52,6 +53,24 @@ LoadedSave read_error(esp_err_t error) {
 }
 
 } // namespace
+
+OtaClock load_ota_clock() {
+    const Storage storage(NVS_READONLY);
+    OtaClock clock{};
+    size_t size = sizeof(clock);
+    if (storage.result != ESP_OK || nvs_get_blob(storage.handle, "ota_clock1", &clock, &size) != ESP_OK ||
+        size != sizeof(clock)) return {};
+    return clock;
+}
+
+bool store_ota_clock(const OtaClock& clock) {
+    const Storage storage(NVS_READWRITE);
+    if (storage.result != ESP_OK || nvs_set_blob(storage.handle, "ota_clock1", &clock, sizeof(clock)) != ESP_OK ||
+        nvs_commit(storage.handle) != ESP_OK) return false;
+    const auto copy = load_ota_clock();
+    return copy.local == clock.local && copy.transition == clock.transition &&
+           copy.minutes == clock.minutes && copy.next_minutes == clock.next_minutes;
+}
 
 LoadedSave load() {
     using State = LoadedSave::State;

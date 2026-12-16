@@ -32,7 +32,7 @@ Chaque capteur porte un verbe, et ce verbe veut toujours dire la même chose.
 | **Bercer** | Accéléromètre | Il bâille, puis s'endort | Il sourit en dormant | Flèches en alternance |
 | **Souffler** | Micro | Il plisse les yeux, ce qui est léger s'envole | La couverture ondule | F |
 | **Cacher**, écran contre la table | Accéléromètre | Dodo après 30 s | Rien | C maintenu |
-| **Ouvrir le sac** | PLUS | Le sac | Le sac, couverture seule | M |
+| **Ouvrir le sac** | PLUS | Quitte d’abord les bulles ou le plaid, sinon ouvre le sac | Le sac, couverture seule | M |
 | **Couper le son** | MINUS, appui long | Petit bandeau | Pareil | K |
 | **Dire au revoir** | PWR | Il ferme les yeux, l'écran s'éteint | Pareil | Espace |
 
@@ -106,8 +106,7 @@ Le hasard vient d'une graine sauvegardée, pour des tests reproductibles.
 
 ### Quand la boîte ne connaît pas l'heure
 
-Aucune puce d'horloge n'est documentée sur la carte, et une extinction complète
-sur batterie efface l'heure. En veille, l'heure continue.
+L’horloge interne continue en veille. Le jeu retrouve aussi l’heure après une mise à jour Bluetooth. Après synchronisation à l’heure de Paris, les changements d’heure décalent la lumière et le prochain matin. La croissance, le sommeil et les besoins suivent la durée réellement écoulée. Une extinction complète sur batterie efface l’heure.
 
 À la première mise en route ou après une coupure, Mousse demande **où est le
 soleil**. On penche la boîte pour le faire rouler dans le ciel, entre matin,

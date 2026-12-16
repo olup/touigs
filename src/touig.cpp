@@ -76,6 +76,10 @@ Session::Session(Clock now, const Save& saved) : ms_(now.ms), local_(known(now))
     const auto restored = decode(saved);
     if (!saved.empty() && restored) {
         data_ = *restored;
+        if (local_ && now.offset_change) {
+            shift_clock(now.offset_change);
+            startup_save_ = true;
+        }
     } else {
         data_.clock.needs_at = {3 * day, 4 * day, 30 * hour};
         data_.clock.last_system_at = local_.value_or(0);
@@ -101,7 +105,7 @@ Session::Session(Clock now, const Save& saved) : ms_(now.ms), local_(known(now))
     Seconds absence = 0;
     if (local_) {
         if (data_.first_cuddle) data_.clock.last_system_at = *local_;
-        startup_save_ = mousse::cactus::advance_clock(*local_, data_.clock.last_system_at, data_.clock.observed_at);
+        startup_save_ |= mousse::cactus::advance_clock(*local_, data_.clock.last_system_at, data_.clock.observed_at);
         weather(*local_);
         refill();
         absence = time() - data_.last_visit;
@@ -1108,6 +1112,18 @@ void Session::place_sun(const Signals& in, const Senses& senses) {
     response_.set_clock = local_;
 }
 
+void Session::shift_clock(int32_t seconds) {
+    // Move the wall-clock baseline, never age the pet by the DST jump.
+    // If the phase wraps, renumber its relative days without minting a refill.
+    data_.clock.last_system_at += seconds;
+    const Seconds phase = Seconds(data_.day_phase) + seconds;
+    const Seconds wrap = (phase + day) / day - 1;
+    data_.day_phase = uint32_t(phase - wrap * day);
+    if (data_.last_visit_day >= 0) data_.last_visit_day = std::max<Seconds>(-1, data_.last_visit_day - wrap);
+    if (data_.gesture_day >= 0) data_.gesture_day = std::max<Seconds>(-1, data_.gesture_day - wrap);
+    data_.last_morning = std::max<Seconds>(-1, data_.last_morning - wrap);
+}
+
 void Session::anchor_clock(Seconds local, bool approximate) {
     const bool starting = placing_sun_;
     local_ = local;
@@ -1176,6 +1192,10 @@ Response Session::update(Clock now, const Senses& s) {
     fresh_ = startup_save_ = false;
     if (s.companion) data_.last_input = tick();
     if (s.synchronize && known(now)) anchor_clock(*now.local, false);
+    else if (now.offset_change && known(now) && !placing_sun_) {
+        shift_clock(now.offset_change);
+        response_.save = response_.redraw = true;
+    }
     if (const auto local = known(now); local && !placing_sun_) {
         local_ = local;
         if (data_.first_cuddle) data_.clock.last_system_at = *local;
@@ -1256,7 +1276,10 @@ Response Session::update(Clock now, const Senses& s) {
         if (s.bag) {
             hint_at_.reset();
             if (data_.bag_item != Item::none) data_.bag_item = Item::none;
-            else if (data_.activity.game != Game::none || data_.activity.item != Item::none) {
+            else if (data_.activity.game == Game::bubbles || data_.activity.item == Item::blanket) {
+                decline();
+                gestures_.begin_activity();
+            } else if (data_.activity.game != Game::none || data_.activity.item != Item::none) {
                 decline();
                 data_.bag_item = awake() ? data_.last_item : Item::blanket;
             } else {
@@ -1286,7 +1309,7 @@ Response Session::update(Clock now, const Senses& s) {
         }
         if (in.release) activity_press_ = false;
         const bool active = data_.activity.game != Game::none || data_.activity.item != Item::none;
-        if (data_.bag_item == Item::none && (!active || data_.activity.started != tick())) {
+        if (!s.bag && data_.bag_item == Item::none && (!active || data_.activity.started != tick())) {
             gesture(in);
             if (awake() && data_.activity.game != Game::none && !hidden_) game(in, s, dt);
             if (data_.activity.item != Item::none && !hidden_) object(in, dt);
@@ -1536,6 +1559,12 @@ struct World::Impl {
 World::World(Clock now, const Save& saved) : impl_(std::make_unique<Impl>(now, saved)) {}
 World::~World() = default;
 bool World::readable(const Save& saved) { return detail::decode(saved).has_value(); }
+
+std::optional<int64_t> World::saved_local(const Save& saved) {
+    const auto data = detail::decode(saved);
+    if (!data || data->approximate || !data->has_date) return {};
+    return data->clock.last_system_at;
+}
 Response World::update(Clock now, const Senses& s) { return impl_->session.update(now, s); }
 const Frame& World::draw(bool low_battery) {
     return impl_->cactus.draw(impl_->session.view(), impl_->session.frame(), low_battery);
