@@ -14,11 +14,11 @@ Mousse est un petit animal en forme de cactus. Il boit à la paille et il adore 
 | PLUS | Ouvrir ou fermer le sac, quitter un jeu | |
 | MINUS | | Couper ou remettre le son |
 
-Réveillez la boîte avec PWR ou PLUS. Elle passe en veille après une minute sans geste. En veille, elle garde l’heure.
+Un appui court sur **PWR** met la boîte en veille profonde. Elle s’endort aussi après une minute sans geste. Réveillez-la avec **PWR** ou **PLUS**. Si vous avez déjà réglé l’heure, elle continue de tourner pendant la veille et Mousse revient directement à l’écran.
 
 Un **point rouge fixe en haut à gauche** indique que la batterie est faible. Branchez la boîte pour la recharger. Le point disparaît quand la tension est remontée.
 
-Si la batterie s’est vidée ou après une coupure complète, Mousse demande où est le soleil. Touchez le symbole du matin, de midi, du soir ou de la nuit. Vous pouvez aussi pencher la boîte pour faire rouler le soleil, puis la garder immobile deux secondes. La durée passée hors tension reste inconnue.
+Après une coupure complète, une batterie vide ou l’installation d’une mise à jour, Mousse peut demander où est le soleil. Touchez le symbole du matin, de midi, du soir ou de la nuit. Vous pouvez aussi pencher la boîte pour faire rouler le soleil, puis la garder immobile deux secondes. La durée passée hors tension reste inconnue.
 
 ## Connecter la boîte à un téléphone ou un Mac
 
@@ -70,7 +70,7 @@ Touchez la bulle de Mousse pour accepter une invitation ou choisissez un objet s
 
 ![Les bulles, la bille et les statues](images/jouer.png)
 
-**Pousse · Bulles.** Soufflez ou touchez l’écran. Éclatez la grosse bulle étoilée. Les petites restent jouables pendant leur envol.
+**Pousse · Bulles.** Attendez la fin de la mélodie. Soufflez une seconde à quelques centimètres de l’un des deux coins du côté des boutons. Vous pouvez aussi toucher l’écran pour lancer les bulles. Éclatez la grosse bulle étoilée. Les petites restent jouables pendant leur envol.
 
 **Branche · Bille.** Penchez la boîte pour ramener la bille dans le cercle devant le pot. Trois échanges suffisent. Si vous avez du mal, le bord vous aide à renvoyer la bille.
 

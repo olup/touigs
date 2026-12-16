@@ -1283,6 +1283,19 @@ void check_time_and_saves() {
     Driver after_cut(std::nullopt, encode(cold));
     after_cut.hold(5'000);
     expect(after_cut.view().sun, "Sun picker accepted before the child tilted");
+
+    Driver bedtime(std::nullopt, encode(cold));
+    bedtime.tap({30, 24});
+    expect(bedtime.local == date + 13 * hour, "Manual clock missing before sleep");
+    bedtime.rest();
+    expect(bedtime.result.sleep, "PWR failed to request deep sleep");
+    const auto saved = bedtime.play->save();
+    Driver resumed(*bedtime.local + 90, saved);
+    expect(!resumed.view().sun && resumed.state().approximate &&
+           resumed.state().clock.observed_at == bedtime.state().clock.observed_at + 90,
+           "A timed wake must skip the sun picker and count the sleep once");
+    Driver unpowered(std::nullopt, saved);
+    expect(unpowered.view().sun, "A save alone cannot recover the time after power loss");
     Senses noon;
     noon.tilt_x = -24;
     after_cut.hold(2'100, noon);

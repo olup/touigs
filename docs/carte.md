@@ -103,7 +103,13 @@ Waveshare. Commence sur USB, batterie débranchée.
    sur PWR et laisse l'écran s'éteindre. Réveille la carte avec PLUS. Le
    moniteur doit indiquer EXT1 avec le masque `0x10`. Recommence avec PWR
    et attends le masque `0x20`. L'heure et l'état sauvegardé doivent survivre
-   aux deux réveils. Si la série disparaît en veille, rouvre le port USB au
+   aux deux réveils. Avec le firmware de diffusion, vérifie sur le port USB
+   que `heure_connue=1` et que `utc` a avancé de la durée de la veille. Ignore
+   cette valeur tant que l'heure est inconnue. Après un réglage manuel, elle
+   correspond à l'heure locale approximative choisie avec le soleil.
+   Les pics sur cinq secondes `micro_pic` et `souffle_pic` indiquent le niveau
+   du micro et le souffle détecté. Aucun son n'est transmis par USB.
+   Si la série disparaît en veille, rouvre le port USB au
    réveil. Vérifie aussi la veille automatique après environ une minute
    d'inactivité.
 4. Branche la batterie compatible et débranche l'USB. Répète veille et

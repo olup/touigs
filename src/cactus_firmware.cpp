@@ -3,10 +3,12 @@
 #include "board/companion.hpp"
 #include "board/update.hpp"
 #include "board/save_retry.hpp"
+#include "board/sleep_clock.hpp"
 
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 #include <soc/soc_memory_types.h>
 #include <sys/time.h>
 
@@ -35,8 +37,9 @@ struct Sample {
 };
 static_assert(std::is_trivially_copyable_v<Sample>);
 
-RTC_DATA_ATTR bool clock_known = false;
-RTC_DATA_ATTR board::companion::Zone zone{};
+RTC_DATA_ATTR board::SleepClock sleep_clock{};
+bool clock_known = false;
+board::companion::Zone zone{};
 bool synchronize = false;
 bool storage_ok = false;
 std::unique_ptr<touig::World> world;
@@ -345,7 +348,9 @@ void shut_down() {
     while (!inputs_stopped.load() || !panel_stopped.load()) delay(1);
     board::audio_off();
     board::inputs_off();
-    if (cut_power) clock_known = false;
+    // A long PWR press can still lead to deep sleep when USB powers the board.
+    // Only the next boot can tell whether the RTC actually lost power.
+    sleep_clock = {clock_known ? int64_t(time(nullptr)) : 0, zone};
     board::sleep(cut_power);
 }
 
@@ -357,7 +362,12 @@ void setup() {
     Serial.begin(115200);
     Serial.setTxTimeoutMs(2);
     const auto wake = esp_sleep_get_wakeup_cause();
-    if (wake != ESP_SLEEP_WAKEUP_EXT1) { clock_known = false; zone = {}; }
+    const int64_t rtc = time(nullptr);
+    if (const auto resumed = sleep_clock.resume(esp_reset_reason() == ESP_RST_DEEPSLEEP, rtc)) {
+        zone = sleep_clock.zone;
+        if (*resumed == rtc) clock_known = true;
+        else set_clock(*resumed);
+    }
     Serial.printf("Reveil=%d EXT1=0x%llx heure_connue=%d\n", int(wake),
                   esp_sleep_get_ext1_wakeup_status(), clock_known);
 
@@ -460,6 +470,22 @@ void loop() {
             }
         }
 #endif
+        // Numeric diagnostics only, no audio samples leave the device.
+        if (Serial) {
+            static uint32_t last_health = 0;
+            static unsigned peak_rms = 0;
+            static int peak_wind = 0;
+            const auto sound = board::audio_status();
+            peak_rms = std::max(peak_rms, sound.microphone_rms);
+            peak_wind = std::max(peak_wind, sound.breath);
+            if (now - last_health >= 5000) {
+                Serial.printf("jeu=0x%x reveil=%d heure_connue=%d utc=%ld micro_pic=%u souffle_pic=%d\n",
+                              unsigned(board::update::version), int(esp_sleep_get_wakeup_cause()), clock_known, long(time(nullptr)), peak_rms, peak_wind);
+                last_health = now;
+                peak_rms = 0;
+                peak_wind = 0;
+            }
+        }
         draw_frame(now);
     } else if (!save_retry.pending() && write_result.load() == WriteResult::idle &&
                !board::audio_status().playing) {
