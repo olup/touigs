@@ -1,5 +1,7 @@
 # Touigs • Le petit guide de Mousse
 
+[English version](playing.md)
+
 ![Mousse au matin, à la fête et au coucher](images/matin.png)
 
 Mousse est un petit animal en forme de cactus. Il boit à la paille et il adore se cacher. On peut passer dix secondes comme trois minutes avec lui. Même après de longues pauses, il garde ses progrès.

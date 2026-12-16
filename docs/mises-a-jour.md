@@ -1,5 +1,7 @@
 # Mettre à jour Touigs
 
+[English version](updates.md)
+
 La [page compagnon](https://touigs-compagnon.olup.workers.dev) prend en charge les mises à jour Bluetooth sur Chrome, sur Android et Mac, pour la Waveshare ESP32-S3-Touch-LCD-1.54. La boîte n’a pas besoin de connaître le Wi-Fi. Le téléphone a besoin d’Internet pour télécharger la version publiée.
 
 1. Branchez la boîte si nécessaire. Au moins 3,70 V sont requis. Gardez les deux appareils proches et la page au premier plan.

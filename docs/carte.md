@@ -1,5 +1,7 @@
 # Mettre en service la Waveshare ESP32-S3-Touch-LCD-1.54
 
+[English version](hardware.md)
+
 Prépare un câble USB de données. Pour les essais d'alimentation, utilise une
 batterie compatible et vérifie la polarité du connecteur dans la notice
 Waveshare. Commence sur USB, batterie débranchée.
