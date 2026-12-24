@@ -8,6 +8,8 @@ Ce document décrit les règles de la version jouable avec les sauvegardes `cact
 [design-cactus.md](design-cactus.md) quand les deux se contredisent. Les durées
 et les seuils sont des valeurs de départ, à régler sur la carte avec un enfant.
 
+Nous avons peint à la main les trois boutons du haut de notre prototype. Face à l’écran, le bouton 🔴 **rouge** (MINUS / BOOT) est à gauche, le 🔵 **bleu** (PWR) au milieu et le 🟢 **vert** (PLUS) à droite. Les positions sont les mêmes sur une boîte sans peinture.
+
 ## Cinq principes
 
 1. **Un geste, une réponse.** Mousse réagit en moins de 150 ms, même pour
@@ -32,9 +34,9 @@ Chaque capteur porte un verbe, et ce verbe veut toujours dire la même chose.
 | **Bercer** | Accéléromètre | Il bâille, puis s'endort | Il sourit en dormant | Flèches en alternance |
 | **Souffler** | Micro | Il plisse les yeux, ce qui est léger s'envole | La couverture ondule | F |
 | **Cacher**, écran contre la table | Accéléromètre | Dodo après 30 s | Rien | C maintenu |
-| **Ouvrir le sac** | PLUS | Quitte d’abord les bulles ou le plaid, sinon ouvre le sac | Le sac, couverture seule | M |
-| **Couper le son** | MINUS, appui long | Petit bandeau | Pareil | K |
-| **Dire au revoir** | PWR | Il ferme les yeux, l'écran s'éteint | Pareil | Espace |
+| **Ouvrir le sac** | 🟢 Vert · PLUS | Quitte d’abord les bulles ou le plaid, sinon ouvre le sac | Le sac, couverture seule | M |
+| **Couper le son** | 🔴 Rouge · MINUS, 2 s | Petit bandeau | Pareil | K |
+| **Dire au revoir** | 🔵 Bleu · PWR | Il ferme les yeux, l'écran s'éteint | Pareil | Espace |
 
 Reconnaissance, à partir d'une mesure au moins toutes les 20 ms :
 
@@ -63,7 +65,7 @@ bruyant ou absent.
 
 Une étoile filante tombe dans le pot. Deux yeux apparaissent et un chevron invite à toucher l’écran. Un toucher précoce est retenu jusqu’à l’apparition des yeux. Mousse bondit, son nom apparaît, puis le décor retrouve la lumière et la météo du moment. Le premier cœur invite à une caresse. Elle compte comme un soin et ouvre l’invitation aux bulles.
 
-La rencontre commence après le réglage du soleil si l’heure manque. La veille avant le premier toucher conserve la surprise et suspend le temps de jeu. PLUS permet de passer directement au sac. Dès que Mousse est apparu ou que le sac a été ouvert, le jeu enregistre la rencontre. Un nouveau réglage de l’heure ne la rejoue pas.
+La rencontre commence après le réglage du soleil si l’heure manque. La veille avant le premier toucher conserve la surprise et suspend le temps de jeu. Le bouton vert permet de passer directement au sac. Dès que Mousse est apparu ou que le sac a été ouvert, le jeu enregistre la rencontre. Un nouveau réglage de l’heure ne la rejoue pas.
 
 ## Le rythme d'une visite
 
@@ -244,8 +246,8 @@ notes. Quatre petites mélodies marquent aussi les évolutions, avec une note de
 
 - 10 images par seconde au moins, et une réponse au geste en moins de 150 ms.
 - Après 60 s sans geste, il bâille, puis la carte passe en **veille profonde en
-  gardant l'alimentation**, pour que l'heure continue. PWR ou PLUS réveille.
-- PWR maintenu 2 s coupe vraiment l'alimentation.
+  gardant l'alimentation**, pour que l'heure continue. Les boutons bleu et vert permettent le réveil.
+- Sur batterie, maintenir le bouton bleu 2 s coupe l’alimentation.
 - La sauvegarde précède toujours la veille. Après cinq échecs, la carte s'endort
   quand même.
 - L'autonomie en veille reste à mesurer.

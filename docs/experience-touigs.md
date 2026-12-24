@@ -71,7 +71,7 @@ Le matin de Noël, que peut-elle découvrir seule avant de poser la boîte pour 
 | --- | --- | --- |
 | 0 à 10 s | Il ouvre les yeux et suit le doigt. S’il attend, il frotte sa joue. | Une caresse répond à son envie de tendresse. Un cœur monte et la journée compte déjà. |
 | 10 à 40 s | Quand le câlin est fini, une bulle monte. Elle en appelle une autre, étoilée. | Toucher l’invitation, souffler ou tapoter, puis toucher la bulle étoilée. |
-| 40 à 90 s | Si elle finit le jeu, il rattrape un ballon et le range côté PLUS. | Ouvrir le sac sur le cadeau. Le donner ou le garder. |
+| 40 à 90 s | Si elle finit le jeu, il rattrape un ballon et le range du côté du bouton vert. | Ouvrir le sac sur le cadeau. Le donner ou le garder. |
 | 2 à 5 min | Le ballon flotte. Mousse rit si on le touche. | Incliner, souffler, essayer les chatouilles ou fermer la boîte. |
 | 5 à 15 min | S’il reste éveillé, il reprend son souffle puis joue librement. | Essayer la bille, une baie ou un coucher. On peut tout remettre à plus tard. |
 
@@ -163,7 +163,7 @@ Je simplifierais la première proposition. Un gâteau chaque matin, un ballon pa
 
 ### Gagner sans prolonger la séance
 
-Un échange de bille, une bulle éclatée, un pas de l’escargot ou un coucou suffit à satisfaire l’envie de jouer. La partie complète ouvre le droit au ballon. Un coucou improvisé hors invitation reste une blague libre. Quitter avec PLUS range le jeu et conserve les progrès acquis.
+Un échange de bille, une bulle éclatée, un pas de l’escargot ou un coucou suffit à satisfaire l’envie de jouer. La partie complète ouvre le droit au ballon. Un coucou improvisé hors invitation reste une blague libre. Quitter avec le bouton vert range le jeu et conserve les progrès acquis.
 
 L’aide arrive dans l’action. Après plusieurs ratés à la bille, le bord la renvoie vers le pot. Aux statues, l’escargot rentre dans sa coquille et ressort au même endroit. Mousse peut mimer le geste pour une seconde tentative. Une action au souffle a toujours une solution tactile.
 
@@ -240,7 +240,7 @@ Hypothèse simple pour comparer les rythmes. La première visite a lieu à J+0. 
 
 ## S’habiller, jouer, se retrouver
 
-L’enfant doit retrouver ses vêtements au même endroit que ses jouets. PLUS ouvre et referme le sac. En haut, un mot court indique la famille de l’objet. Un glissement vertical passe au voisin. Un tap distinct sur l’objet l’utilise et ferme le sac.
+L’enfant doit retrouver ses vêtements au même endroit que ses jouets. Le bouton vert ouvre et referme le sac. En haut, un mot court indique la famille de l’objet. Un glissement vertical passe au voisin. Un tap distinct sur l’objet l’utilise et ferme le sac.
 
 | Objet permanent | Dès que… | Son petit tour |
 | --- | --- | --- |
@@ -286,12 +286,14 @@ Le coquillage, la guirlande et la fleur dans le dé à coudre peuvent rester en 
 
 ## La boîte et ses trois boutons
 
-| Commande | Effet attendu | Détail à vérifier sur la carte |
+Nous avons peint les trois boutons du haut à la main sur notre prototype. Les positions se lisent de gauche à droite, écran face à soi. Elles restent les mêmes sur une boîte sans peinture.
+
+| Commande | Effet | À retenir |
 | --- | --- | --- |
-| PLUS | Ouvrir ou fermer le sac. En jeu, quitter et ouvrir le sac. | Au réveil, le premier appui réveille seulement. Pendant le sommeil, garder le plaid seul. |
-| MINUS | Maintenir 2 s pour couper ou rétablir les sons. | Un petit haut-parleur se remplit pendant l’appui. L’appui bref reste disponible pour plus tard. |
-| PWR | Dire au revoir et mettre en veille. Maintenir 2 s pour couper l’alimentation. | Sauvegarder avant le repos. Réveil par PWR ou PLUS. |
-| PLUS et MINUS | Piste ultérieure pour un adulte. Maintenir les deux pour ouvrir une fenêtre Bluetooth de 30 s. | Éviter d’ouvrir le sac ou de couper le son en même temps. Prolonger la liaison durant un transfert. |
+| Rouge à gauche (MINUS) | Maintenir 2 s pour couper ou rétablir le son. | Le haut-parleur se remplit pendant l’appui. |
+| Bleu au centre (PWR) | Appuyer brièvement pour mettre en veille ou réveiller la boîte. | Sur batterie, un appui de 2 s coupe l’alimentation. |
+| Vert à droite (PLUS) | Ouvrir ou fermer le sac. Quitter une activité. | Un appui quitte les bulles ou enlève le plaid quand Mousse est réveillé. Le suivant ouvre le sac. |
+| Rouge et vert | Maintenir les deux boutons extérieurs 3 s pour le Bluetooth. | Relâcher le bleu avant de commencer. Le point bleu et le code apparaissent. |
 
 ### Le geste qui compte est celui qu’elle croit avoir fait
 

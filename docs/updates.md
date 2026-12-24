@@ -4,9 +4,11 @@
 
 The [web companion](https://touigs-compagnon.olup.workers.dev) runs in Chrome on Android and Mac. It connects directly to the handheld over Bluetooth. The phone or Mac needs internet access to fetch a release. The toy doesn’t need Wi-Fi or an account.
 
+We painted the three top buttons on our prototype by hand. With the screen facing you, they are 🔴 **red** (left, MINUS / BOOT), 🔵 **blue** (center, PWR) and 🟢 **green** (right, PLUS). On an unpainted device, use the same positions.
+
 ## Connect
 
-1. Wake the device and release the buttons. Hold both **outer buttons** together for three seconds. Leave the center power button alone. A blue dot and a four-digit code appear.
+1. If the device is asleep, press and release the **blue center button**. Hold the two outer buttons, **red and green**, together for three seconds. A blue dot and a four-digit code appear.
 2. Within 30 seconds, tap **Connect my device** (*Connecter ma boîte*) and choose **Touigs**.
 3. Enter the code, then choose **Sync time** (*Synchroniser l’heure*). Each connection sets the clock. The code changes each time you open Bluetooth. Three incorrect attempts close the session.
 

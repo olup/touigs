@@ -20,6 +20,10 @@ p{margin:0;color:var(--muted)}
 .how{gap:16px;text-align:left;background:#edf5ed;border-radius:16px;padding:17px 15px;margin:22px 0;font-size:15px;line-height:1.42}
 .how svg{width:23%;flex:none}
 b{font-weight:900}
+#welcome .red{color:#aa282f}
+#welcome .blue{color:#205ab2}
+#welcome .green{color:#08633c}
+#welcome .small + .small{margin-top:8px}
 button,input{font:inherit;color:inherit}
 button{border:none;cursor:pointer;background:var(--green);color:white;justify-content:center;gap:9px;width:100%;min-height:54px;border-radius:15px;box-shadow:0 4px #0e493b;font-size:18px;font-weight:900}
 button:hover{background:#0b5c44}

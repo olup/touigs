@@ -2,6 +2,8 @@
 
 [English version](hardware.md)
 
+Nous avons peint à la main les trois boutons du haut de notre prototype. Face à l’écran, le bouton 🔴 **rouge** (MINUS / BOOT) est à gauche, le 🔵 **bleu** (PWR) au milieu et le 🟢 **vert** (PLUS) à droite. Les positions sont les mêmes sur une boîte sans peinture.
+
 Prépare un câble USB de données. Pour les essais d'alimentation, utilise une
 batterie compatible et vérifie la polarité du connecteur dans la notice
 Waveshare. Commence sur USB, batterie débranchée.
@@ -16,7 +18,7 @@ Waveshare. Commence sur USB, batterie débranchée.
    uvx --with pip --from platformio==6.1.19 pio run -e cactus-stub -t upload
    ```
 
-   Si aucun port ne répond, branche la carte en maintenant BOOT (MINUS), puis
+   Si aucun port ne répond, branche la carte en maintenant le bouton rouge (BOOT / MINUS), puis
    relâche le bouton et relance le chargement. Ferme le moniteur avant chaque
    chargement.
 3. Ouvre `make cactus-monitor` à 115200 bauds et redémarre la carte. La mire
@@ -46,10 +48,10 @@ Waveshare. Commence sur USB, batterie débranchée.
    `motion` doit rester sous 50 pendant le bercement et dépasser 60 pendant
    une secousse soutenue. Retourne la carte pour vérifier `bas=1`, puis
    relève-la pour revenir à `bas=0`.
-7. Donne un appui court sur PLUS. La mire reste visible et joue un coucou
-   doux. Le rapport suivant compte le bouton sous `PLUS`. Maintiens MINUS
+7. Donne un appui court sur le bouton vert (PLUS). La mire reste visible et joue un coucou
+   doux. Le rapport suivant compte le bouton sous `PLUS`. Maintiens le bouton rouge (MINUS)
    deux secondes et vérifie que `MINUS` augmente d'une unité sans répétition.
-   Un appui court sur PWR met la mire en veille. Le stub ne lit et n'écrit
+   Un appui court sur le bouton bleu (PWR) met la mire en veille. Le stub ne lit et n'écrit
    aucune sauvegarde du jeu.
 
 ## Vérifier l'audio et la cadence
@@ -102,8 +104,8 @@ Waveshare. Commence sur USB, batterie débranchée.
    caresse, le bercement, la secousse, la mise au lit après 30 s écran en bas et un
    jeu au souffle. Vérifie qu'un bruit bref ne déclenche pas ce dernier.
 3. Modifie un état observable, par exemple le réglage muet. Appuie brièvement
-   sur PWR et laisse l'écran s'éteindre. Réveille la carte avec PLUS. Le
-   moniteur doit indiquer EXT1 avec le masque `0x10`. Recommence avec PWR
+   sur le bouton bleu (PWR) et laisse l'écran s'éteindre. Réveille la carte avec le bouton vert (PLUS). Le
+   moniteur doit indiquer EXT1 avec le masque `0x10`. Recommence avec le bouton bleu (PWR)
    et attends le masque `0x20`. L'heure et l'état sauvegardé doivent survivre
    aux deux réveils. Avec le firmware de diffusion, vérifie sur le port USB
    que `heure_connue=1` et que `utc` a avancé de la durée de la veille. Ignore
@@ -119,9 +121,9 @@ Waveshare. Commence sur USB, batterie débranchée.
    l'alimentation au scope. GPIO2 doit rester haut pendant la veille et au
    réveil. En cas de réveils sans appui, observe GPIO4 et GPIO5. Ils doivent
    rester hauts au repos, avec les pull-up RTC actifs.
-5. Sur batterie seule, maintiens PWR deux secondes et relâche. La sauvegarde
+5. Sur batterie seule, maintiens le bouton bleu (PWR) deux secondes et relâche. La sauvegarde
    et l'extinction doivent précéder la perte d'alimentation. Rallume avec
-   PWR. Le jeu doit retrouver sa sauvegarde et redemander l'heure. Si le
+   le bouton bleu (PWR). Le jeu doit retrouver sa sauvegarde et redemander l'heure. Si le
    firmware indique une erreur de lecture NVS, conserve la partition avant
    toute intervention. Une session qui rencontre cette erreur bloque les
    écritures. Le jeu écrit et relit la nouvelle partie dans la clé NVS

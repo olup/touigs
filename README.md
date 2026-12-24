@@ -13,11 +13,13 @@ Touigs is an open-source pocket pet you can build on a **Waveshare ESP32-S3-Touc
 
 *The working prototype and six screenshots from the Mac simulator. Both run the same game code.*
 
+We painted the three top buttons on our prototype by hand. With the screen facing you, they are 🔴 **red** (left, MINUS / BOOT), 🔵 **blue** (center, PWR) and 🟢 **green** (right, PLUS). On an unpainted device, use the same positions.
+
 ## A minute with Mousse
 
 A water drop appears in a thought bubble. Tap it, choose the cup, then tilt the device so Mousse can take a sip. Tilt a little too far and you’ll get a puddle. Try tapping it.
 
-You can also stroke his cheek, blow bubbles or tuck him in. The bag remembers what you picked last. Press **PLUS** to open it, swipe up or down to browse and tap the middle to choose. One press of **PLUS** takes you straight back from Bubbles or puts the blanket away while Mousse is awake.
+You can also stroke his cheek, blow bubbles or tuck him in. The bag remembers what you picked last. Press the **green button (PLUS)** to open it, swipe up or down to browse and tap the middle to choose. One press of the **green button** takes you straight back from Bubbles or puts the blanket away while Mousse is awake.
 
 ![Mousse grows from a sprout to a branch, a flower, a bouquet and finally a cactus bearing fruit](docs/images/grandir-v8.png)
 
@@ -52,9 +54,9 @@ Run `make cactus` for a **regular saved game**. The simulator uses the Mac’s l
 | **S** | Shake gently. Keep going and Mousse gets dizzy. |
 | **F** | Blow. You can also tap the birthday candle or the Bubbles screen. |
 | **C** for 30 seconds | Set the device face down to put Mousse to bed. |
-| **M** | Press **PLUS** to use the bag or leave an activity. |
-| **K** | Hold **MINUS** for two seconds to toggle sound. |
-| **Space** | Briefly press **PWR** to sleep. Wake with **Space** or **M** on Mac, **PWR** or **PLUS** on the device. |
+| **M** | Press the **green button (PLUS)** to use the bag or leave an activity. |
+| **K** | Hold the **red button (MINUS)** for two seconds to toggle sound. |
+| **Space** | Briefly press the **blue button (PWR)** to sleep. Wake with **Space** or **M** on Mac, **blue PWR** or **green PLUS** on the device. |
 
 ## Build the handheld
 
@@ -72,7 +74,7 @@ Already running Touigs? Use [Bluetooth updates](docs/updates.md) to keep your sa
 
 ## Connect and update
 
-1. Open the [web companion](https://touigs-compagnon.olup.workers.dev) in Chrome on Android or Mac. Wake the device, release the buttons, then hold **both outer buttons** for three seconds.
+1. Open the [web companion](https://touigs-compagnon.olup.workers.dev) in Chrome on Android or Mac. Wake the device, release the buttons, then hold the **red and green outer buttons** together for three seconds.
 2. Select **Connect my device** (*Connecter ma boîte*), choose **Touigs** and enter the four digits shown on the handheld. The companion sets the clock and shows battery status, growth and days of care.
 3. When a [new release](https://github.com/olup/touigs/releases/latest) is available, choose **Update** (*Mettre à jour*). Keep the device powered and the page open until it restarts.
 
@@ -103,4 +105,4 @@ For the experimental SPI demo, see [Testing the panda in Wokwi](docs/hardware.md
 
 [Project diary and prototype photos](https://attic.olup.me/projects/touigs) · [Latest release](https://github.com/olup/touigs/releases/latest) · [MIT license](LICENSE)
 
-The original French material is also available, including the [illustrated manual](docs/mode-emploi.md), [printable guide](docs/guide-touigs.pdf), [gameplay notes](docs/gameplay.md), [design notebook](docs/experience-touigs.pdf) and [six-month progression plan](docs/experience-touigs.md).
+The original French material is also available, including the [illustrated manual](docs/mode-emploi.md), [French PDF](docs/guide-touigs.pdf), [print edition](docs/guide-touigs-a4.pdf) (six single-sided A4 sheets, cut down the middle), [gameplay notes](docs/gameplay.md), [design notebook](docs/experience-touigs.pdf) and [six-month progression plan](docs/experience-touigs.md).

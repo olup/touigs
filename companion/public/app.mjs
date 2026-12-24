@@ -47,7 +47,7 @@ async function connect() {
     current = session = {device}
     device.addEventListener('gattserverdisconnected', () => {
       if (current === session && session.committing) return restart(session)
-      if (current === session) close('La boîte s’est déconnectée. Maintiens les deux boutons extérieurs pour réessayer.')
+      if (current === session) close('La boîte s’est déconnectée. Maintiens les boutons rouge et vert ensemble pendant 3 secondes pour réessayer.')
     }, {once: true})
     const server = await device.gatt.connect()
     const primary = await server.getPrimaryService(service)
@@ -67,11 +67,11 @@ function render(d) {
   if ($('plant').getAttribute('src') !== image) $('plant').src = image
   const days = count => count + (count > 1 ? ' jours' : ' jour')
   $('stage').textContent = stages[d.stage] + ' · ' + (d.days ? days(d.days) : 'Moins d’un jour')
-  $('advice').textContent = d.first ? 'Mousse attend sa première caresse. Passe le doigt sur son visage.' :
+  $('advice').textContent = d.first ? 'Pour rencontrer Mousse, touche l’écran quand les deux yeux apparaissent. Attends le cœur pour le caresser.' :
     d.asleep ? 'Mousse dort. Pour le réveiller, caresse son visage deux fois de suite.' :
-    d.hungry ? 'Mousse a faim. Ouvre le sac pour lui offrir une baie.' :
-    d.thirsty ? 'Mousse a soif. Une gorgée d’eau lui ferait plaisir.' :
-    d.tired ? 'Mousse est fatigué. Offre-lui son plaid et berce-le doucement.' :
+    d.hungry ? 'Mousse a faim. Ouvre le sac avec le bouton vert et choisis la baie.' :
+    d.thirsty ? 'Mousse a soif. Appuie sur le bouton vert et choisis l’eau.' :
+    d.tired ? 'Mousse est fatigué. Ouvre le sac avec le bouton vert, choisis le plaid et berce-le doucement.' :
     'Mousse va bien. Tu peux le caresser ou partager un petit jeu.'
   $('goal').textContent = d.nextDays ? 'Prochaine étape · ' + stages[d.stage + 1] : 'Mousse a bien grandi !'
   $('age').max = d.nextDays || 1

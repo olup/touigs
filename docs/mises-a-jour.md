@@ -2,12 +2,14 @@
 
 [English version](updates.md)
 
+Nous avons peint à la main les trois boutons du haut de notre prototype. Face à l’écran, le bouton 🔴 **rouge** (MINUS / BOOT) est à gauche, le 🔵 **bleu** (PWR) au milieu et le 🟢 **vert** (PLUS) à droite. Les positions sont les mêmes sur une boîte sans peinture.
+
 La [page compagnon](https://touigs-compagnon.olup.workers.dev) prend en charge les mises à jour Bluetooth sur Chrome, sur Android et Mac, pour la Waveshare ESP32-S3-Touch-LCD-1.54. La boîte n’a pas besoin de connaître le Wi-Fi. Le téléphone a besoin d’Internet pour télécharger la version publiée.
 
 1. Branchez la boîte si nécessaire. Au moins 3,70 V sont requis. Gardez les deux appareils proches et la page au premier plan.
-2. Sur la boîte réveillée, maintenez les deux boutons extérieurs trois secondes. Choisissez **Connecter ma boîte**, **Touigs**, puis entrez les quatre chiffres.
+2. Si nécessaire, réveillez la boîte par un appui bref sur le **bouton bleu** et relâchez-le. Maintenez les deux boutons extérieurs, **rouge et vert**, ensemble pendant trois secondes. Choisissez **Connecter ma boîte**, **Touigs**, puis entrez les quatre chiffres.
 3. En bas du tableau de bord, vérifiez la version et choisissez **Mettre à jour**. Un transfert interrompu avant validation peut être relancé depuis le début. Ne coupez pas l’alimentation pendant l’installation.
-4. Au redémarrage, la boîte retrouve l’heure et la partie. Vous pouvez la reconnecter pour vérifier la version et la progression. Pensez à renouveler le code en maintenant les deux boutons. Si Android ne trouve pas la nouvelle fonction après la première installation USB, fermez la page, désactivez et réactivez le Bluetooth du téléphone puis réessayez.
+4. Au redémarrage, la boîte retrouve l’heure et la partie. Vous pouvez la reconnecter pour vérifier la version et la progression. Pensez à renouveler le code en maintenant de nouveau les boutons **rouge et vert** pendant trois secondes. Si Android ne trouve pas la nouvelle fonction après la première installation USB, fermez la page, désactivez et réactivez le Bluetooth du téléphone puis réessayez.
 
 ## L’heure après la mise à jour
 

@@ -1,6 +1,8 @@
 # Mousse, premier prototype de la grenouille
 
-Archive du prototype. Pour le jeu actuel, voir [Touigs](../README.md).
+Archive du prototype. Les commandes de la grenouille diffèrent de celles du [jeu actuel](mode-emploi.md#la-boîte).
+
+Nous avons peint à la main les trois boutons du haut de notre prototype. Face à l’écran, le bouton 🔴 **rouge** (MINUS / BOOT) est à gauche, le 🔵 **bleu** (PWR) au milieu et le 🟢 **vert** (PLUS) à droite. Les positions sont les mêmes sur une boîte sans peinture.
 
 Une petite grenouille à qui rendre visite de temps en temps. Les soins font
 grandir Mousse du stade bébé au stade jeune, puis adulte. Chaque stade change
@@ -29,8 +31,8 @@ le terminal avec `make sim`.
 | Retourner ou Face en haut (R) | Poser l’écran contre la table ou le retourner | Coucher Mousse après 30 s face en bas |
 | Souffler (F) | | Déclencher une petite rafale dans la mare |
 | Secouer (S) | | Faire bondir Mousse et créer des ronds dans l’eau |
-| Faire dodo ou Réveiller (Espace) | PLUS | Coucher ou réveiller Mousse |
-| Allumer ou Éteindre (P) | PWR | Éteindre ou rallumer |
+| Faire dodo ou Réveiller (Espace) | 🟢 Vert (PLUS) | Coucher ou réveiller Mousse |
+| Allumer ou Éteindre (P) | 🔵 Bleu (PWR) | Éteindre ou rallumer |
 | Passer au jour ou à la nuit (N) | | Voir l’autre ambiance en gardant les besoins |
 | Échap | | Sauvegarder et quitter |
 
@@ -50,7 +52,7 @@ Face en bas, Mousse se couche après 30 secondes. Après 30 secondes de plus
 dans cette position, le jouet sauvegarde la partie puis s’éteint sur
 batterie ou entre en veille profonde s’il est branché en USB. Remettre
 l’écran face en haut annule ce décompte. Si Mousse dort déjà, toucher Mousse
-ou appuyer sur PLUS le réveille. Après extinction, utiliser PWR.
+ou appuyer sur le bouton vert le réveille. Après extinction, utiliser le bouton bleu.
 
 Sur Mac, la partie est enregistrée dans
 `~/Library/Application Support/Mousse/Mousse/pond.bin`.

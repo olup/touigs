@@ -606,11 +606,11 @@ void play_cactus(bool practice) {
         constexpr const char* names[] = {"Pousse", "Branche", "Fleur", "Bouquet", "Fruit"};
         status = std::string("Essai · ") + names[static_cast<unsigned>(record.growth)] + " J+" +
             std::to_string((record.clock.observed_at - record.clock.born_at) / day) + " · " +
-            std::to_string(record.visit_days) + " j de soin · V étape · D +1j · M sac";
+            std::to_string(record.visit_days) + " j de soin · V étape · D +1j · 🟢 M sac";
     };
     show_status();
-    play_window(practice ? "Touigs · Essai · 1–5 âge · V étape · D jour · M sac"
-                         : "Touigs · M sac · S secousse · F souffle · C dodo · K muet",
+    play_window(practice ? "Touigs · Essai · 1–5 âge · V étape · D jour · 🟢 M sac"
+                         : "Touigs · 🔴 K son · 🔵 Espace veille · 🟢 M sac · S secousse · F souffle · C dodo",
         [&](const SDL_Event& event, uint32_t now) {
             if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
                 s.finger = Point{event.button.x, event.button.y};

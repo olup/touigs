@@ -1,10 +1,12 @@
 # A little guide to Mousse
 
-[Back to Touigs](../README.md) · [French edition](mode-emploi.md) · [Mac controls](../README.md#play-on-a-mac)
+[Back to Touigs](../README.md) · [French edition](mode-emploi.md) · [French A4 print edition](guide-touigs-a4.pdf) · [Mac controls](../README.md#play-on-a-mac)
 
 ![Mousse with a balloon, in a party hat and tucked in for the night](images/matin.png)
 
 Mousse is a pocket pet shaped like a cactus. A visit might last ten seconds or a few minutes. Come back whenever you like. Mousse keeps his progress.
+
+We painted the three top buttons on our prototype by hand. With the screen facing you, they are 🔴 **red** (left, MINUS / BOOT), 🔵 **blue** (center, PWR) and 🟢 **green** (right, PLUS). On an unpainted device, use the same positions.
 
 ## Your first meeting
 
@@ -14,7 +16,7 @@ If you see four suns, tap morning, midday, evening or night. You can also tilt t
 
 A star drops into an empty pot. Wait for two eyes to peek over the edge. **TOUCHE** means **tap**. Touch anywhere and Mousse will jump out to meet you.
 
-Giving Touigs as a present? You can set the clock and put the device to sleep with **PWR**. Leave the star scene untouched and the bag closed. The first meeting will wait, and Mousse won’t get hungry or grow while he waits.
+Giving Touigs as a present? You can set the clock and put the device to sleep with a short press of the **blue button**. Leave the star scene untouched. Pressing the **green button** during the intro opens the bag and skips the first meeting. The first meeting will wait, and Mousse won’t get hungry or grow while he waits.
 
 ## What does Mousse want?
 
@@ -32,23 +34,23 @@ Stroke his face from top to bottom. After the first cuddle, Mousse invites you t
 
 ![A drop, the cup, a sip and a puddle](images/soif.png)
 
-Hunger can appear after three days and thirst after four. If you miss a thought, use **PLUS** to open the bag. After two unanswered requests for the same thing, Mousse can find a berry or a drop of dew on his own.
+Hunger can appear after three days and thirst after four. If you miss a thought, press the **green button** to open the bag. After two unanswered requests for the same thing, Mousse can find a berry or a drop of dew on his own.
 
 ## The buttons
 
-| Button | Tap | Hold for two seconds |
+| Top button | Tap | Hold for two seconds |
 |---|---|---|
-| **PWR** | Sleep or wake the device. In the evening, tuck Mousse in. | Turn off battery power. |
-| **PLUS** | Wake the device, open or close the bag, or stop an activity. | |
-| **MINUS** | | Mute or unmute. |
+| 🔴 **Red** · left · MINUS / BOOT | — | Mute or unmute. |
+| 🔵 **Blue** · center · PWR | Sleep or wake the device. In the evening, tuck Mousse in. | Turn off battery power. |
+| 🟢 **Green** · right · PLUS | Wake the device, open or close the bag, or stop an activity. | — |
 
-One press of **PLUS** leaves Bubbles or removes the blanket while Mousse is awake. Press again to open the bag. In the other games, **PLUS** takes you to the bag.
+One press of the **green button** leaves Bubbles or removes the blanket while Mousse is awake. Press again to open the bag. In the other games, the **green button** takes you to the bag.
 
 The device sleeps after about a minute of inactivity. It keeps time in deep sleep. A steady red dot in the top left means the battery is low. A blue dot means Bluetooth is on.
 
 ## Inside the bag
 
-Press **PLUS**. Swipe up or down, release, then tap the center to choose. The bag closes automatically. Press **PLUS** to leave without choosing. The bag remembers your last selection, though a new present or a request can bring a different item to the front.
+Press the **green button**. Swipe up or down, release, then tap the center to choose. The bag closes automatically. Press the **green button** to leave without choosing. The bag remembers your last selection, though a new present or a request can bring a different item to the front.
 
 ![Mint for care, peach for gifts, blue for games and lilac for accessories](images/sac-couleurs.png)
 
