@@ -43,7 +43,7 @@ cactus_sources := src/touig.cpp src/touig_play.cpp src/touig_save.cpp src/touig_
 cactus_headers := src/touig.hpp src/touig_model.hpp src/touig_sound.hpp src/cactus_mechanics.hpp src/game.hpp sim/jet/cactus.hpp
 jet_includes := -std=c++17 -Isrc -Ibuild -isystem $(jet_dir)/src
 
-build/mousse-panda: sim/jet/main.cpp sim/jet/cactus_checks.cpp sim/jet/cactus_checks.hpp sim/jet/panda.hpp sim/jet/demo.hpp $(cactus_sources) $(cactus_headers) build/panda_asset.hpp build/JetConfig.hpp sim/jet/jet.mk
+build/mousse-panda: src/board/motion.hpp sim/jet/main.cpp sim/jet/cactus_checks.cpp sim/jet/cactus_checks.hpp sim/jet/panda.hpp sim/jet/demo.hpp $(cactus_sources) $(cactus_headers) build/panda_asset.hpp build/JetConfig.hpp sim/jet/jet.mk
 	$(CXX) $(CXXFLAGS) $(jet_includes) $$(pkg-config --cflags sdl2) sim/jet/main.cpp sim/jet/cactus_checks.cpp $(cactus_sources) $(jet_dir)/src/*.cpp $$(pkg-config --libs sdl2) -o $@
 
 build/mousse-cactus-memory: sim/jet/cactus_memory.cpp $(cactus_sources) $(cactus_headers) build/JetConfig.hpp sim/jet/jet.mk

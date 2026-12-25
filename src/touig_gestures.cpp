@@ -29,6 +29,29 @@ void Gestures::reset_rocking() {
     rock_side_ = 0;
 }
 
+// The child may already be rocking when the blanket is selected. Measure
+// travel from each turning point without waiting for a level or still pose.
+void Gestures::rock_blanket(Tick t, int x, Signals& out) {
+    auto& b = blanket_;
+    if (b.direction && t - b.at > 2'000) b = {x};
+    const int travel = x - b.peak;
+    if (b.direction * travel > 0) {
+        b.peak = x;
+    } else if (std::abs(travel) >= (b.direction ? 20 : 10)) {
+        // Follow even fast reversals so shaking cannot count as a slower sway.
+        if (b.direction && t - b.at >= 220) {
+            ++b.changes;
+            out.rock = true;
+        } else {
+            b.changes = 0;
+        }
+        b.direction = travel > 0 ? 1 : -1;
+        b.peak = x;
+        b.at = t;
+    }
+    out.rocks = b.changes;
+}
+
 void Gestures::begin_activity() {
     if (quiet_ms_ >= entry_quiet) {
         center();
@@ -107,21 +130,28 @@ Signals Gestures::sample(Tick t, unsigned dt, const Senses& s, Context context, 
         blowing_ = false;
     }
 
-    const int side = out.x >= 15 && out.x <= 60 ? 1 : out.x <= -15 && out.x >= -60 ? -1 : 0;
-    if (context == Context::activity || s.face_down || s.motion >= 50 ||
-        std::abs(out.x) > 60 || (rock_at_ && t - *rock_at_ > 1'250)) {
+    if (context == Context::blanket) {
         reset_rocking();
-    } else if (side && side != rock_side_) {
-        if (rock_at_ && t - *rock_at_ >= 400) {
-            ++rocks_;
-            out.rock = true;
-        } else {
-            rocks_ = 0;
+        if (s.face_down || shaking_) blanket_ = {s.tilt_x};
+        else rock_blanket(t, s.tilt_x, out);
+    } else {
+        blanket_ = {s.tilt_x};
+        const int side = out.x >= 15 && out.x <= 60 ? 1 : out.x <= -15 && out.x >= -60 ? -1 : 0;
+        if (context == Context::activity || s.face_down || s.motion >= 50 ||
+            std::abs(out.x) > 60 || (rock_at_ && t - *rock_at_ > 1'250)) {
+            reset_rocking();
+        } else if (side && side != rock_side_) {
+            if (rock_at_ && t - *rock_at_ >= 400) {
+                ++rocks_;
+                out.rock = true;
+            } else {
+                rocks_ = 0;
+            }
+            rock_at_ = t;
+            rock_side_ = side;
         }
-        rock_at_ = t;
-        rock_side_ = side;
+        out.rocks = rocks_;
     }
-    out.rocks = rocks_;
 
     const auto finger = s.face_down ? std::nullopt : s.finger;
     if (finger && !finger_) {

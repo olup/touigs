@@ -379,6 +379,14 @@ public:
 private:
     void center();
     void reset_rocking();
+    void rock_blanket(Tick t, int x, Signals& out);
+
+    struct {
+        int peak = 0;
+        int direction = 0;
+        Tick at = 0;
+        unsigned changes = 0;
+    } blanket_;
 
     std::optional<Tick> shake_at_, blow_at_, hide_at_, rock_at_;
     std::optional<Point> finger_;

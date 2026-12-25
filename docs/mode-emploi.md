@@ -143,7 +143,7 @@ Le pansement est un déguisement. Mousse plisse les yeux puis montre sa nouvelle
 
 ![De la demande du plaid au sommeil](images/dodo.png)
 
-Avec son plaid, bercez Mousse en changeant quatre fois de côté. Sans plaid, comptez dix changements. Visez environ un aller-retour par seconde. Vous pouvez aussi fermer le sac avec le bouton vert, puis poser la boîte face en bas trente secondes pour le coucher. Quand il dort, seul le plaid reste accessible. La sieste dure deux heures et la nuit sept heures. Pour le réveiller, fermez le sac avec le **bouton vert** s’il est ouvert. Glissez le doigt sur le visage de Mousse. Un petit cœur monte. Repassez sur son visage dans les 3,5 secondes, même en sens inverse et sans lever le doigt.
+Dès que Mousse a son plaid, inclinez doucement la boîte de gauche à droite, à peu près un aller-retour par seconde. Quatre changements de côté suffisent, par exemple gauche → droite → gauche → droite → gauche. Sans plaid, comptez dix changements. Vous pouvez aussi fermer le sac avec le bouton vert, puis poser la boîte face en bas trente secondes pour le coucher. Quand il dort, seul le plaid reste accessible. La sieste dure deux heures et la nuit sept heures. Pour le réveiller, fermez le sac avec le **bouton vert** s’il est ouvert. Glissez le doigt sur le visage de Mousse. Un petit cœur monte. Repassez sur son visage dans les 3,5 secondes, même en sens inverse et sans lever le doigt.
 
 ## Grandir ensemble
 

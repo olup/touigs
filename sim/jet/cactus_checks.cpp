@@ -1,8 +1,10 @@
 #include "cactus_checks.hpp"
 #include "cactus.hpp"
+#include "board/motion.hpp"
 #include "touig_sound.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 #include <memory>
@@ -464,6 +466,55 @@ void check_activity_neutral() {
     pose.tilt_x = 35;
     sun.hold(2'040, pose);
     expect(sun.local && *sun.local == 13 * hour, "Sun picker re-centered during the chosen tilt");
+}
+
+void check_blanket_rocking() {
+    // Feed the same accelerometer filter as the handheld, including its motion envelope.
+    const auto sway = [](float offset, float amplitude, int period_ms, bool moving_at_selection) {
+        Driver d(fixture());
+        d.bag();
+        for (unsigned i = 0; d.view().bag_item != Item::blanket && i < std::size(items); ++i) d.swipe();
+        expect(d.view().bag_item == Item::blanket, "Blanket missing");
+        board::Motion filter;
+        const auto sample = [&](int ms) {
+            const float x = offset + amplitude * std::sin(6.2831853f * ms / period_ms);
+            const auto reading = filter.update({x, 0, -std::sqrt(1 - x*x)}, 20);
+            Senses s;
+            s.tilt_x = reading.tilt_x;
+            s.motion = reading.motion;
+            s.face_down = reading.face_down;
+            return s;
+        };
+        for (int ms = -600; ms < 0; ms += 20) d.step(sample(moving_at_selection ? ms : 0));
+        d.tap({40, 40}, sample(0));
+        for (int ms = 20; ms <= 3 * period_ms && !d.view().asleep; ms += 20) d.step(sample(ms));
+        return d.view().asleep;
+    };
+    expect(sway(0, .35f, 1000, true), "Rocking immediately while selecting the blanket was ignored");
+    expect(sway(0, .14f, 1000, false), "Gentle rocking was ignored");
+    expect(sway(0, .68f, 1000, false), "Wide rocking was interrupted near the extremes");
+    expect(sway(.38f, .24f, 1000, true), "Rocking with an off-center grip was ignored");
+    expect(sway(0, .35f, 660, false), "Brisk rocking was ignored");
+    expect(sway(0, .35f, 2800, false), "Slow rocking was ignored");
+    expect(!sway(0, .05f, 1000, false), "Small hand tremors counted as rocking");
+    expect(!sway(0, .40f, 260, false), "Rapid shaking counted as rocking");
+
+    Driver d(fixture());
+    d.offer(Item::blanket);
+    const auto lean = [&](int x, unsigned ms = 500) {
+        Senses s;
+        s.tilt_x = x;
+        d.hold(ms, s);
+    };
+    lean(30); lean(-30); lean(30); lean(-30, 3000);
+    lean(30); lean(-30);
+    expect(!d.view().asleep, "Rocking progress survived a long pause");
+    d.bag();
+    d.offer(Item::blanket);
+    lean(30); lean(-30); lean(30); lean(-30);
+    expect(!d.view().asleep, "Taking off the blanket kept rocking progress");
+    lean(30);
+    expect(d.view().asleep, "Rocking did not resume after putting the blanket back on");
 }
 
 void check_activity_rocking() {
@@ -2386,6 +2437,7 @@ void check_touig() {
     check_rendered_growth();
     check_activity_neutral();
     check_activity_rocking();
+    check_blanket_rocking();
     check_companion_art();
     check_marble_art();
     check_scarf_art();

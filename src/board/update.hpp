@@ -6,7 +6,7 @@
 
 namespace board::update {
 
-#define TOUIG_RELEASE 0x102
+#define TOUIG_RELEASE 0x103
 constexpr uint32_t release_version = TOUIG_RELEASE; // major.minor.patch in three bytes
 #ifdef TOUIG_BOOTSTRAP
 constexpr uint32_t version = 0;

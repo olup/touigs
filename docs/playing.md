@@ -127,7 +127,7 @@ The pictures at the top show what to catch. Tilt left or right to keep the baske
 
 ![Mousse asks for the blanket, rocks and falls asleep](images/dodo.png)
 
-Rock the device from side to side, about one full swing per second. Change direction four times with the blanket or ten times without it. You can also set the device face down for 30 seconds.
+With the blanket (**PLAID**), you can start rocking right away. Tilt the device gently from side to side, about one full swing per second. Four changes of direction are enough, for example left → right → left → right → left. Without the blanket, change direction ten times. You can also set the device face down for 30 seconds.
 
 A nap lasts two hours and a night lasts seven. While Mousse sleeps, only the blanket is available in the bag. To wake him early, close the bag and stroke his face. A heart floats up. Stroke again within 3.5 seconds, even in the opposite direction without lifting your finger.
 
